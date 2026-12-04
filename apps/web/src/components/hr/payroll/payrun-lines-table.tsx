@@ -61,7 +61,11 @@ function getColumns(
       { key: "hrdf", label: "HRDF", align: "right" },
     );
   }
-  columns.push({ key: "net", label: "Net", align: "right" });
+  columns.push({
+    key: "net",
+    label: showStatutory ? "Take-home" : "Net",
+    align: "right",
+  });
 
   return columns;
 }
@@ -187,7 +191,11 @@ function buildRowCells(item: PayrunLineItem, options: { editable: boolean; payru
     eis: <StatutoryCell employee={item.eisEmployee} employer={item.eisEmployer} />,
     pcb: <span className="text-xs tabular-nums">{formatAmount(item.pcb)}</span>,
     hrdf: <span className="text-xs tabular-nums">{formatAmount(item.hrdfEmployer)}</span>,
-    net: <span className="text-sm font-medium tabular-nums">{formatAmount(item.netPay)}</span>,
+    net: (
+      <span className="text-sm font-semibold tabular-nums text-foreground">
+        {formatAmount(item.netPay)}
+      </span>
+    ),
   };
 
   if (options.editable) {
@@ -322,7 +330,9 @@ export function PayrunLinesTable({
               </p>
             ) : null}
             {showStatutory ? (
-              <p className="text-xs text-muted-foreground">EE = employee · ER = employer</p>
+              <p className="text-xs text-muted-foreground">
+                EE = employee · ER = employer · Take-home = after EE statutory
+              </p>
             ) : null}
           </div>
         </div>
