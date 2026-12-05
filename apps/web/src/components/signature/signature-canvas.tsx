@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, type PointerEvent as ReactPointerEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 
@@ -17,26 +17,19 @@ export const SignatureCanvas = forwardRef<SignatureCanvasHandle, { id?: string }
   const inkRef = useRef(false);
   const drawingRef = useRef(false);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+  const prepareAttempts = useRef(0);
 
-  function paintBackground() {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext("2d");
-    if (!canvas || !context) return;
-    context.save();
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.fillStyle = "#ffffff";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.restore();
-  }
-
-  function prepare() {
+  const prepare = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const cssWidth = canvas.clientWidth;
     if (cssWidth === 0) {
-      requestAnimationFrame(prepare);
+      if (prepareAttempts.current > 30) return;
+      prepareAttempts.current += 1;
+      requestAnimationFrame(() => prepare());
       return;
     }
+    prepareAttempts.current = 0;
     const cssHeight = 160;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.floor(cssWidth * dpr);
@@ -48,10 +41,14 @@ export const SignatureCanvas = forwardRef<SignatureCanvasHandle, { id?: string }
     context.lineCap = "round";
     context.lineJoin = "round";
     context.strokeStyle = "#111827";
-    paintBackground();
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.fillStyle = "#ffffff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.restore();
     inkRef.current = false;
     lastPointRef.current = null;
-  }
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -59,7 +56,7 @@ export const SignatureCanvas = forwardRef<SignatureCanvasHandle, { id?: string }
     canvas.style.width = "100%";
     canvas.style.height = "160px";
     prepare();
-  }, []);
+  }, [prepare]);
 
   useImperativeHandle(ref, () => ({
     hasInk: () => inkRef.current,
