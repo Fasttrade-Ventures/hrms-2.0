@@ -236,6 +236,7 @@ const employeeNav: PortalNavSection[] = [
       { href: "/employee/assets", label: "My assets", icon: "assets" },
       { href: "/employee/performance", label: "Performance", icon: "performance" },
       { href: "/employee/pulse", label: "Pulse", icon: "performance" },
+      { href: "/employee/learning", label: "Learning", icon: "documents" },
     ],
   },
 ];
@@ -346,6 +347,7 @@ const hrNav: PortalNavSection[] = [
           { href: "/hr/assets", label: "Assets", icon: "assets" },
           { href: "/hr/performance", label: "Performance", icon: "performance" },
           { href: "/hr/pulse", label: "Pulse", icon: "performance" },
+          { href: "/hr/learning", label: "Learning", icon: "documents" },
         ],
       },
     ],
