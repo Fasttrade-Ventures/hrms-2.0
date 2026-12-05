@@ -29,5 +29,6 @@ export * from "./payroll/au/payg";
 export * from "./payroll/au/super";
 export * from "./payroll/au/stp";
 export * from "./payroll/au/super-file";
+export * from "./payroll/au/accounting-push";
 export * from "./holidays/australia-2026";
 export * from "./holidays/malaysia-replacement";
