@@ -24,6 +24,10 @@ export function summarizeApprovalPayload(
       return `${payload.requestDate ?? ""} · arrived ${payload.actualArrivalTime ?? ""}`;
     case "attendance":
       return `${payload.requestDate ?? ""} · manual attendance`;
+    case "custom_form":
+      return typeof payload.formName === "string" && payload.formName.trim()
+        ? payload.formName.trim()
+        : "Form";
     default:
       return "Pending request";
   }
