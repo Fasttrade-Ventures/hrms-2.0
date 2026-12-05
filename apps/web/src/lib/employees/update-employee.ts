@@ -119,6 +119,8 @@ export async function updateEmployeeFullProfile(
       profile_photo_path: input.profilePhotoPath ?? null,
       employment_basis: input.employmentBasis ?? null,
       hourly_rate: input.hourlyRate ?? null,
+      award_pack_id: input.awardPackId ?? null,
+      award_classification_code: input.awardClassificationCode ?? null,
       bsb: input.bsb ?? null,
       super_fund_name: input.superFundName ?? null,
       super_usi: input.superUsi ?? null,

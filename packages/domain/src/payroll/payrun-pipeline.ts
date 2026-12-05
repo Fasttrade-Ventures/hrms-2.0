@@ -1,4 +1,4 @@
-import { money, roundRinggit, type Money } from "../money";
+import { money, roundCents, roundRinggit, type Money } from "../money";
 import {
   eisEmployee,
   eisEmployer,
@@ -27,7 +27,15 @@ export type ComponentFlags = {
   isHrdf: boolean;
 };
 
-export type PayrunLine = { code: string; amount: Money; flags: ComponentFlags };
+export type PayrunLine = {
+  code: string;
+  amount: Money;
+  flags: ComponentFlags;
+  /** Omitted means not ordinary time. */
+  ordinaryTime?: boolean;
+  /** Omitted means taxable. */
+  taxable?: boolean;
+};
 
 export type EmployeePayrunInput = {
   lines: PayrunLine[];
@@ -111,25 +119,12 @@ function sumFlagged(lines: PayrunLine[], flag: keyof ComponentFlags): Money {
 }
 
 /**
- * Non-Malaysian organizations (Australia): no EPF, SOCSO, EIS, PCB or HRDF.
- * Pay-component lines still sum into gross. Lindung and zakat behave as before.
- * Hirix HR does not calculate award rates, PAYG or superannuation.
+ * Australian pay: no EPF, SOCSO, EIS, PCB, HRDF, Lindung, or zakat.
+ * Earning lines, including award lines, sum into gross. PAYG and super are not calculated here.
  */
 function computeNonMalaysiaPayrun(input: EmployeePayrunInput): EmployeePayrunResult {
   const gross = input.lines.reduce((total, line) => total.add(line.amount), money(0));
-  const epfWageBase = sumFlagged(input.lines, "isEpf");
-  const socsoWageBase = sumFlagged(input.lines, "isSocso");
-  const statutoryBase = epfWageBase.gt(0) ? epfWageBase : gross;
-  const lindungBase = socsoWageBase.gt(0) ? socsoWageBase : statutoryBase;
-  const lindungEmployee = input.lindungEnabled
-    ? roundRinggit(lindungBase.mul(input.lindungRate))
-    : money(0);
-  const lindungEmployer =
-    input.lindungEnabled && input.lindungEmployerRate > 0
-      ? roundRinggit(lindungBase.mul(input.lindungEmployerRate))
-      : money(0);
-  const zakatDeduction = input.zakatMonthly.gt(0) ? roundRinggit(input.zakatMonthly) : money(0);
-  const net = roundRinggit(gross.sub(lindungEmployee.add(zakatDeduction)));
+  const net = roundCents(gross);
 
   return {
     gross,
@@ -145,9 +140,9 @@ function computeNonMalaysiaPayrun(input: EmployeePayrunInput): EmployeePayrunRes
     pcb: money(0),
     pcbAuto: money(0),
     hrdfEmployer: money(0),
-    lindungEmployee,
-    lindungEmployer,
-    zakatDeduction,
+    lindungEmployee: money(0),
+    lindungEmployer: money(0),
+    zakatDeduction: money(0),
     anomalyFlags: detectAnomalies({ gross, epfEmployee: money(0), net }),
     net,
     requiresResolution: net.lt(0),

@@ -1,5 +1,6 @@
 import { requireAuth } from "@/lib/auth/session";
 import { getEmployeeProfilePhotoUrl } from "@/lib/employees/profile-photo";
+import { lookupAwardPackName } from "@/lib/payroll/au/award-pay";
 import { createClient } from "@/lib/supabase/server";
 
 import type { EmployeeDetail } from "./queries";
@@ -78,7 +79,9 @@ export async function getCurrentEmployeeDetail(): Promise<EmployeeDetail | null>
         super_usi,
         super_member_number,
         tax_free_threshold,
-        study_loan
+        study_loan,
+        award_pack_id,
+        award_classification_code
       ),
       employee_emergency_contacts(id, name, relationship, phone),
       employee_dependents(id, dependent_type, full_name, ic_number, is_working, date_of_birth),
@@ -190,6 +193,8 @@ export async function getCurrentEmployeeDetail(): Promise<EmployeeDetail | null>
   const membership = Array.isArray(employee.organization_memberships)
     ? employee.organization_memberships[0]
     : employee.organization_memberships;
+  const awardPackId = profile?.award_pack_id ?? null;
+  const awardPackName = await lookupAwardPackName(supabase, awardPackId);
 
   return {
     id: employee.id,
@@ -261,6 +266,9 @@ export async function getCurrentEmployeeDetail(): Promise<EmployeeDetail | null>
       superMemberNumber: profile?.super_member_number ?? null,
       taxFreeThreshold: profile?.tax_free_threshold ?? false,
       studyLoan: profile?.study_loan ?? false,
+      awardPackId,
+      awardPackName,
+      awardClassificationCode: profile?.award_classification_code ?? null,
     },
     dependents: (employee.employee_dependents ?? []).map(
       (dependent: {

@@ -1,4 +1,11 @@
 import { computeEmployeePayrun, money, type PayFrequency } from "@hrms/domain";
+import {
+  ensureAwardEarningComponents,
+  loadAwardLinesByEmployee,
+  markStoredRateLines,
+  payrunLinesFromAward,
+  replaceBasicWithAward,
+} from "@/lib/payroll/au/award-pay";
 import type { CreatePayrunInput } from "@hrms/validation";
 
 import { requireRoleOrPermission } from "@/lib/auth/session";
@@ -14,7 +21,6 @@ import { loadOrganizationCountry } from "@/lib/payroll/organization-country";
 import { ensurePayrollComponents } from "@/lib/payroll/seed";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizationIdForWrite } from "@/lib/auth/organization-context";
-
 
 function mapPayFrequency(cycle: string | null | undefined): PayFrequency {
   if (cycle === "weekly") return "weekly";
@@ -94,8 +100,8 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
   let employeeQuery = supabase
     .from("employees")
     .select(
-      `id, branch_id, join_date, pay_group_id,
-       employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker),
+      `id, full_name, branch_id, join_date, pay_group_id,
+       employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, employment_basis, award_pack_id, award_classification_code),
        employee_compensation(pay_basis, basic_salary, hourly_rate, daily_rate, ot_hourly_rate, voluntary_epf_extra_rate, socso_category_override),
        employee_tax_profiles(marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
        employee_dependents(dependent_type)`,
@@ -112,7 +118,9 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
 
   const { data: branches } = await supabase
     .from("branches")
-    .select("id, hrdf_enabled, hrdf_rate, lindung_enabled, lindung_employer_rate, epf_wage_rounding")
+    .select(
+      "id, hrdf_enabled, hrdf_rate, lindung_enabled, lindung_employer_rate, epf_wage_rounding",
+    )
     .eq("organization_id", organizationId);
   const branchMap = new Map((branches ?? []).map((branch) => [branch.id, branch]));
 
@@ -131,7 +139,8 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
         payBasis: compensation?.pay_basis ?? "monthly",
         hourlyRate: compensation?.hourly_rate != null ? Number(compensation.hourly_rate) : null,
         dailyRate: compensation?.daily_rate != null ? Number(compensation.daily_rate) : null,
-        otHourlyRate: compensation?.ot_hourly_rate != null ? Number(compensation.ot_hourly_rate) : null,
+        otHourlyRate:
+          compensation?.ot_hourly_rate != null ? Number(compensation.ot_hourly_rate) : null,
       };
     }) ?? [];
 
@@ -142,9 +151,37 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
     payInputs,
   );
 
+  const awardLinesByEmployee =
+    country === "AU"
+      ? await loadAwardLinesByEmployee(
+          supabase,
+          organizationId,
+          input.earningPeriodStart,
+          input.earningPeriodEnd,
+          (employees ?? []).map((employee) => {
+            const profile = Array.isArray(employee.employee_profiles)
+              ? employee.employee_profiles[0]
+              : employee.employee_profiles;
+            const classification = String(profile?.award_classification_code ?? "").trim();
+            return {
+              employeeId: employee.id,
+              employeeName: employee.full_name,
+              awardPackId: profile?.award_pack_id ?? null,
+              classificationCode: classification || null,
+              employmentBasis: profile?.employment_basis ?? null,
+            };
+          }),
+        )
+      : new Map();
+  if (awardLinesByEmployee.size > 0) {
+    await ensureAwardEarningComponents(supabase, organizationId, componentIdByCode);
+  }
+
   const { data: ytdRows } = await supabase
     .from("payroll_ytd_balances")
-    .select("employee_id, ytd_gross, ytd_epf_employee, ytd_socso_employee, ytd_eis_employee, ytd_pcb")
+    .select(
+      "employee_id, ytd_gross, ytd_epf_employee, ytd_socso_employee, ytd_eis_employee, ytd_pcb",
+    )
     .eq("organization_id", organizationId)
     .eq("calendar_year", input.periodYear);
 
@@ -164,13 +201,19 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
     const branch = employee.branch_id ? branchMap.get(employee.branch_id) : null;
     const ytd = ytdMap.get(employee.id);
 
-    const lines = linesByEmployee.get(employee.id) ?? [
+    let lines = linesByEmployee.get(employee.id) ?? [
       {
         code: "BASIC",
         amount: money(String(compensation?.basic_salary ?? profile?.basic_salary ?? 0)),
         flags: { isEpf: true, isSocso: true, isEis: true, isPcb: true, isHrdf: true },
       },
     ];
+    if (country === "AU") {
+      const awardLines = awardLinesByEmployee.get(employee.id);
+      lines = awardLines
+        ? replaceBasicWithAward(lines, payrunLinesFromAward(awardLines))
+        : markStoredRateLines(lines);
+    }
 
     const computeInput = buildEmployeePayrunComputeInput({
       lines,
@@ -198,7 +241,8 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
       .select("id")
       .single();
 
-    if (itemError || !payrunItem) throw new Error(itemError?.message ?? "Failed to create payrun item.");
+    if (itemError || !payrunItem)
+      throw new Error(itemError?.message ?? "Failed to create payrun item.");
 
     const componentRows = buildPayrunItemComponentRows(
       payrunItem.id,
@@ -209,7 +253,9 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
     );
 
     if (componentRows.length > 0) {
-      const { error: componentsError } = await supabase.from("payroll_item_components").insert(componentRows);
+      const { error: componentsError } = await supabase
+        .from("payroll_item_components")
+        .insert(componentRows);
       if (componentsError) throw new Error(componentsError.message);
     }
   }
