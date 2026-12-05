@@ -1,3 +1,4 @@
+import { auStarterPackSchema } from "@hrms/validation";
 import { emitRecruitmentWebhook } from "@/lib/integrations/webhooks/emit";
 import { sendOfferSentEmail } from "@hrms/platform";
 
@@ -8,6 +9,7 @@ import { sanitizeLetterHtml } from "@/lib/letters/html-text";
 import { resolveLetterheadBytes } from "@/lib/letters/letterhead";
 import { renderLetterPdf } from "@/lib/letters/render-pdf";
 import { OFFER_TOKEN_TTL_DAYS, createOfferToken } from "@/lib/recruitment/offer-tokens";
+import { copyStarterPack } from "@/lib/recruitment/starter-pack";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getNextEmployeeNumber } from "@/lib/employees/organization";
 
@@ -228,12 +230,58 @@ export async function confirmHire(
 
   if (employeeError || !employee) throw new Error(employeeError?.message ?? "Failed to create draft employee.");
 
-  await admin.from("employee_profiles").insert({
+  const { error: profileError } = await admin.from("employee_profiles").insert({
     organization_id: organizationId,
     employee_id: employee.id,
     phone: candidate.phone ?? null,
     basic_salary: offer.basic_salary,
   });
+  if (profileError) {
+    await admin.from("employees").delete().eq("id", employee.id);
+    throw new Error(profileError.message);
+  }
+
+  const { data: pack, error: packError } = await admin
+    .from("job_offer_starter_packs")
+    .select(
+      "employment_basis, tax_number, tax_free_threshold, study_loan, bsb, bank_account_number, super_fund_name, super_usi, super_member_number",
+    )
+    .eq("offer_id", offerId)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+  if (packError) {
+    await admin.from("employees").delete().eq("id", employee.id);
+    throw new Error(packError.message);
+  }
+
+  let hireNotes = "Hire confirmed — signed agreement received, draft employee created.";
+  if (pack) {
+    const parsed = auStarterPackSchema.safeParse({
+      employmentBasis: pack.employment_basis,
+      taxNumber: pack.tax_number,
+      taxFreeThreshold: pack.tax_free_threshold,
+      studyLoan: pack.study_loan,
+      bsb: pack.bsb,
+      bankAccountNumber: pack.bank_account_number,
+      superFundName: pack.super_fund_name,
+      superUsi: pack.super_usi,
+      superMemberNumber: pack.super_member_number,
+    });
+    if (!parsed.success) {
+      await admin.from("employees").delete().eq("id", employee.id);
+      throw new Error("Starter pack on this offer is incomplete.");
+    }
+    const { error: copyError } = await admin
+      .from("employee_profiles")
+      .update(copyStarterPack(parsed.data))
+      .eq("employee_id", employee.id)
+      .eq("organization_id", organizationId);
+    if (copyError) {
+      await admin.from("employees").delete().eq("id", employee.id);
+      throw new Error(copyError.message);
+    }
+    hireNotes = "Hire confirmed — starter tax and super details copied onto the draft employee.";
+  }
 
   await admin
     .from("job_applications")
@@ -250,7 +298,7 @@ export async function confirmHire(
     from_stage: "offer",
     to_stage: "hired",
     changed_by: actorUserId,
-    notes: "Hire confirmed — signed agreement received, draft employee created.",
+    notes: hireNotes,
   });
 
   await emitRecruitmentWebhook(

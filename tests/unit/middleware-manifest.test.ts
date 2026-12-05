@@ -9,9 +9,10 @@ describe("PWA manifest and auth middleware", () => {
     expect(isPublicPath("/hr/dashboard")).toBe(false);
   });
 
-  it("keeps candidate offer respond/sign token pages public", () => {
+  it("keeps candidate offer respond, sign, and starter token pages public", () => {
     expect(isPublicPath("/offer/respond/abc")).toBe(true);
     expect(isPublicPath("/offer/sign/abc")).toBe(true);
+    expect(isPublicPath("/offer/start/abc")).toBe(true);
     expect(isPublicPath("/offer/other")).toBe(false);
   });
 
