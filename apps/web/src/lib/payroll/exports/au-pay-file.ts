@@ -23,9 +23,10 @@ function fail<T>(error: { message: string } | null, data: T[] | null): T[] {
 export type AuPayFileResult = { fileName: string; csv: string };
 
 /**
- * Builds the Xero and MYOB pay file for an Australian organization.
+ * Builds the Xero and MYOB hours CSV for an Australian organization.
  * Award lines replace clock ordinary hours when the employee has a pack.
  * PAYG and super are not in this CSV.
+ * A company with no Xero or MYOB connection can still download this file, and a failed push leaves it in place.
  * Returns null when the organization is not Australian.
  */
 export async function generateAuPayFile(

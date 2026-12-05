@@ -71,6 +71,9 @@ export async function lockPayrun(payrunId: string, actorUserId: string): Promise
   const { maybeAutoSyncPayrunToBukucloud } = await import("@/lib/integrations/bukucloud/sync");
   await maybeAutoSyncPayrunToBukucloud(payrunId, actorUserId);
 
+  const { maybeAutoPushAuPayRun } = await import("@/lib/integrations/au-payroll/sync");
+  await maybeAutoPushAuPayRun(payrunId);
+
   const { createPayoutBatchForPayrun } = await import("@/lib/payouts/batches");
   await createPayoutBatchForPayrun(payrunId).catch(() => undefined);
 

@@ -2,9 +2,13 @@ import Link from "next/link";
 
 import { StatusPill } from "@hrms/ui";
 
+import { AuAccountingSettings } from "@/components/hr/integrations/au-accounting-settings";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { requireRole } from "@/lib/auth/session";
 import { getEntitlements } from "@/lib/entitlements";
+import { getAuAccountingSettings } from "@/lib/integrations/au-payroll/connections";
+import { showAuAccountingSettings } from "@/lib/integrations/au-payroll/visibility";
+import { getOrganizationDisplay } from "@/lib/organization-display";
 
 type IntegrationCard = {
   href: string;
@@ -14,14 +18,31 @@ type IntegrationCard = {
   enabled: boolean;
 };
 
-export default async function IntegrationsHubPage() {
+export default async function IntegrationsHubPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ accounting?: string; accountingError?: string }>;
+}) {
   await requireRole("hr_administrator");
-  const entitlements = await getEntitlements();
+  const [{ accounting, accountingError }, entitlements, display] = await Promise.all([
+    searchParams,
+    getEntitlements(),
+    getOrganizationDisplay(),
+  ]);
 
   const hasIntegrations = entitlements.hasModule("integrations");
   const hasApi = entitlements.hasModule("api");
   const hasPayroll = entitlements.hasModule("payroll");
   const hasAudit = entitlements.hasModule("audit");
+  const showAccounting = showAuAccountingSettings(display.country) && hasIntegrations && hasPayroll;
+  const accountingSettings = showAccounting ? await getAuAccountingSettings() : null;
+  const accountingNotice = accountingError
+    ? { tone: "error" as const, text: accountingError.slice(0, 240) }
+    : accounting === "xero"
+      ? { tone: "success" as const, text: "Xero Payroll AU is connected." }
+      : accounting === "myob"
+        ? { tone: "success" as const, text: "MYOB AccountRight is connected." }
+        : undefined;
 
   const cards: IntegrationCard[] = [
     {
@@ -113,6 +134,14 @@ export default async function IntegrationsHubPage() {
           ),
         )}
       </div>
+
+      {accountingSettings ? (
+        <AuAccountingSettings
+          myob={accountingSettings.myob}
+          notice={accountingNotice}
+          xero={accountingSettings.xero}
+        />
+      ) : null}
     </div>
   );
 }
