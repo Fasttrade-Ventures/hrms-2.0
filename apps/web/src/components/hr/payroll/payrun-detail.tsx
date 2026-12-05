@@ -3,6 +3,7 @@ import Link from "next/link";
 import { StatusPill } from "@hrms/ui";
 
 import { formatDate, formatDateTime } from "@/components/employee/employee-shared";
+import { AuComplianceDownloads } from "@/components/hr/payroll/au-compliance-downloads";
 import { PayrunBukucloudPanel } from "@/components/hr/payroll/payrun-bukucloud-panel";
 import { PayrunExportPanel } from "@/components/hr/payroll/payrun-export-panel";
 import { PayrunPayoutPanel } from "@/components/hr/payroll/payrun-payout-panel";
@@ -155,6 +156,18 @@ export function PayrunDetailView({
           country={payrun.country}
           payrunId={payrun.id}
           status={payrun.status}
+        />
+      )}
+
+      {readOnly || payrun.country !== "AU" ? null : (
+        <AuComplianceDownloads
+          payruns={[
+            {
+              id: payrun.id,
+              label: `${payrun.earningPeriodStart} to ${payrun.earningPeriodEnd}`,
+              locked: payrun.status === "locked",
+            },
+          ]}
         />
       )}
 

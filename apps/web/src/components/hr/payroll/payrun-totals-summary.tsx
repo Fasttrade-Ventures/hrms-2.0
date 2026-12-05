@@ -62,7 +62,7 @@ export function PayrunTotalsSummary({
   currency?: DisplayCurrency;
 }) {
   const showStatutory = country === "MY";
-  const totalDeductions = totals.gross - totals.net;
+  const totalDeductions = country === "AU" ? (totals.paygWithholding ?? 0) : totals.gross - totals.net;
   const employerStatutory =
     totals.epfEmployer + totals.socsoEmployer + totals.eisEmployer + totals.hrdfEmployer;
 
@@ -94,7 +94,12 @@ export function PayrunTotalsSummary({
         </div>
       </div>
 
-      {showStatutory ? (
+      {country === "AU" ? (
+        <div className="grid grid-cols-2 gap-2 border-b border-[var(--border-primary)] p-3 sm:grid-cols-3 lg:grid-cols-5">
+          <SingleStat label="PAYG" side="EE" value={totals.paygWithholding ?? 0} />
+          <SingleStat label="Super (SG)" side="ER" value={totals.superGuarantee ?? 0} />
+        </div>
+      ) : showStatutory ? (
         <div className="grid grid-cols-2 gap-2 border-b border-[var(--border-primary)] p-3 sm:grid-cols-3 lg:grid-cols-5">
           <StatutoryPair employee={totals.epfEmployee} employer={totals.epfEmployer} label="EPF" />
           <StatutoryPair
@@ -125,7 +130,14 @@ export function PayrunTotalsSummary({
             </span>
           ) : null}
         </div>
-        {showStatutory ? (
+        {country === "AU" ? (
+          <span>
+            Super (employer){" "}
+            <span className="font-medium tabular-nums text-foreground">
+              {formatMoney(totals.superGuarantee ?? 0, currency)}
+            </span>
+          </span>
+        ) : showStatutory ? (
           <span>
             Employer statutory{" "}
             <span className="font-medium tabular-nums text-foreground">
