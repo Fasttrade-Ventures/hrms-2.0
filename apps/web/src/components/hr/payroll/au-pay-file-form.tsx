@@ -44,8 +44,9 @@ export function AuPayFileForm() {
       </div>
       <Button type="submit">Download pay file</Button>
       <p className="basis-full text-sm text-muted-foreground">
-        One CSV for Xero and MYOB. Hours and allowances only. PAYG and super are calculated on the
-        pay run and are not columns in this file.
+        Hours CSV for Xero and MYOB. This file stays available when neither connection is on, and
+        after a pay run is pushed. PAYG and super are calculated on the pay run and are not columns
+        in this file.
       </p>
     </form>
   );
