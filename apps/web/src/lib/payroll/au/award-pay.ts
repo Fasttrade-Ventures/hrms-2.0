@@ -56,6 +56,21 @@ export function markStoredRateLines(lines: PayrunLine[]): PayrunLine[] {
   return lines.map((line) => ({ ...line, ordinaryTime: true, taxable: true }));
 }
 
+const AU_ORDINARY_CODES = new Set(["BASIC", "ordinary", "casual_loading"]);
+
+/**
+ * A stored component row has no ordinary-time flag. Ordinary, casual loading, and the
+ * stored basic line count as ordinary time. Allowances stay out of ordinary time here
+ * because the component row does not keep the pack's allowance flag.
+ */
+export function markRecomputedAuLines(lines: PayrunLine[]): PayrunLine[] {
+  return lines.map((line) => ({
+    ...line,
+    ordinaryTime: line.ordinaryTime ?? AU_ORDINARY_CODES.has(line.code),
+    taxable: line.taxable ?? true,
+  }));
+}
+
 /** Award lines take the place of the single basic line. Other lines stay. */
 export function replaceBasicWithAward(lines: PayrunLine[], awardLines: PayrunLine[]): PayrunLine[] {
   return [...awardLines, ...lines.filter((line) => line.code !== "BASIC")];

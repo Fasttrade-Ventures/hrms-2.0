@@ -19,11 +19,12 @@ import { bankExportOptionsFor } from "@/lib/payroll/export-options";
 import { assertMalaysianOrganization } from "@/lib/payroll/exports/country-guard";
 import { generateDraftPayrun } from "@/lib/payroll/generate";
 import { approvePayrun, deletePayrun, submitPayrunForReview } from "@/lib/payroll/workflow";
-import { loadAwardPack } from "@hrms/domain";
+import { loadAwardPack, loadPaygSchedule } from "@hrms/domain";
 import { createPayrunSchema, createPayGroupSchema } from "@hrms/validation";
 
 import { requireOrganizationIdForWrite } from "@/lib/auth/organization-context";
 import { assertPackChecksum } from "@/lib/payroll/au/pack-checksum";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export type HrActionState = {
@@ -588,5 +589,58 @@ export async function uploadAwardPackAction(
     return { success: `${pack.name} loaded.` };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Could not load the award pack." };
+  }
+}
+
+export async function uploadPaygScheduleAction(
+  _prev: HrActionState,
+  formData: FormData,
+): Promise<HrActionState> {
+  try {
+    await requireModule("payroll");
+    await requireRole("hr_administrator");
+    const { country } = await getOrganizationDisplay();
+    if (country !== "AU") {
+      return { error: "PAYG schedules are loaded for Australian companies." };
+    }
+
+    const checksum = String(formData.get("checksum") ?? "").trim();
+    const uploaded = formData.get("schedule");
+    let body = "";
+    if (uploaded instanceof File && uploaded.size > 0) {
+      if (uploaded.size > 1_000_000) return { error: "PAYG schedule file is too large." };
+      body = await uploaded.text();
+    } else {
+      body = String(formData.get("body") ?? "");
+    }
+    if (!body.trim()) return { error: "Choose the PAYG schedule JSON file." };
+    if (!checksum) return { error: "Enter the SHA-256 checksum of that file." };
+
+    assertPackChecksum(body, checksum);
+    const schedule = loadPaygSchedule(JSON.parse(body));
+    const admin = createAdminClient();
+    const { data: existing, error: existingError } = await admin
+      .from("statutory_rule_versions")
+      .select("id")
+      .eq("rule_set", "au_payg")
+      .eq("checksum", checksum)
+      .maybeSingle();
+    if (existingError) return { error: existingError.message };
+    if (existing) return { error: "This PAYG schedule is already loaded." };
+
+    const { error } = await admin.from("statutory_rule_versions").insert({
+      rule_set: "au_payg",
+      effective_from: schedule.effectiveFrom,
+      effective_to: schedule.effectiveTo,
+      source_url: schedule.sourceUrl,
+      checksum,
+      payload: schedule,
+    });
+    if (error) return { error: error.message };
+
+    revalidatePath("/hr/payroll");
+    return { success: "PAYG schedule loaded. It is used on the next Australian pay run." };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Could not load the PAYG schedule." };
   }
 }

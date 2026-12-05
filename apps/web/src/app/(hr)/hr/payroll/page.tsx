@@ -2,6 +2,7 @@ import { EmptyState } from "@hrms/ui";
 
 import { AuPayFileForm } from "@/components/hr/payroll/au-pay-file-form";
 import { AwardPackUploadForm } from "@/components/hr/payroll/award-pack-upload-form";
+import { PaygScheduleUploadForm } from "@/components/hr/payroll/payg-schedule-upload-form";
 import { PayrunListTable } from "@/components/hr/payroll/payrun-list-table";
 import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { PortalIcon } from "@/components/portal/portal-icons";
@@ -34,6 +35,7 @@ export default async function Page() {
         <div className="space-y-4">
           <AuPayFileForm />
           <AwardPackUploadForm />
+          <PaygScheduleUploadForm />
         </div>
       ) : null}
 

@@ -1,5 +1,8 @@
 import { computeEmployeePayrun, money, type PayrunLine } from "@hrms/domain";
 
+import { markRecomputedAuLines } from "@/lib/payroll/au/award-pay";
+import { australianPayInput } from "@/lib/payroll/au/statutory";
+
 import { requireRoleOrPermission } from "@/lib/auth/session";
 import {
   buildEmployeePayrunComputeInput,
@@ -59,10 +62,10 @@ export async function spotCheckFirstPayrunLine(payrunId: string): Promise<Payrun
   const { data: item, error: itemError } = await supabase
     .from("payroll_payrun_items")
     .select(
-      `id, gross_pay, epf_employee, epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb, hrdf_employer, net_pay, employee_id, branch_id,
+      `id, gross_pay, epf_employee, epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb, hrdf_employer, net_pay, payg_withholding, super_guarantee, ordinary_time_earnings, employee_id, branch_id,
        payroll_payruns(period_year, earning_period_end, pay_groups(cycle)),
        employees(employee_number, full_name,
-         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker),
+         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan),
          employee_compensation(voluntary_epf_extra_rate, socso_category_override),
          employee_tax_profiles(marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
          employee_dependents(dependent_type)
@@ -143,24 +146,31 @@ export async function spotCheckFirstPayrunLine(payrunId: string): Promise<Payrun
     payGroup?.cycle === "weekly" ? "weekly" : payGroup?.cycle === "biweekly" ? "biweekly" : "monthly";
 
   const country = await loadOrganizationCountry(supabase, organizationId);
+  const asOf = payrun?.earning_period_end ?? new Date().toISOString().slice(0, 10);
   const computeInput = buildEmployeePayrunComputeInput({
-    lines,
+    lines: country === "AU" ? markRecomputedAuLines(lines) : lines,
     profile: profile ?? null,
     compensation: compensation ?? null,
     taxProfile: taxProfile ?? null,
     dependents,
     branch: branch ?? null,
     frequency,
-    asOf: payrun?.earning_period_end ?? new Date().toISOString().slice(0, 10),
+    asOf,
     ytd: ytd ?? null,
     country,
   });
-  const result = computeEmployeePayrun(computeInput);
+  const au = await australianPayInput(supabase, country, asOf, profile ?? null);
+  const result = computeEmployeePayrun(au ? { ...computeInput, au } : computeInput);
   const computed = payrunItemPatchFromResult(result);
 
   const compareFields =
     country === "AU"
-      ? COMPARE_FIELDS.filter(({ key }) => key === "gross_pay" || key === "net_pay")
+      ? ([
+          { key: "gross_pay", label: "Gross pay" },
+          { key: "payg_withholding", label: "PAYG" },
+          { key: "super_guarantee", label: "Super (SG)" },
+          { key: "net_pay", label: "Net pay" },
+        ] as const)
       : COMPARE_FIELDS;
   const fields = compareFields.map(({ key, label }) => {
     const stored = Number((item as Record<string, unknown>)[key] ?? 0).toFixed(2);
