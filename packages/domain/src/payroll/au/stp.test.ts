@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+
+import { buildStpPayEvent, serializeStpPayEvent, stpEarningBuckets } from "./stp";
+
+const payee = {
+  employeeNumber: "E1",
+  taxFileNumber: "123456789",
+  employmentBasis: "full_time" as const,
+  taxFreeThreshold: true,
+  studyLoan: false,
+  ordinaryTimeEarnings: 1000,
+  overtime: 90,
+  allowances: 15,
+  paidLeave: 0,
+  gross: 1105,
+  paygWithholding: 80,
+  superGuarantee: 120,
+  superFundName: "Example Super",
+  superUsi: "ABC0001AU",
+  superMemberNumber: "99",
+  bsb: "062000",
+  bankAccountNumber: "12345678",
+};
+
+describe("STP pay event", () => {
+  it("serializes a pay event and rejects a short ABN or TFN", () => {
+    const event = buildStpPayEvent({
+      payerAbn: "51824753556",
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+      payees: [payee],
+    });
+    expect(JSON.parse(serializeStpPayEvent(event))).toMatchObject({ kind: "pay_event", payerAbn: "51824753556" });
+    expect(() => buildStpPayEvent({ payerAbn: "123", periodStart: "2026-12-01", periodEnd: "2026-12-31", payees: [payee] })).toThrow(
+      "Payer ABN must be 11 digits.",
+    );
+    expect(() => buildStpPayEvent({
+      payerAbn: "51824753556",
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+      payees: [{ ...payee, taxFileNumber: "1234" }],
+    })).toThrow("Tax file number for E1 must be 8 or 9 digits.");
+  });
+});
+
+describe("STP earning buckets", () => {
+  it("sums overtime, allowances, and named ordinary leave", () => {
+    expect(stpEarningBuckets([
+      { code: "ordinary", name: "Ordinary", amount: 1000 },
+      { code: "ordinary", name: "Annual leave", amount: 200 },
+      { code: "ordinary", name: "Personal leave", amount: 50 },
+      { code: "overtime", name: "Overtime", amount: 90 },
+      { code: "allowance", name: "Meal", amount: 15 },
+    ])).toEqual({ overtime: 90, allowances: 15, paidLeave: 250 });
+  });
+});

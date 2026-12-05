@@ -21,3 +21,19 @@ export async function assertMalaysianOrganization(): Promise<void> {
   const supabase = await createClient();
   assertMalaysianCountry(await loadOrganizationCountry(supabase, organizationId));
 }
+
+export const AUSTRALIAN_ONLY_FILE_MESSAGE =
+  "STP and super contribution files are for Australian organizations only.";
+
+/** Throws when the country is not Australia. */
+export function assertAustralianCountry(country: OrganizationCountry): void {
+  if (country !== "AU") throw new Error(AUSTRALIAN_ONLY_FILE_MESSAGE);
+}
+
+/** Refuses STP and super contribution downloads for a Malaysian organization. */
+export async function assertAustralianOrganization(): Promise<void> {
+  const { createClient } = await import("@/lib/supabase/server");
+  const organizationId = await requireOrganizationId();
+  const supabase = await createClient();
+  assertAustralianCountry(await loadOrganizationCountry(supabase, organizationId));
+}
