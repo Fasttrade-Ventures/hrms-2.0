@@ -47,7 +47,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
           </p>
         )}
         <p className="text-sm text-muted-foreground">
-          Download, sign, then upload the signed copy below.
+          Download the agreement, then draw your signature or upload a signed copy.
         </p>
       </OfferSummaryCard>
       <OfferSignClient token={token} />

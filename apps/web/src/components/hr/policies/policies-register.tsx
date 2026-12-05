@@ -1,7 +1,7 @@
 import { EmptyState } from "@hrms/ui";
 
 import { formatDate } from "@/components/employee/employee-shared";
-import { HrField, HrTextInput } from "@/components/hr/employees/form-fields";
+import { HrCheckbox, HrField, HrSelect, HrTextInput } from "@/components/hr/employees/form-fields";
 import { HrStatCards, HrTableCard } from "@/components/hr/hr-ui";
 import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
@@ -18,6 +18,8 @@ type PolicyRow = {
   publishedAt: string;
   missingCount: number;
   missingNames: string[];
+  requiresSignature: boolean;
+  kind: "policy" | "fair_work_information_statement";
 };
 
 const pdfInputClassName =
@@ -48,14 +50,37 @@ export function PoliciesRegister({ policies }: { policies: PolicyRow[] }) {
           <CardDescription>Starts at version 1. PDF only. It appears on each staff member&apos;s Policies page.</CardDescription>
         </CardHeader>
         <CardContent className="px-5 py-5">
-          <form action={publishPolicy} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-end">
-            <HrField id="policy-title" label="Title">
-              <HrTextInput id="policy-title" name="title" placeholder="e.g. Code of conduct" required />
-            </HrField>
-            <HrField id="policy-file" label="PDF file">
-              <input accept="application/pdf,.pdf" className={pdfInputClassName} id="policy-file" name="file" required type="file" />
-            </HrField>
-            <Button type="submit">Publish</Button>
+          <form action={publishPolicy} className="grid gap-4">
+            <div className="grid gap-4 lg:grid-cols-2">
+              <HrField id="policy-title" label="Title">
+                <HrTextInput id="policy-title" name="title" placeholder="e.g. Code of conduct" required />
+              </HrField>
+              <HrField id="policy-kind" label="Kind">
+                <HrSelect defaultValue="policy" id="policy-kind" name="kind">
+                  <option value="policy">Policy</option>
+                  <option value="fair_work_information_statement">Fair Work Information Statement</option>
+                </HrSelect>
+              </HrField>
+            </div>
+            <HrCheckbox id="policy-requires-signature" label="Require a drawn signature" name="requiresSignature" value="true" />
+            <p className="text-xs text-muted-foreground">
+              A Fair Work Information Statement always requires a signature. Upload the statement you downloaded from{" "}
+              <a
+                className="underline"
+                href="https://www.fairwork.gov.au/employment-conditions/information-statements/fair-work-information-statement"
+                rel="noreferrer"
+                target="_blank"
+              >
+                fairwork.gov.au
+              </a>
+              . Hirix does not include that PDF. A second statement for the same organization is rejected.
+            </p>
+            <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+              <HrField id="policy-file" label="PDF file">
+                <input accept="application/pdf,.pdf" className={pdfInputClassName} id="policy-file" name="file" required type="file" />
+              </HrField>
+              <Button type="submit">Publish</Button>
+            </div>
           </form>
         </CardContent>
       </Card>
@@ -87,7 +112,11 @@ export function PoliciesRegister({ policies }: { policies: PolicyRow[] }) {
                   <div className="min-w-0 space-y-2">
                     <div>
                       <p className="font-semibold text-foreground">{policy.title}</p>
-                      <p className="text-sm text-muted-foreground">Published {formatDate(policy.publishedAt)}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Published {formatDate(policy.publishedAt)}
+                        {policy.kind === "fair_work_information_statement" ? " · Fair Work Information Statement" : ""}
+                        {policy.requiresSignature ? " · Signature required" : ""}
+                      </p>
                     </div>
                     {policy.missingNames.length > 0 ? (
                       <p className="text-sm leading-relaxed text-muted-foreground">

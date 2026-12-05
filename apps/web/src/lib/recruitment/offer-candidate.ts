@@ -1,3 +1,4 @@
+import type { SignatureRecord } from "@hrms/domain";
 import { sendAgreementToSignEmail } from "@hrms/platform";
 
 import { requireOrganizationId } from "@/lib/auth/organization-context";
@@ -491,7 +492,11 @@ function contentTypeFor(file: { name: string; type: string }): string {
   }
 }
 
-export async function submitSignedAgreement(rawToken: string, file: File): Promise<void> {
+export async function submitSignedAgreement(
+  rawToken: string,
+  file: File,
+  signature?: SignatureRecord,
+): Promise<void> {
   const token = await requireValidToken(rawToken, "sign");
   const organizationId = token.organization_id;
   const offer = await loadOffer(organizationId, token.offer_id);
@@ -515,7 +520,16 @@ export async function submitSignedAgreement(rawToken: string, file: File): Promi
   const admin = createAdminClient();
   const { data: updated, error } = await admin
     .from("job_offers")
-    .update({ signed_file_id: fileId })
+    .update({
+      signed_file_id: fileId,
+      ...(signature
+        ? {
+            signer_name: signature.signerName,
+            signed_at: signature.signedAt,
+            signature_sha256: signature.documentSha256,
+          }
+        : {}),
+    })
     .eq("id", offer.id)
     .eq("status", "accepted")
     .is("signed_file_id", null)
