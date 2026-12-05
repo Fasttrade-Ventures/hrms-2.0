@@ -20,6 +20,7 @@ const REQUEST_TYPE_LABELS: Record<string, string> = {
   leave: "Leave Request",
   overtime: "Overtime Request",
   claim: "Expense Claim",
+  custom_form: "Custom form",
   shift_swap: "Shift Swap",
   attendance_regularization: "Attendance Regularization",
 };

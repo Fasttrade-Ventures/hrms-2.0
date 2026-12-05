@@ -105,6 +105,13 @@ export function extractApprovalEmailDetails(
     if (payload.clockInTime) details.push({ label: "Clock In", value: String(payload.clockInTime) });
     if (payload.clockOutTime) details.push({ label: "Clock Out", value: String(payload.clockOutTime) });
     if (payload.reason) details.push({ label: "Reason", value: String(payload.reason) });
+  } else if (requestType === "custom_form") {
+    if (payload.formName) details.push({ label: "Form", value: String(payload.formName) });
+    for (const [key, value] of Object.entries(payload)) {
+      if (key === "formName" || key === "sourceTable" || key === "sourceId") continue;
+      if (value == null || value === "") continue;
+      details.push({ label: key, value: String(value) });
+    }
   }
 
   return details;
@@ -906,6 +913,7 @@ function revalidateAllApprovalCaches(sourceId?: string, requestType?: ApprovalRe
     revalidatePath("/employee/replacement-credit");
     revalidatePath("/employee/report-late");
     revalidatePath("/employee/manual-attendance");
+    revalidatePath("/employee/forms");
     revalidatePath("/manager/approvals");
     revalidatePath("/manager/dashboard");
     revalidatePath("/hr/operations");
