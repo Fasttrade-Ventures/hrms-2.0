@@ -25,3 +25,5 @@ export * from "./leave/hours";
 export * from "./payroll/au-pay-file";
 export * from "./holidays/australia-2026";
 export * from "./holidays/malaysia-replacement";
+export * from "./employees/self-service";
+export * from "./benefits/catalogue";
