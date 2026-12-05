@@ -1,3 +1,4 @@
+import { defaultAnnualLeaveDays } from "@hrms/domain";
 import type { CreateEmployeeInput } from "@hrms/validation";
 import { sendEmployeeActivationEmail } from "@hrms/platform";
 
@@ -35,7 +36,7 @@ export async function createEmployeeRecord(
     .eq("status", "active");
   const { data: organization } = await admin
     .from("organizations")
-    .select("licensed_headcount")
+    .select("licensed_headcount, country")
     .eq("id", organizationId)
     .maybeSingle();
   const seatError = seatLimitMessage(activeCount ?? 0, organization?.licensed_headcount ?? null);
@@ -87,7 +88,9 @@ export async function createEmployeeRecord(
         input.confirmedOn ?? null,
         new Date().toISOString().slice(0, 10),
       ),
-      annual_leave_entitlement: input.annualLeaveEntitlement ?? 14,
+      annual_leave_entitlement:
+        input.annualLeaveEntitlement ??
+        (organization?.country === "AU" ? defaultAnnualLeaveDays("AU") : 14),
       annual_leave_carry_forward: input.annualLeaveCarryForward ?? 0,
       status: "active",
       join_date: input.joinDate,

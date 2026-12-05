@@ -11,6 +11,7 @@ import {
 import { orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
 import { logAuditEvent } from "@/lib/audit/log-event";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
+import { seedOrgCatalogs } from "@/lib/platform/seed-org-catalogs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -299,4 +300,8 @@ export async function updateOwnerCompanySettings(
     resourceId: organizationId,
     metadata: { country: settings.country, currency: settings.currency },
   });
+
+  if (settings.country === "AU") {
+    await seedOrgCatalogs(admin, organizationId, "AU");
+  }
 }
