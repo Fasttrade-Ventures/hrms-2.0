@@ -333,7 +333,7 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
     const { data: items } = await supabase
       .from("payroll_payrun_items")
       .select(
-        "payrun_id, gross_pay, net_pay, epf_employee, socso_employee, eis_employee, pcb, employee_id, employees(branch_id, department_id)",
+        "payrun_id, gross_pay, net_pay, epf_employee, socso_employee, eis_employee, pcb, payg_withholding, super_guarantee, employee_id, employees(branch_id, department_id)",
       )
       .in(
         "payrun_id",
@@ -370,6 +370,8 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
       let socso = 0;
       let eis = 0;
       let pcb = 0;
+      let payg = 0;
+      let superGuarantee = 0;
       for (const item of lastItems) {
         const employee = pickOne(
           item.employees as { branch_id?: string | null; department_id?: string | null } | null,
@@ -381,6 +383,8 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
         socso += Number(item.socso_employee ?? 0);
         eis += Number(item.eis_employee ?? 0);
         pcb += Number(item.pcb ?? 0);
+        payg += Number(item.payg_withholding ?? 0);
+        superGuarantee += Number(item.super_guarantee ?? 0);
       }
       const compositionAmounts: Record<string, number> = {
         Gross: Math.round(gross),
@@ -389,6 +393,8 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
         "SOCSO (EE)": Math.round(socso),
         "EIS (EE)": Math.round(eis),
         PCB: Math.round(pcb),
+        PAYG: Math.round(payg),
+        "Super (SG)": Math.round(superGuarantee),
       };
       for (const name of payrollCompositionNames(country)) {
         payrollComposition.push({ name, value: compositionAmounts[name] ?? 0 });

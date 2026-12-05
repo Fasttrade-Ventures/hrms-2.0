@@ -4,7 +4,7 @@ import { payrollCompositionNames } from "@/lib/analytics/composition";
 
 describe("payrollCompositionNames", () => {
   it("hides Malaysian statutory names for Australia", () => {
-    expect(payrollCompositionNames("AU")).toEqual(["Gross", "Net"]);
+    expect(payrollCompositionNames("AU")).toEqual(["Gross", "PAYG", "Super (SG)", "Net"]);
   });
 
   it("keeps the Malaysian statutory names", () => {

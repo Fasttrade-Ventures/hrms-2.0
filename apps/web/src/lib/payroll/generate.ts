@@ -6,6 +6,7 @@ import {
   payrunLinesFromAward,
   replaceBasicWithAward,
 } from "@/lib/payroll/au/award-pay";
+import { loadAustralianStatutory } from "@/lib/payroll/au/statutory";
 import type { CreatePayrunInput } from "@hrms/validation";
 
 import { requireRoleOrPermission } from "@/lib/auth/session";
@@ -37,6 +38,8 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
   const organizationId = await requireOrganizationIdForWrite();
   const supabase = await createClient();
   const country = await loadOrganizationCountry(supabase, organizationId);
+  const australianStatutory =
+    country === "AU" ? await loadAustralianStatutory(supabase, input.earningPeriodEnd) : null;
 
   if (input.scope === "pay_group" && !input.payGroupId) {
     throw new Error("Pay group is required when scope is pay group.");
@@ -101,7 +104,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
     .from("employees")
     .select(
       `id, full_name, branch_id, join_date, pay_group_id,
-       employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, employment_basis, award_pack_id, award_classification_code),
+       employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, employment_basis, award_pack_id, award_classification_code, tax_free_threshold, study_loan),
        employee_compensation(pay_basis, basic_salary, hourly_rate, daily_rate, ot_hourly_rate, voluntary_epf_extra_rate, socso_category_override),
        employee_tax_profiles(marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
        employee_dependents(dependent_type)`,
@@ -227,7 +230,21 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
       ytd,
       country,
     });
-    const result = computeEmployeePayrun({ ...computeInput, statutoryRules });
+    const result = computeEmployeePayrun({
+      ...computeInput,
+      statutoryRules,
+      ...(australianStatutory
+        ? {
+            au: {
+              payDate: input.earningPeriodEnd,
+              taxFreeThreshold: Boolean(profile?.tax_free_threshold),
+              studyLoan: Boolean(profile?.study_loan),
+              paygSchedule: australianStatutory.paygSchedule,
+              superRate: australianStatutory.superRate,
+            },
+          }
+        : {}),
+    });
 
     const { data: payrunItem, error: itemError } = await supabase
       .from("payroll_payrun_items")
