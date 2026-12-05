@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type OfferTokenPurpose = "respond" | "sign";
+export type OfferTokenPurpose = "respond" | "sign" | "starter";
 
 export const OFFER_TOKEN_TTL_DAYS = 14;
 
