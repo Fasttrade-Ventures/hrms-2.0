@@ -15,6 +15,12 @@ describe("PWA manifest and auth middleware", () => {
     expect(isPublicPath("/offer/other")).toBe(false);
   });
 
+  it("keeps the public careers page and job feed unsigned", () => {
+    expect(isPublicPath("/careers/acme")).toBe(true);
+    expect(isPublicPath("/careers/acme/feed.json")).toBe(true);
+    expect(isPublicPath("/careers")).toBe(false);
+  });
+
   it("excludes the webmanifest extension from the middleware matcher", () => {
     const pattern = new RegExp(`^${config.matcher[0]}$`);
     expect(pattern.test("/manifest.webmanifest")).toBe(false);

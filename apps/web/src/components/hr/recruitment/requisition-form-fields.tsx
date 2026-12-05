@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  HrCheckbox,
   HrField,
   HrSelect,
   HrTextarea,
   HrTextInput,
 } from "@/components/hr/employees/form-fields";
+import { currencySymbolLabel, type DisplayCurrency } from "@/lib/money";
+import { careersVisibilityLabel, formatJobSalaryRange } from "@/lib/recruitment/public-salary";
 
 export type OrgSelectOption = { id: string; name: string };
 
@@ -16,11 +19,34 @@ const EMPLOYMENT_TYPES = [
   { value: "intern", label: "Intern" },
 ] as const;
 
+export function RequisitionCareersSummary({
+  published,
+  status,
+  salaryMin,
+  salaryMax,
+  currency,
+}: {
+  published: boolean;
+  status: string;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  currency: DisplayCurrency;
+}) {
+  const salary = formatJobSalaryRange(salaryMin, salaryMax, currency);
+  return (
+    <p className="text-sm text-muted-foreground">
+      {careersVisibilityLabel(published, status)}
+      {salary ? ` · ${salary}` : " · Salary not shown"}
+    </p>
+  );
+}
+
 export function RequisitionFormFields({
   branches,
   departments,
   defaults,
   idPrefix = "",
+  currency = "MYR",
 }: {
   branches: OrgSelectOption[];
   departments: OrgSelectOption[];
@@ -31,8 +57,12 @@ export function RequisitionFormFields({
     employmentType?: string | null;
     departmentId?: string | null;
     branchId?: string | null;
+    published?: boolean;
+    salaryMin?: number | null;
+    salaryMax?: number | null;
   };
   idPrefix?: string;
+  currency?: DisplayCurrency;
 }) {
   const titleId = `${idPrefix}title`;
   const descriptionId = `${idPrefix}description`;
@@ -40,6 +70,10 @@ export function RequisitionFormFields({
   const employmentTypeId = `${idPrefix}employmentType`;
   const departmentId = `${idPrefix}departmentId`;
   const branchId = `${idPrefix}branchId`;
+  const salaryMinId = `${idPrefix}salaryMin`;
+  const salaryMaxId = `${idPrefix}salaryMax`;
+  const publishedId = `${idPrefix}published`;
+  const salaryLabel = currencySymbolLabel(currency);
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
@@ -107,6 +141,47 @@ export function RequisitionFormFields({
           ))}
         </HrSelect>
       </HrField>
+      <HrField
+        hint="Optional. Shown on the public careers page in the company currency. Leave blank to hide the amount."
+        id={salaryMinId}
+        label={`Salary minimum (${salaryLabel})`}
+      >
+        <HrTextInput
+          defaultValue={defaults?.salaryMin != null ? String(defaults.salaryMin) : ""}
+          id={salaryMinId}
+          min={0}
+          name="salaryMin"
+          step="0.01"
+          type="number"
+        />
+      </HrField>
+      <HrField
+        hint="Must be at least the minimum when both amounts are set."
+        id={salaryMaxId}
+        label={`Salary maximum (${salaryLabel})`}
+      >
+        <HrTextInput
+          defaultValue={defaults?.salaryMax != null ? String(defaults.salaryMax) : ""}
+          id={salaryMaxId}
+          min={0}
+          name="salaryMax"
+          step="0.01"
+          type="number"
+        />
+      </HrField>
+      <div className="md:col-span-2">
+        <HrCheckbox
+          defaultChecked={defaults?.published === true}
+          id={publishedId}
+          label="Publish on the careers page"
+          name="published"
+          value="true"
+        />
+        <p className="mt-1 text-xs text-muted-foreground">
+          Only open requisitions appear publicly. On hold and closed roles stay off the page until
+          they are open again.
+        </p>
+      </div>
     </div>
   );
 }

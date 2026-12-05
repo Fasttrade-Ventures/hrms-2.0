@@ -14,6 +14,7 @@ import {
 } from "@/components/hr/employees/form-fields";
 import {
   OrgSelectOption,
+  RequisitionCareersSummary,
   RequisitionFormFields,
 } from "@/components/hr/recruitment/requisition-form-fields";
 import { Badge } from "@/components/ui/badge";
@@ -28,6 +29,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { formatEmploymentType } from "@/lib/employees/display-labels";
+import type { DisplayCurrency } from "@/lib/money";
 import type { RequisitionDetail } from "@/lib/recruitment/requisitions";
 import type { RequisitionStatus } from "@/lib/recruitment/requisition-status";
 
@@ -117,12 +119,14 @@ function EditDialog({
   onOpenChange,
   branches,
   departments,
+  currency,
 }: {
   detail: RequisitionDetail;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   branches: OrgSelectOption[];
   departments: OrgSelectOption[];
+  currency: DisplayCurrency;
 }) {
   const [state, action, pending] = useActionState(updateRequisitionAction, actionInitialState);
   const readOnly = detail.status === "closed";
@@ -145,12 +149,20 @@ function EditDialog({
               {detail.description?.trim() ? detail.description : "No description."}
             </p>
             <p className="text-muted-foreground">{formatStripMeta(detail)}</p>
+            <RequisitionCareersSummary
+              currency={currency}
+              published={detail.published}
+              salaryMax={detail.salaryMax}
+              salaryMin={detail.salaryMin}
+              status={detail.status}
+            />
           </div>
         ) : (
           <form action={action} className="space-y-4">
             <input name="requisitionId" type="hidden" value={detail.id} />
             <RequisitionFormFields
               branches={branches}
+              currency={currency}
               defaults={{
                 title: detail.title,
                 description: detail.description,
@@ -158,6 +170,9 @@ function EditDialog({
                 employmentType: detail.employmentType,
                 departmentId: detail.departmentId,
                 branchId: detail.branchId,
+                published: detail.published,
+                salaryMin: detail.salaryMin,
+                salaryMax: detail.salaryMax,
               }}
               departments={departments}
               idPrefix={`strip-edit-${detail.id}-`}
@@ -184,6 +199,8 @@ export function RequisitionCommandStrip({
   departments,
   onAddCandidate,
   addDisabled,
+  currency = "MYR",
+  careersHref = null,
 }: {
   detail: RequisitionDetail;
   branches: OrgSelectOption[];
@@ -191,6 +208,8 @@ export function RequisitionCommandStrip({
   /** Opens the add-candidate Sheet (owned by `RequisitionDesk`). */
   onAddCandidate: () => void;
   addDisabled: boolean;
+  currency?: DisplayCurrency;
+  careersHref?: string | null;
 }) {
   const [editOpen, setEditOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -213,8 +232,31 @@ export function RequisitionCommandStrip({
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="truncate text-lg font-semibold text-foreground">{detail.title}</h1>
             {requisitionStatusBadge(detail.status)}
+            {detail.published && detail.status === "open" ? (
+              <Badge variant="outline">On careers page</Badge>
+            ) : null}
+            {detail.published && detail.status !== "open" ? (
+              <Badge variant="outline">Careers paused</Badge>
+            ) : null}
           </div>
           <p className="text-sm text-muted-foreground">{formatStripMeta(detail)}</p>
+          <RequisitionCareersSummary
+            currency={currency}
+            published={detail.published}
+            salaryMax={detail.salaryMax}
+            salaryMin={detail.salaryMin}
+            status={detail.status}
+          />
+          {careersHref ? (
+            <a
+              className="inline-block text-sm font-medium text-primary underline"
+              href={careersHref}
+              rel="noreferrer"
+              target="_blank"
+            >
+              View careers page
+            </a>
+          ) : null}
           {description ? (
             <div className="flex items-start gap-2 text-sm text-muted-foreground">
               <p className={cn("min-w-0 flex-1 whitespace-pre-wrap", !expanded && "line-clamp-1")}>
@@ -253,6 +295,7 @@ export function RequisitionCommandStrip({
       {editOpen ? (
         <EditDialog
           branches={branches}
+          currency={currency}
           departments={departments}
           detail={detail}
           onOpenChange={setEditOpen}
