@@ -107,6 +107,19 @@ describe("computeEmployeePayrun", () => {
     expect(explicitNull.pcb.toNumber()).toBe(omitted.pcb.toNumber());
   });
 
+  it("does not deduct lindung or zakat for an Australian pay run", () => {
+    const result = computeEmployeePayrun({
+      ...baseInput,
+      country: "AU",
+      lindungEnabled: true,
+      zakatMonthly: money(100),
+    });
+    expect(result.lindungEmployee.toNumber()).toBe(0);
+    expect(result.zakatDeduction.toNumber()).toBe(0);
+    expect(result.net.toNumber()).toBe(5000);
+    expect(result.epfEmployee.toNumber()).toBe(0);
+  });
+
   it("skips Malaysian statutory when the organization country is AU", () => {
     const result = computeEmployeePayrun({ ...baseInput, country: "AU" });
     expect(result.epfEmployee.toNumber()).toBe(0);

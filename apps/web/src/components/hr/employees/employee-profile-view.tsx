@@ -261,6 +261,18 @@ export function EmployeeProfileView({
                       : formatMoney(employee.profile.hourlyRate, currency)
                   }
                 />
+                <ProfileField
+                  label="Award pack"
+                  value={
+                    employee.profile.awardPackId
+                      ? (employee.profile.awardPackName ?? "Award pack")
+                      : "Stored hourly rate"
+                  }
+                />
+                <ProfileField
+                  label="Award classification"
+                  value={employee.profile.awardClassificationCode ?? "—"}
+                />
                 <ProfileField label="Tax File Number" value={<MaskedSecret value={employee.profile.taxNumber} />} />
                 <ProfileField label="Bank" value={employee.profile.bankName ?? "—"} />
                 <ProfileField label="BSB" value={employee.profile.bsb ?? "—"} />

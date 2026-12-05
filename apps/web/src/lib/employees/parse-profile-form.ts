@@ -142,6 +142,8 @@ export function parseEmployeeProfileFormData(
       ? {
           employmentBasis: emptyToNull(formData.get("employmentBasis")),
           hourlyRate: emptyToNull(formData.get("hourlyRate")),
+          awardPackId: readOptionalUuid(formData, "awardPackId"),
+          awardClassificationCode: emptyToNull(formData.get("awardClassificationCode")),
           bsb: emptyToNull(formData.get("bsb")),
           superFundName: emptyToNull(formData.get("superFundName")),
           superUsi: emptyToNull(formData.get("superUsi")),

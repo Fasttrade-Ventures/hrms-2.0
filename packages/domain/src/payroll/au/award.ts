@@ -39,7 +39,13 @@ export type AwardPack = {
   casualLoadingAppliesTo: "ordinary_only";
   overtime: Array<{ afterHours: number; multiplier: number }>;
   penalties: AwardPenalty[];
-  allowances: Array<{ code: string; name: string; amount: number; ordinaryTime: boolean; taxable: boolean }>;
+  allowances: Array<{
+    code: string;
+    name: string;
+    amount: number;
+    ordinaryTime: boolean;
+    taxable: boolean;
+  }>;
   minimumEngagementHours: number | null;
 };
 
@@ -99,7 +105,8 @@ export function loadAwardPack(raw: unknown): AwardPack {
   if (typeof sourceUrl !== "string" || !sourceUrl.startsWith("https://")) missingSourceUrl();
 
   const effectiveFrom = raw.effectiveFrom;
-  if (typeof effectiveFrom !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom)) invalidRate();
+  if (typeof effectiveFrom !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom))
+    invalidRate();
   const checksum = raw.checksum;
   if (typeof checksum !== "string" || checksum.length === 0) invalidRate();
   if (raw.casualLoadingAppliesTo !== "ordinary_only") invalidRate();
@@ -151,7 +158,10 @@ export function loadAwardPack(raw: unknown): AwardPack {
   });
 
   const minimum = raw.minimumEngagementHours;
-  if (minimum !== null && (typeof minimum !== "number" || !Number.isFinite(minimum) || minimum < 0)) {
+  if (
+    minimum !== null &&
+    (typeof minimum !== "number" || !Number.isFinite(minimum) || minimum < 0)
+  ) {
     invalidRate();
   }
 
@@ -186,8 +196,26 @@ const LINE_NAMES: Record<Exclude<AwardEarningCode, "allowance">, string> = {
   public_holiday_penalty: "Public holiday penalty",
 };
 
+function utcDateParts(isoDate: string): { year: number; month: number; day: number } {
+  const [yearText, monthText, dayText] = isoDate.split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  if (
+    !yearText ||
+    !monthText ||
+    !dayText ||
+    !Number.isFinite(year) ||
+    !Number.isFinite(month) ||
+    !Number.isFinite(day)
+  ) {
+    throw new Error(`Slice date ${isoDate} is not a calendar date.`);
+  }
+  return { year, month, day };
+}
+
 function weekStart(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-").map(Number);
+  const { year, month, day } = utcDateParts(isoDate);
   const utc = new Date(Date.UTC(year, month - 1, day));
   const weekday = utc.getUTCDay();
   const delta = weekday === 0 ? -6 : 1 - weekday;
@@ -196,12 +224,14 @@ function weekStart(isoDate: string): string {
 }
 
 function utcWeekday(isoDate: string): number {
-  const [year, month, day] = isoDate.split("-").map(Number);
+  const { year, month, day } = utcDateParts(isoDate);
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
 export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
-  const classification = input.pack.classifications.find((row) => row.code === input.classificationCode);
+  const classification = input.pack.classifications.find(
+    (row) => row.code === input.classificationCode,
+  );
   if (!classification) {
     throw new Error(`Unknown classification ${input.classificationCode} on pack ${input.pack.id}.`);
   }
@@ -218,7 +248,9 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
 
   for (const slice of slices) {
     if (slice.endMinutes <= slice.startMinutes) {
-      throw new Error(`Slice on ${slice.date} crosses midnight. Split it before calling interpretAward.`);
+      throw new Error(
+        `Slice on ${slice.date} crosses midnight. Split it before calling interpretAward.`,
+      );
     }
     const worked = (slice.endMinutes - slice.startMinutes) / 60;
     const minimum = input.pack.minimumEngagementHours;
@@ -242,7 +274,9 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
     const evening = input.pack.penalties.find((row) => row.code === "evening_penalty");
     let eveningHours = 0;
     if (evening?.fromMinutes !== undefined && evening.toMinutes !== undefined) {
-      const overlap = Math.min(slice.endMinutes, evening.toMinutes) - Math.max(slice.startMinutes, evening.fromMinutes);
+      const overlap =
+        Math.min(slice.endMinutes, evening.toMinutes) -
+        Math.max(slice.startMinutes, evening.fromMinutes);
       if (overlap > 0) eveningHours = overlap / 60;
     }
     const dayOrdinary = Math.max(0, worked - eveningHours) + topUp;
@@ -260,10 +294,22 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
   const overtimeMultiplier = input.pack.overtime[0]?.multiplier ?? 1.5;
   const penaltyMultiplier = new Map(input.pack.penalties.map((row) => [row.code, row.multiplier]));
   const lines: AwardEarningLine[] = [];
-  for (const code of ["ordinary", "overtime", "evening_penalty", "saturday_penalty", "sunday_penalty", "public_holiday_penalty"] as const) {
+  for (const code of [
+    "ordinary",
+    "overtime",
+    "evening_penalty",
+    "saturday_penalty",
+    "sunday_penalty",
+    "public_holiday_penalty",
+  ] as const) {
     const hrs = round2(buckets.get(code) ?? 0);
     if (hrs === 0) continue;
-    const multiplier = code === "ordinary" ? 1 : code === "overtime" ? overtimeMultiplier : (penaltyMultiplier.get(code) ?? 1);
+    const multiplier =
+      code === "ordinary"
+        ? 1
+        : code === "overtime"
+          ? overtimeMultiplier
+          : (penaltyMultiplier.get(code) ?? 1);
     const rate = round2(base * multiplier);
     lines.push({
       code,
@@ -314,7 +360,11 @@ export function clockIntervalToAwardSlices(input: {
 }): AwardWorkSlice[] {
   const start = new Date(input.clockInAt);
   const end = new Date(input.clockOutAt);
-  if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end.getTime() <= start.getTime()) {
+  if (
+    !Number.isFinite(start.getTime()) ||
+    !Number.isFinite(end.getTime()) ||
+    end.getTime() <= start.getTime()
+  ) {
     return [];
   }
 
@@ -330,9 +380,14 @@ export function clockIntervalToAwardSlices(input: {
     );
     const sliceEnd = Math.min(endMs, nextMidnight);
     const date = cursorDate.toISOString().slice(0, 10);
-    const dayStart = Date.UTC(cursorDate.getUTCFullYear(), cursorDate.getUTCMonth(), cursorDate.getUTCDate());
+    const dayStart = Date.UTC(
+      cursorDate.getUTCFullYear(),
+      cursorDate.getUTCMonth(),
+      cursorDate.getUTCDate(),
+    );
     const startMinutes = (cursor - dayStart) / 60_000;
-    const endMinutes = sliceEnd === nextMidnight ? 24 * 60 : startMinutes + (sliceEnd - cursor) / 60_000;
+    const endMinutes =
+      sliceEnd === nextMidnight ? 24 * 60 : startMinutes + (sliceEnd - cursor) / 60_000;
     if (endMinutes > startMinutes) {
       slices.push({
         date,
