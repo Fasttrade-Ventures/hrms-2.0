@@ -5,6 +5,7 @@ import { PayrunDetailView } from "@/components/hr/payroll/payrun-detail";
 import { PortalWorkspaceStrip } from "@/components/portal/portal-workspace-strip";
 import { requireRole } from "@/lib/auth/session";
 import { getEntitlements, requireModule } from "@/lib/entitlements";
+import { getAuAccountingSyncStatuses } from "@/lib/integrations/au-payroll/sync";
 import { getBukucloudSyncStatus } from "@/lib/integrations/bukucloud/sync";
 import { getPayoutBatchForPayrun } from "@/lib/payouts/batches";
 import { getPayrunDetail, listPayrunBranches } from "@/lib/payroll/queries";
@@ -21,11 +22,12 @@ export default async function PayrunDetailPage({
   const { payrunId } = await params;
   const query = await searchParams;
   const page = Number(query.page ?? "1") || 1;
-  const [payrun, branches, entitlements, bukucloudSyncStatus, payoutBatch] = await Promise.all([
+  const [payrun, branches, entitlements, bukucloudSyncStatus, auAccountingSyncs, payoutBatch] = await Promise.all([
     getPayrunDetail(payrunId, { page, pageSize: 50 }),
     listPayrunBranches(payrunId).catch(() => []),
     getEntitlements(),
     getBukucloudSyncStatus(payrunId),
+    getAuAccountingSyncStatuses(payrunId).catch(() => []),
     getPayoutBatchForPayrun(payrunId).catch(() => null),
   ]);
 
@@ -39,6 +41,7 @@ export default async function PayrunDetailPage({
       />
       <PayrunDetailView
         branches={branches}
+        auAccountingSyncs={auAccountingSyncs}
         bukucloudSyncStatus={bukucloudSyncStatus}
         integrationsEnabled={entitlements.hasModule("integrations")}
         payoutBatch={payoutBatch}
