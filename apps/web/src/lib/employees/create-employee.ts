@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 import { getNextEmployeeNumber } from "./organization";
 import { requireOrganizationIdForWrite } from "@/lib/auth/organization-context";
+import { requireActiveSubscription } from "@/lib/billing/subscription-gate";
 
 export type CreateEmployeeResult = {
   employeeId: string;
@@ -22,12 +23,27 @@ async function getOrganizationName(admin: ReturnType<typeof createAdminClient>, 
   return data?.name ?? "your organization";
 }
 
+export const DUPLICATE_EMPLOYEE_MESSAGE = "An employee with this email or employee number already exists.";
+
+export type CreateEmployeeOptions = {
+  /** Set by API-key callers, which have no login session to resolve the org from. */
+  organizationId?: string;
+  source?: "ui" | "api";
+};
+
 export async function createEmployeeRecord(
   input: CreateEmployeeInput,
-  actorUserId: string,
+  actorUserId: string | null,
+  options: CreateEmployeeOptions = {},
 ): Promise<CreateEmployeeResult> {
   const admin = createAdminClient();
-  const organizationId = await requireOrganizationIdForWrite();
+  let organizationId: string;
+  if (options.organizationId) {
+    organizationId = options.organizationId;
+    await requireActiveSubscription(organizationId);
+  } else {
+    organizationId = await requireOrganizationIdForWrite();
+  }
   const { count: activeCount } = await admin
     .from("employees")
     .select("id", { count: "exact", head: true })
@@ -44,15 +60,22 @@ export async function createEmployeeRecord(
   const employeeNumber = input.employeeNumber?.trim() || (await getNextEmployeeNumber(organizationId));
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-  const { data: duplicate } = await admin
-    .from("employees")
-    .select("id")
-    .eq("organization_id", organizationId)
-    .or(`email.eq.${input.email},employee_number.eq.${employeeNumber}`)
-    .maybeSingle();
+  // Two plain queries instead of one `.or()` filter: a comma or bracket in the
+  // employee number cannot break the filter, and two matching rows cannot make
+  // the check fail silently.
+  const email = input.email.trim().toLowerCase();
+  const [byEmail, byNumber] = await Promise.all([
+    admin.from("employees").select("id").eq("organization_id", organizationId).eq("email", email).limit(1),
+    admin
+      .from("employees")
+      .select("id")
+      .eq("organization_id", organizationId)
+      .eq("employee_number", employeeNumber)
+      .limit(1),
+  ]);
 
-  if (duplicate) {
-    throw new Error("An employee with this email or employee number already exists.");
+  if ((byEmail.data?.length ?? 0) > 0 || (byNumber.data?.length ?? 0) > 0) {
+    throw new Error(DUPLICATE_EMPLOYEE_MESSAGE);
   }
 
   let jobTitle = input.jobTitle ?? null;
@@ -71,7 +94,7 @@ export async function createEmployeeRecord(
       organization_id: organizationId,
       employee_number: employeeNumber,
       full_name: input.fullName.trim(),
-      email: input.email.trim().toLowerCase(),
+      email,
       branch_id: input.branchId ?? null,
       department_id: input.departmentId ?? null,
       manager_employee_id: input.managerEmployeeId ?? null,
@@ -96,6 +119,8 @@ export async function createEmployeeRecord(
     .single();
 
   if (employeeError || !employee) {
+    // 23505: another request created the same person between the check and the insert.
+    if (employeeError?.code === "23505") throw new Error(DUPLICATE_EMPLOYEE_MESSAGE);
     throw new Error(employeeError?.message ?? "Failed to create employee.");
   }
 
@@ -281,6 +306,7 @@ export async function createEmployeeRecord(
       employeeNumber,
       activationEmailSent,
       portalRole: input.portalRole,
+      source: options.source ?? "ui",
     },
   });
 
