@@ -49,9 +49,7 @@ export async function loadHirixCoreStatus(): Promise<HirixCoreStatus> {
  * Creates the Hirix Core key. Any live Hirix Core key is revoked first, so a
  * double click or a rotation never leaves two working keys behind.
  */
-export async function generateHirixCoreKeyAction(
-  _prev: HirixCoreActionState,
-): Promise<HirixCoreActionState> {
+export async function generateHirixCoreKeyAction(): Promise<HirixCoreActionState> {
   try {
     const session = await requireAccess();
     const organizationId = await requireOrganizationId();
@@ -77,9 +75,7 @@ export async function generateHirixCoreKeyAction(
   }
 }
 
-export async function revokeHirixCoreKeyAction(
-  _prev: HirixCoreActionState,
-): Promise<HirixCoreActionState> {
+export async function revokeHirixCoreKeyAction(): Promise<HirixCoreActionState> {
   try {
     await requireAccess();
     const organizationId = await requireOrganizationId();

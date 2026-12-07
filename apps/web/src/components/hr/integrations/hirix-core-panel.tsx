@@ -78,12 +78,16 @@ export function HirixCorePanel({
   const revokeForm = useRef<HTMLFormElement>(null);
   const [confirm, setConfirm] = useState<"rotate" | "revoke" | null>(null);
 
-  const message = generateState.error ?? revokeState.error;
-  const success = generateState.secret ? undefined : (generateState.success ?? revokeState.success);
+  // Show the result of the most recent action only, so an old key or error
+  // from the other action never hides or sits beside the new result.
+  const [last, setLast] = useState<"generate" | "revoke" | null>(null);
+  const current = last === "generate" ? generateState : last === "revoke" ? revokeState : initialState;
+  const message = current.error;
+  const success = current.secret ? undefined : current.success;
 
   return (
     <div className="space-y-6">
-      {generateState.secret && status.active ? (
+      {last === "generate" && generateState.secret && status.active ? (
         <Card className="border-primary/30" size="sm">
           <CardHeader>
             <CardTitle>Copy these now</CardTitle>
@@ -128,7 +132,7 @@ export function HirixCorePanel({
             <HrFormMessage error={message} success={success} />
 
             <div className="flex flex-col gap-2 sm:flex-row">
-              <form action={generateAction} className="sm:w-auto" ref={generateForm}>
+              <form action={generateAction} className="sm:w-auto" onSubmit={() => setLast("generate")} ref={generateForm}>
                 <Button
                   className="w-full sm:w-auto"
                   disabled={generating || revoking}
@@ -142,7 +146,7 @@ export function HirixCorePanel({
                 </Button>
               </form>
               {status.active ? (
-                <form action={revokeAction} ref={revokeForm}>
+                <form action={revokeAction} onSubmit={() => setLast("revoke")} ref={revokeForm}>
                   <Button
                     className="w-full sm:w-auto"
                     disabled={generating || revoking}

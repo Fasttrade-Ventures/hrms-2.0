@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 
@@ -12,6 +13,7 @@ import { HirixCorePanel } from "@/components/hr/integrations/hirix-core-panel";
 import { VirtualHirixPanel } from "@/components/hr/integrations/virtual-hirix-panel";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { getPublicOrigin } from "@/lib/auth/routes";
 import { requireRole } from "@/lib/auth/session";
 import { getEntitlements, requireModule } from "@/lib/entitlements";
 import { requireBukucloudIntegrationAccess } from "@/lib/integrations/bukucloud/access";
@@ -90,7 +92,7 @@ export default async function Page({
 
       {tab === "hirix-core" && hirixCore ? (
         <HirixCorePanel
-          baseUrl={`${process.env.NEXT_PUBLIC_SITE_URL ?? ""}/api/v1`}
+          baseUrl={`${getPublicOrigin({ headers: await headers() })}/api/v1`}
           status={{
             active: hirixCore.active,
             keyPrefix: hirixCore.keyPrefix,

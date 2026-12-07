@@ -68,6 +68,8 @@ export async function createEmployeeFromApi(
     portalRole: "employee",
   };
   if (typeof prepared.email === "string") prepared.email = prepared.email.trim().toLowerCase();
+  // "   " would pass the min-length rule and then be saved as an empty name.
+  if (typeof prepared.fullName === "string") prepared.fullName = prepared.fullName.trim();
 
   const parsed = createEmployeeSchema.safeParse(prepared);
   if (!parsed.success) {
@@ -82,7 +84,7 @@ export async function createEmployeeFromApi(
 export function employeeApiErrorStatus(error: unknown): number {
   if (error instanceof EmployeeApiValidationError) return 400;
   const message = error instanceof Error ? error.message : "";
-  if (message.includes("already exists")) return 409;
+  if (message.includes("already exists") || message.includes("duplicate key")) return 409;
   if (message.startsWith("Subscription inactive") || message.includes("is licensed for")) return 403;
   return 500;
 }
