@@ -4,7 +4,8 @@ export type ApprovalRequestType =
   | "overtime"
   | "replacement_credit"
   | "late"
-  | "attendance";
+  | "attendance"
+  | "custom_form";
 
 export type ApprovalSourceTable =
   | "leave_requests"
@@ -12,7 +13,8 @@ export type ApprovalSourceTable =
   | "overtime_requests"
   | "replacement_credits"
   | "late_requests"
-  | "attendance_requests";
+  | "attendance_requests"
+  | "form_submissions";
 
 export const REQUEST_TYPE_LABELS: Record<ApprovalRequestType, string> = {
   leave: "Leave",
@@ -21,6 +23,7 @@ export const REQUEST_TYPE_LABELS: Record<ApprovalRequestType, string> = {
   replacement_credit: "Replacement Credit",
   late: "Report Late",
   attendance: "Manual Attendance",
+  custom_form: "Form",
 };
 
 export type ApproverType =
