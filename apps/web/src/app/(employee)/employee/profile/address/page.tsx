@@ -1,11 +1,18 @@
 import { StatusPill } from "@hrms/ui";
+import { AUSTRALIAN_STATE_VALUES } from "@hrms/validation";
 
+import { ContactDetailsForm } from "@/components/employee/contact-details-form";
 import {
   EmployeeInfoCard,
   EmployeeProfileHeader,
   EmployeeProfileTabs,
 } from "@/components/employee/employee-profile";
+import {
+  MALAYSIAN_STATE_OPTIONS,
+  withCurrentDemographicsOption,
+} from "@/lib/employees/malaysia-demographics";
 import { getCurrentEmployeeDetail } from "@/lib/employees/self";
+import { getOrganizationDisplay } from "@/lib/organization-display";
 import { redirect } from "next/navigation";
 
 export default async function Page() {
@@ -14,6 +21,12 @@ export default async function Page() {
   if (!employee) {
     redirect("/auth/login?error=no_membership");
   }
+
+  const { country } = await getOrganizationDisplay();
+  const stateOptions = withCurrentDemographicsOption(
+    country === "AU" ? AUSTRALIAN_STATE_VALUES : MALAYSIAN_STATE_OPTIONS,
+    employee.profile.state,
+  );
 
   const addressLines = [
     employee.profile.addressLine1,
@@ -35,7 +48,10 @@ export default async function Page() {
         fullName={employee.fullName}
       />
 
-      <StatusPill label={employee.status} tone={employee.status === "active" ? "success" : "warning"} />
+      <StatusPill
+        label={employee.status}
+        tone={employee.status === "active" ? "success" : "warning"}
+      />
 
       <EmployeeProfileTabs active="address" />
 
@@ -51,9 +67,17 @@ export default async function Page() {
         </div>
       </div>
 
-      <p className="text-sm text-[var(--foreground-muted)]">
-        Contact HR if your address needs to be updated.
-      </p>
+      <ContactDetailsForm
+        stateOptions={stateOptions}
+        values={{
+          phone: employee.profile.phone,
+          addressLine1: employee.profile.addressLine1,
+          addressLine2: employee.profile.addressLine2,
+          city: employee.profile.city,
+          state: employee.profile.state,
+          postcode: employee.profile.postcode,
+        }}
+      />
     </div>
   );
 }
