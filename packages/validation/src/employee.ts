@@ -86,7 +86,10 @@ export const createEmployeeSchema = z.object({
   country: z.string().max(2).optional().nullable(),
   payBasis: payBasisSchema.optional().nullable(),
   workingDaysPerMonth: z.coerce.number().min(1).max(31).optional(),
-  basicSalary: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  basicSalary: z
+    .string()
+    .regex(/^\d+(\.\d{1,2})?$/)
+    .optional(),
   bankName: optionalText,
   bankAccountNumber: optionalText,
   epfNumber: optionalText,
@@ -102,6 +105,8 @@ export const createEmployeeSchema = z.object({
   // Australia (validated against auEmployeeSchema when the organization is AU)
   employmentBasis: employmentBasisSchema.optional().nullable(),
   hourlyRate: z.coerce.number().optional().nullable(),
+  awardPackId: z.string().uuid().optional().nullable(),
+  awardClassificationCode: z.string().max(80).optional().nullable(),
   bsb: z.string().max(20).optional().nullable(),
   superFundName: optionalText,
   superUsi: z.string().max(20).optional().nullable(),
@@ -169,7 +174,10 @@ export const updateEmployeeBankSchema = z.object({
   epfNumber: z.string().max(50).nullable().optional(),
   socsoNumber: z.string().max(50).nullable().optional(),
   taxNumber: z.string().max(50).nullable().optional(),
-  basicSalary: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  basicSalary: z
+    .string()
+    .regex(/^\d+(\.\d{1,2})?$/)
+    .optional(),
   payBasis: payBasisSchema.nullable().optional(),
   workingDaysPerMonth: z.coerce.number().min(1).max(31).optional(),
 });

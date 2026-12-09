@@ -6,6 +6,7 @@ import {
   mapAuPayFileLines,
   type AuPayFileLine,
 } from "./au-pay-file";
+import type { AwardEarningLine } from "./au/award";
 
 const HEADER =
   "employee_number,employee_name,period_start,period_end,earning_name,hours,rate,amount";
@@ -67,9 +68,7 @@ describe("buildAuPayFileCsv", () => {
         amount: 10,
       },
     ]);
-    expect(csv.split("\n")[1]).toBe(
-      'E001,"Citizen, Jane",2026-11-01,2026-11-14,Allowance,,,10.00',
-    );
+    expect(csv.split("\n")[1]).toBe('E001,"Citizen, Jane",2026-11-01,2026-11-14,Allowance,,,10.00');
   });
 
   it("returns only the header for no lines", () => {
@@ -103,7 +102,11 @@ describe("mapAuPayFileLines", () => {
       ...period,
       employees,
       sessions: [
-        { employeeId: "e1", clockInAt: "2026-11-03T08:00:00.000Z", clockOutAt: "2026-11-03T15:36:00.000Z" },
+        {
+          employeeId: "e1",
+          clockInAt: "2026-11-03T08:00:00.000Z",
+          clockOutAt: "2026-11-03T15:36:00.000Z",
+        },
         { employeeId: "e1", clockInAt: "2026-11-04T08:00:00.000Z", clockOutAt: null },
       ],
       overtime: [],
@@ -121,7 +124,11 @@ describe("mapAuPayFileLines", () => {
         ...period,
         employees,
         sessions: [
-          { employeeId: "e2", clockInAt: "2026-11-03T08:00:00.000Z", clockOutAt: "2026-11-03T16:00:00.000Z" },
+          {
+            employeeId: "e2",
+            clockInAt: "2026-11-03T08:00:00.000Z",
+            clockOutAt: "2026-11-03T16:00:00.000Z",
+          },
         ],
         overtime: [],
         leave: [],
@@ -155,9 +162,7 @@ describe("mapAuPayFileLines", () => {
     const lines = mapAuPayFileLines({
       ...period,
       employees,
-      sessions: [
-        { employeeId: "e2", clockInAt: "2026-11-03T08:00:00.000Z", clockOutAt: null },
-      ],
+      sessions: [{ employeeId: "e2", clockInAt: "2026-11-03T08:00:00.000Z", clockOutAt: null }],
       overtime: [],
       leave: [{ employeeId: "e2", days: 3, leaveTypeName: "Leave without pay", isUnpaid: true }],
       allowances: [],
@@ -213,6 +218,60 @@ describe("mapAuPayFileLines", () => {
     });
     expect(lines).toEqual([
       { ...base, earningName: "Allowance", hours: null, rate: null, amount: 55.5 },
+    ]);
+  });
+
+  it("emits award lines and skips the raw clock ordinary line for that employee", () => {
+    const award: AwardEarningLine[] = [
+      {
+        code: "ordinary",
+        name: "Ordinary",
+        hours: 6,
+        rate: 30,
+        amount: 180,
+        ordinaryTime: true,
+        taxable: true,
+      },
+      {
+        code: "evening_penalty",
+        name: "Evening penalty",
+        hours: 2,
+        rate: 34.5,
+        amount: 69,
+        ordinaryTime: false,
+        taxable: true,
+      },
+      {
+        code: "allowance",
+        name: "Meal",
+        hours: null,
+        rate: null,
+        amount: 15,
+        ordinaryTime: false,
+        taxable: true,
+      },
+    ];
+    const lines = mapAuPayFileLines({
+      ...period,
+      employees,
+      sessions: [
+        {
+          employeeId: "e1",
+          clockInAt: "2026-11-03T08:00:00.000Z",
+          clockOutAt: "2026-11-03T16:00:00.000Z",
+        },
+        { employeeId: "e2", clockInAt: "2026-11-03T08:00:00.000Z", clockOutAt: null },
+      ],
+      overtime: [{ employeeId: "e1", hours: 1, rateType: "1.5", hourlyRate: null }],
+      leave: [],
+      allowances: [],
+      awardLines: { e1: award },
+    });
+    expect(lines).toEqual([
+      { ...base, earningName: "Ordinary", hours: 6, rate: 30, amount: 180 },
+      { ...base, earningName: "Evening penalty", hours: 2, rate: 34.5, amount: 69 },
+      { ...base, earningName: "Meal", hours: null, rate: null, amount: 15 },
+      { ...base, earningName: "Overtime", hours: 1, rate: 45, amount: 45 },
     ]);
   });
 });

@@ -59,6 +59,7 @@ export function EditEmployeeForm({
   banner,
   country = "MY",
   currency = "MYR",
+  awardPacks = [],
 }: {
   employee: EmployeeDetail;
   branches: Option[];
@@ -71,6 +72,7 @@ export function EditEmployeeForm({
   banner?: string;
   country?: "MY" | "AU";
   currency?: DisplayCurrency;
+  awardPacks?: Array<{ id: string; name: string }>;
 }) {
   const isAu = country === "AU";
   const router = useRouter();
@@ -708,9 +710,12 @@ export function EditEmployeeForm({
               </div>
               {isAu ? (
                 <AuEmployeeFields
+                  awardPacks={awardPacks}
                   values={{
                     employmentBasis: employee.profile.employmentBasis,
                     hourlyRate: employee.profile.hourlyRate,
+                    awardPackId: employee.profile.awardPackId,
+                    awardClassificationCode: employee.profile.awardClassificationCode,
                     taxNumber: employee.profile.taxNumber,
                     bsb: employee.profile.bsb,
                     bankAccountNumber: employee.profile.bankAccountNumber,

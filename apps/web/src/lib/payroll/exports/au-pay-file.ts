@@ -1,5 +1,7 @@
 import { buildAuPayFileCsv, mapAuPayFileLines, type AuPayFileEmployee } from "@hrms/domain";
 
+import { loadAwardLinesByEmployee } from "@/lib/payroll/au/award-pay";
+
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
 import { requireModule } from "@/lib/entitlements";
@@ -22,7 +24,8 @@ export type AuPayFileResult = { fileName: string; csv: string };
 
 /**
  * Builds the Xero and MYOB pay file for an Australian organization.
- * Time, leave, and allowances only. No tax, super, or award calculation.
+ * Award lines replace clock ordinary hours when the employee has a pack.
+ * PAYG and super are not in this CSV.
  * Returns null when the organization is not Australian.
  */
 export async function generateAuPayFile(
@@ -43,7 +46,9 @@ export async function generateAuPayFile(
 
   const employeeRows = await supabase
     .from("employees")
-    .select("id, employee_number, full_name, employee_profiles(hourly_rate)")
+    .select(
+      "id, employee_number, full_name, employee_profiles(hourly_rate, employment_basis, award_pack_id, award_classification_code)",
+    )
     .eq("organization_id", organizationId)
     .eq("status", "active")
     .order("employee_number")
@@ -57,6 +62,21 @@ export async function generateAuPayFile(
       employeeNumber: row.employee_number,
       fullName: row.full_name,
       hourlyRate: rate !== null && Number.isFinite(rate) ? rate : null,
+    };
+  });
+  const awardAssignments = employeeRows.map((row) => {
+    const profile = one(row.employee_profiles) as {
+      employment_basis?: string | null;
+      award_pack_id?: string | null;
+      award_classification_code?: string | null;
+    } | null;
+    const classification = String(profile?.award_classification_code ?? "").trim();
+    return {
+      employeeId: row.id,
+      employeeName: row.full_name,
+      awardPackId: profile?.award_pack_id ?? null,
+      classificationCode: classification || null,
+      employmentBasis: profile?.employment_basis ?? null,
     };
   });
 
@@ -95,11 +115,20 @@ export async function generateAuPayFile(
       .then(({ data, error }) => fail(error, data)),
   ]);
 
+  const awardLinesByEmployee = await loadAwardLinesByEmployee(
+    supabase,
+    organizationId,
+    periodStart,
+    periodEnd,
+    awardAssignments,
+  );
+
   const lines = mapAuPayFileLines({
     periodStart,
     periodEnd,
     standardDayHours: units.standardDayHours,
     employees,
+    awardLines: Object.fromEntries(awardLinesByEmployee),
     sessions: sessionRows.map((row) => ({
       employeeId: row.employee_id,
       clockInAt: row.clock_in_at,
