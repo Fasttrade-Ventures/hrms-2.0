@@ -4,7 +4,7 @@ import { candidateAcceptOffer, candidateRejectOffer } from "@/lib/recruitment/of
 
 export type OfferRespondState =
   | { status: "idle" }
-  | { status: "accepted"; agreementEmailed: boolean }
+  | { status: "accepted"; agreementEmailed: boolean; starterPath?: string; signPath?: string }
   | { status: "declined" }
   | { status: "error"; error: string };
 
@@ -18,7 +18,12 @@ export async function respondToOfferAction(
   try {
     if (decision === "accept") {
       const result = await candidateAcceptOffer(token);
-      return { status: "accepted", agreementEmailed: result.emailSent };
+      return {
+        status: "accepted",
+        agreementEmailed: result.emailSent,
+        starterPath: result.starterPath,
+        signPath: result.signPath,
+      };
     }
     if (decision === "reject") {
       await candidateRejectOffer(token);
