@@ -9,7 +9,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 
 import { canTransitionRequisitionStatus, type RequisitionStatus } from "./requisition-status";
+import { moneyOrNull } from "./public-salary";
 import { TERMINAL_STAGES } from "./types";
+
+const REQUISITION_COLUMNS =
+  "id, title, status, headcount, employment_type, department_id, branch_id, description, published, salary_min, salary_max, created_at, departments(name), branches(name)";
 
 export type RequisitionListItem = {
   id: string;
@@ -22,6 +26,9 @@ export type RequisitionListItem = {
   departmentName?: string;
   branchName?: string;
   description: string | null;
+  published: boolean;
+  salaryMin: number | null;
+  salaryMax: number | null;
   hiredCount: number;
   openPipelineCount: number;
   createdAt: string;
@@ -40,6 +47,9 @@ type RequisitionRow = {
   department_id: string | null;
   branch_id: string | null;
   description?: string | null;
+  published?: boolean | null;
+  salary_min?: number | string | null;
+  salary_max?: number | string | null;
   created_at: string;
   departments: { name: string } | { name: string }[] | null;
   branches: { name: string } | { name: string }[] | null;
@@ -68,6 +78,9 @@ function mapRequisitionRow(
     departmentName: relationName(row.departments),
     branchName: relationName(row.branches),
     description: row.description ?? null,
+    published: row.published === true,
+    salaryMin: moneyOrNull(row.salary_min),
+    salaryMax: moneyOrNull(row.salary_max),
     hiredCount: counts.hiredCount,
     openPipelineCount: counts.openPipelineCount,
     createdAt: row.created_at,
@@ -122,6 +135,9 @@ export async function createRequisition(
       branch_id: parsed.branchId ?? null,
       employment_type: parsed.employmentType ?? null,
       status: "open",
+      published: parsed.published,
+      salary_min: parsed.salaryMin,
+      salary_max: parsed.salaryMax,
       created_by: createdByUserId,
     })
     .select("id")
@@ -137,9 +153,7 @@ export async function listRequisitions(): Promise<RequisitionListItem[]> {
 
   const { data, error } = await admin
     .from("job_requisitions")
-    .select(
-      "id, title, status, headcount, employment_type, department_id, branch_id, description, created_at, departments(name), branches(name)",
-    )
+    .select(REQUISITION_COLUMNS)
     .eq("organization_id", organizationId)
     .order("created_at", { ascending: false });
 
@@ -163,9 +177,7 @@ export async function getRequisition(id: string): Promise<RequisitionDetail | nu
 
   const { data, error } = await admin
     .from("job_requisitions")
-    .select(
-      "id, title, status, headcount, employment_type, department_id, branch_id, description, created_at, departments(name), branches(name)",
-    )
+    .select(REQUISITION_COLUMNS)
     .eq("organization_id", organizationId)
     .eq("id", id)
     .maybeSingle();
@@ -210,6 +222,9 @@ export async function updateRequisition(
       department_id: parsed.departmentId ?? null,
       branch_id: parsed.branchId ?? null,
       employment_type: parsed.employmentType ?? null,
+      published: parsed.published,
+      salary_min: parsed.salaryMin,
+      salary_max: parsed.salaryMax,
       updated_at: new Date().toISOString(),
     })
     .eq("id", parsed.requisitionId)

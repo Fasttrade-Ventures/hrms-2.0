@@ -12,6 +12,7 @@ import {
 import { CreateRequisitionForm } from "@/components/hr/recruitment/create-requisition-form";
 import {
   OrgSelectOption,
+  RequisitionCareersSummary,
   RequisitionFormFields,
 } from "@/components/hr/recruitment/requisition-form-fields";
 import {
@@ -35,6 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatEmploymentType } from "@/lib/employees/display-labels";
+import type { DisplayCurrency } from "@/lib/money";
 import type { RequisitionListItem } from "@/lib/recruitment/requisitions";
 import type { RequisitionStatus } from "@/lib/recruitment/requisition-status";
 
@@ -118,12 +120,14 @@ function EditRequisitionDialog({
   onOpenChange,
   branches,
   departments,
+  currency,
 }: {
   row: RequisitionListItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   branches: OrgSelectOption[];
   departments: OrgSelectOption[];
+  currency: DisplayCurrency;
 }) {
   const [state, action, pending] = useActionState(updateRequisitionAction, actionInitialState);
   const readOnly = row.status === "closed";
@@ -148,12 +152,20 @@ function EditRequisitionDialog({
             <p className="text-muted-foreground">
               Headcount {row.headcount} · {formatMeta(row)}
             </p>
+            <RequisitionCareersSummary
+              currency={currency}
+              published={row.published}
+              salaryMax={row.salaryMax}
+              salaryMin={row.salaryMin}
+              status={row.status}
+            />
           </div>
         ) : (
           <form action={action} className="space-y-4">
             <input name="requisitionId" type="hidden" value={row.id} />
             <RequisitionFormFields
               branches={branches}
+              currency={currency}
               defaults={{
                 title: row.title,
                 description: row.description,
@@ -161,6 +173,9 @@ function EditRequisitionDialog({
                 employmentType: row.employmentType,
                 departmentId: row.departmentId,
                 branchId: row.branchId,
+                published: row.published,
+                salaryMin: row.salaryMin,
+                salaryMax: row.salaryMax,
               }}
               departments={departments}
               idPrefix={`edit-${row.id}-`}
@@ -190,10 +205,14 @@ export function RequisitionHub({
   requisitions,
   branches,
   departments,
+  currency = "MYR",
+  careersHref = null,
 }: {
   requisitions: RequisitionListItem[];
   branches: OrgSelectOption[];
   departments: OrgSelectOption[];
+  currency?: DisplayCurrency;
+  careersHref?: string | null;
 }) {
   const [statusFilter, setStatusFilter] = useState("");
   const [branchFilter, setBranchFilter] = useState("");
@@ -218,6 +237,15 @@ export function RequisitionHub({
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-end gap-2">
+        {careersHref ? (
+          <Button
+            render={<a href={careersHref} rel="noreferrer" target="_blank" />}
+            size="sm"
+            variant="outline"
+          >
+            Careers page
+          </Button>
+        ) : null}
         <Button
           onClick={() => setShowCreate((value) => !value)}
           type="button"
@@ -228,7 +256,7 @@ export function RequisitionHub({
       </div>
 
       {showCreate ? (
-        <CreateRequisitionForm branches={branches} departments={departments} />
+        <CreateRequisitionForm branches={branches} currency={currency} departments={departments} />
       ) : null}
 
       <div className="grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-2 lg:grid-cols-4">
@@ -326,6 +354,12 @@ export function RequisitionHub({
                       {row.title}
                     </Link>
                     {requisitionStatusBadge(row.status)}
+                    {row.published && row.status === "open" ? (
+                      <Badge variant="outline">On careers page</Badge>
+                    ) : null}
+                    {row.published && row.status !== "open" ? (
+                      <Badge variant="outline">Careers paused</Badge>
+                    ) : null}
                   </div>
                   <p className="text-sm text-muted-foreground">{formatMeta(row)}</p>
                   <p className="text-sm text-muted-foreground">
@@ -350,6 +384,7 @@ export function RequisitionHub({
       {editing ? (
         <EditRequisitionDialog
           branches={branches}
+          currency={currency}
           departments={departments}
           onOpenChange={(open) => {
             if (!open) setEditing(null);
