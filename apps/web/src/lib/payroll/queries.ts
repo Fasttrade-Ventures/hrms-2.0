@@ -68,6 +68,8 @@ export type PayrunDetail = {
     eisEmployer: number;
     pcb: number;
     hrdfEmployer: number;
+    paygWithholding: number;
+    superGuarantee: number;
     net: number;
   };
   items: PayrunLineItem[];
@@ -299,6 +301,8 @@ export async function getPayrunDetail(
     eisEmployer: Number(totalsSource?.eis_employer ?? 0),
     pcb: Number(totalsSource?.pcb ?? 0),
     hrdfEmployer: Number(totalsSource?.hrdf_employer ?? 0),
+    paygWithholding: Number(totalsSource?.payg_withholding ?? 0),
+    superGuarantee: Number(totalsSource?.super_guarantee ?? 0),
     net: Number(totalsSource?.net_pay ?? 0),
   };
 
