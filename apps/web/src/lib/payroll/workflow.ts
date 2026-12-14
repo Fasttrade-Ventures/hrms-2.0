@@ -35,12 +35,19 @@ async function transitionPayrun(
     patch.approved_by = actorUserId;
   }
 
-  const { error: updateError } = await supabase
+  const { data: updatedPayrun, error: updateError } = await supabase
     .from("payroll_payruns")
     .update(patch)
-    .eq("id", payrunId);
+    .eq("id", payrunId)
+    .eq("organization_id", organizationId)
+    .eq("status", payrun.status)
+    .select("id")
+    .maybeSingle();
 
   if (updateError) throw new Error(updateError.message);
+  if (!updatedPayrun) {
+    throw new Error("Payrun status changed concurrently. Please refresh and try again.");
+  }
 
   await supabase.from("payroll_payrun_status_log").insert({
     payrun_id: payrunId,
@@ -130,9 +137,19 @@ export async function deletePayrun(payrunId: string, actorUserId: string): Promi
     throw new Error("Locked payruns cannot be deleted.");
   }
 
-  const { error: deleteError } = await supabase.from("payroll_payruns").delete().eq("id", payrunId);
+  const { data: deletedPayrun, error: deleteError } = await supabase
+    .from("payroll_payruns")
+    .delete()
+    .eq("id", payrunId)
+    .eq("organization_id", organizationId)
+    .neq("status", "locked")
+    .select("id")
+    .maybeSingle();
 
   if (deleteError) throw new Error(deleteError.message);
+  if (!deletedPayrun) {
+    throw new Error("Payrun could not be deleted because it was locked or already removed.");
+  }
 
   const { logAuditEvent } = await import("@/lib/audit/log-event");
   await logAuditEvent({

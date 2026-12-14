@@ -3,6 +3,7 @@ import { queueNotification } from "@/lib/notifications/queue";
 import { resolveUserIdForEmployee } from "@/lib/approvals/service";
 import { createClient } from "@/lib/supabase/server";
 import { requireEmployeeContext } from "@/lib/employee/leave";
+import { transitionEmployeeRequestStatus } from "@/lib/employee/request-transition";
 
 export type TimelineStep = {
   stepOrder?: number;
@@ -456,61 +457,19 @@ export async function cancelClaimRequest(requestId: string, reason?: string): Pr
 
   const now = new Date().toISOString();
 
-  const { error: updateError } = await supabase
-    .from("claims")
-    .update({ status: "cancelled", updated_at: now })
-    .eq("id", requestId)
-    .eq("organization_id", organizationId);
-
-  if (updateError) throw new Error(updateError.message);
-
-  let pendingStepId: string | null = null;
-
-  if (request.approval_request_id) {
-    const { data: appReq } = await supabase
-      .from("approval_requests")
-      .select("id, payload")
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-
-    await supabase
-      .from("approval_requests")
-      .update({
-        status: "cancelled",
-        resolved_at: now,
-        payload: {
-          ...(typeof appReq?.payload === "object" && appReq?.payload !== null
-            ? appReq.payload
-            : {}),
-          cancellationReason: reason ?? null,
-          cancelledByUserId: session.user.id,
-          cancelledAt: now,
-        },
-      })
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId);
-
-    const { data: pendingStep } = await supabase
-      .from("approval_steps")
-      .select("id, approver_employee_id")
-      .eq("approval_request_id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .eq("status", "pending")
-      .maybeSingle();
-
-    if (pendingStep) {
-      pendingStepId = pendingStep.id;
-      await supabase
-        .from("approval_steps")
-        .update({
-          status: "cancelled",
-          acted_at: now,
-          comment: reason ? `Cancelled by employee: ${reason}` : "Cancelled by employee",
-        })
-        .eq("id", pendingStep.id);
-    }
-  }
+  const { stepId: pendingStepId } = await transitionEmployeeRequestStatus({
+    supabase,
+    organizationId,
+    employeeId,
+    actorUserId: session.user.id,
+    sourceTable: "claims",
+    sourceId: requestId,
+    action: "cancel",
+    approvalRequestId: request.approval_request_id,
+    priorStatus: request.status,
+    reason,
+    now,
+  });
 
   await logAuditEvent({
     organizationId,
@@ -609,62 +568,19 @@ export async function revokeClaimRequest(requestId: string, reason?: string): Pr
 
   const now = new Date().toISOString();
 
-  const { error: updateError } = await supabase
-    .from("claims")
-    .update({ status: "revoked", updated_at: now })
-    .eq("id", requestId)
-    .eq("organization_id", organizationId);
-
-  if (updateError) throw new Error(updateError.message);
-
-  let lastStepId: string | null = null;
-
-  if (request.approval_request_id) {
-    const { data: appReq } = await supabase
-      .from("approval_requests")
-      .select("id, payload")
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-
-    await supabase
-      .from("approval_requests")
-      .update({
-        status: "revoked",
-        resolved_at: now,
-        payload: {
-          ...(typeof appReq?.payload === "object" && appReq?.payload !== null
-            ? appReq.payload
-            : {}),
-          revokeReason: reason ?? null,
-          revokedByUserId: session.user.id,
-          revokedAt: now,
-        },
-      })
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId);
-
-    const { data: lastStep } = await supabase
-      .from("approval_steps")
-      .select("id, approver_employee_id")
-      .eq("approval_request_id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .order("step_order", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (lastStep) {
-      lastStepId = lastStep.id;
-      await supabase
-        .from("approval_steps")
-        .update({
-          status: "revoked",
-          acted_at: now,
-          comment: reason ? `Revoked by employee: ${reason}` : "Revoked by employee",
-        })
-        .eq("id", lastStep.id);
-    }
-  }
+  const { stepId: lastStepId } = await transitionEmployeeRequestStatus({
+    supabase,
+    organizationId,
+    employeeId,
+    actorUserId: session.user.id,
+    sourceTable: "claims",
+    sourceId: requestId,
+    action: "revoke",
+    approvalRequestId: request.approval_request_id,
+    priorStatus: request.status,
+    reason,
+    now,
+  });
 
   await logAuditEvent({
     organizationId,
@@ -763,61 +679,19 @@ export async function cancelOvertimeRequest(requestId: string, reason?: string):
 
   const now = new Date().toISOString();
 
-  const { error: updateError } = await supabase
-    .from("overtime_requests")
-    .update({ status: "cancelled", updated_at: now })
-    .eq("id", requestId)
-    .eq("organization_id", organizationId);
-
-  if (updateError) throw new Error(updateError.message);
-
-  let pendingStepId: string | null = null;
-
-  if (request.approval_request_id) {
-    const { data: appReq } = await supabase
-      .from("approval_requests")
-      .select("id, payload")
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-
-    await supabase
-      .from("approval_requests")
-      .update({
-        status: "cancelled",
-        resolved_at: now,
-        payload: {
-          ...(typeof appReq?.payload === "object" && appReq?.payload !== null
-            ? appReq.payload
-            : {}),
-          cancellationReason: reason ?? null,
-          cancelledByUserId: session.user.id,
-          cancelledAt: now,
-        },
-      })
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId);
-
-    const { data: pendingStep } = await supabase
-      .from("approval_steps")
-      .select("id, approver_employee_id")
-      .eq("approval_request_id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .eq("status", "pending")
-      .maybeSingle();
-
-    if (pendingStep) {
-      pendingStepId = pendingStep.id;
-      await supabase
-        .from("approval_steps")
-        .update({
-          status: "cancelled",
-          acted_at: now,
-          comment: reason ? `Cancelled by employee: ${reason}` : "Cancelled by employee",
-        })
-        .eq("id", pendingStep.id);
-    }
-  }
+  const { stepId: pendingStepId } = await transitionEmployeeRequestStatus({
+    supabase,
+    organizationId,
+    employeeId,
+    actorUserId: session.user.id,
+    sourceTable: "overtime_requests",
+    sourceId: requestId,
+    action: "cancel",
+    approvalRequestId: request.approval_request_id,
+    priorStatus: request.status,
+    reason,
+    now,
+  });
 
   await logAuditEvent({
     organizationId,
@@ -916,62 +790,19 @@ export async function revokeOvertimeRequest(requestId: string, reason?: string):
 
   const now = new Date().toISOString();
 
-  const { error: updateError } = await supabase
-    .from("overtime_requests")
-    .update({ status: "revoked", updated_at: now })
-    .eq("id", requestId)
-    .eq("organization_id", organizationId);
-
-  if (updateError) throw new Error(updateError.message);
-
-  let lastStepId: string | null = null;
-
-  if (request.approval_request_id) {
-    const { data: appReq } = await supabase
-      .from("approval_requests")
-      .select("id, payload")
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-
-    await supabase
-      .from("approval_requests")
-      .update({
-        status: "revoked",
-        resolved_at: now,
-        payload: {
-          ...(typeof appReq?.payload === "object" && appReq?.payload !== null
-            ? appReq.payload
-            : {}),
-          revokeReason: reason ?? null,
-          revokedByUserId: session.user.id,
-          revokedAt: now,
-        },
-      })
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId);
-
-    const { data: lastStep } = await supabase
-      .from("approval_steps")
-      .select("id, approver_employee_id")
-      .eq("approval_request_id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .order("step_order", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (lastStep) {
-      lastStepId = lastStep.id;
-      await supabase
-        .from("approval_steps")
-        .update({
-          status: "revoked",
-          acted_at: now,
-          comment: reason ? `Revoked by employee: ${reason}` : "Revoked by employee",
-        })
-        .eq("id", lastStep.id);
-    }
-  }
+  const { stepId: lastStepId } = await transitionEmployeeRequestStatus({
+    supabase,
+    organizationId,
+    employeeId,
+    actorUserId: session.user.id,
+    sourceTable: "overtime_requests",
+    sourceId: requestId,
+    action: "revoke",
+    approvalRequestId: request.approval_request_id,
+    priorStatus: request.status,
+    reason,
+    now,
+  });
 
   await logAuditEvent({
     organizationId,
