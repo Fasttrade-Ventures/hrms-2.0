@@ -49,12 +49,17 @@ export function mapApprovalInboxRow(
   const cancellationReason = String(payload.cancellationReason ?? "");
   const today = new Date().toISOString().slice(0, 10);
 
+  const submittedOn = String(request.submitted_at ?? request.created_at ?? "").slice(0, 10);
+  const leaveEnd = typeof payload.endDate === "string" ? payload.endDate : "";
+  const filedAfterLeaveEnded = Boolean(leaveEnd && submittedOn && submittedOn >= leaveEnd);
+
   const isExpired =
     comment.toLowerCase().includes("expired") ||
     cancellationReason.toLowerCase().includes("expired") ||
     (requestType === "leave" &&
-      typeof payload.endDate === "string" &&
-      payload.endDate < today &&
+      !filedAfterLeaveEnded &&
+      leaveEnd !== "" &&
+      leaveEnd < today &&
       (status === "pending" || status === "cancelled"));
 
   if (isExpired) {
