@@ -253,7 +253,7 @@ export const claimPayrollTreatmentSchema = z.enum(["taxable", "reimbursement", "
 export const createClaimTypeSchema = z.object({
   name: z.string().min(1, "Name is required").max(200),
   maxAmount: z.coerce.number().min(0).optional().nullable(),
-  payrollTreatment: claimPayrollTreatmentSchema.default("taxable"),
+  payrollTreatment: claimPayrollTreatmentSchema.default("reimbursement"),
   isMileage: z.boolean().default(false),
   ratePerKm: z.coerce.number().min(0).optional().nullable(),
   requiresReceipt: z.boolean().default(false),

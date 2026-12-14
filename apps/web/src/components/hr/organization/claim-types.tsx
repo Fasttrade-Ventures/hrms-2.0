@@ -205,9 +205,9 @@ export function ClaimTypeCreateForm({ currency = "MYR" }: { currency?: DisplayCu
           )}
 
           <HrField id="payrollTreatment" label="Payroll tax treatment">
-            <HrSelect defaultValue="taxable" id="payrollTreatment" name="payrollTreatment">
+            <HrSelect defaultValue="reimbursement" id="payrollTreatment" name="payrollTreatment">
+              <option value="reimbursement">Reimbursement (does not affect EPF, SOCSO, EIS or PCB)</option>
               <option value="taxable">Taxable earning (PCB / EPF eligible)</option>
-              <option value="reimbursement">Reimbursement (Non-taxable)</option>
               <option value="exclude">Exclude from payroll</option>
             </HrSelect>
           </HrField>
@@ -325,8 +325,8 @@ export function ClaimTypeEditForm({
 
           <HrField id="payrollTreatment" label="Payroll tax treatment">
             <HrSelect defaultValue={claimType.payrollTreatment} id="payrollTreatment" name="payrollTreatment">
+              <option value="reimbursement">Reimbursement (does not affect EPF, SOCSO, EIS or PCB)</option>
               <option value="taxable">Taxable earning (PCB / EPF eligible)</option>
-              <option value="reimbursement">Reimbursement (Non-taxable)</option>
               <option value="exclude">Exclude from payroll</option>
             </HrSelect>
           </HrField>
