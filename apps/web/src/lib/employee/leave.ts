@@ -10,7 +10,8 @@ import { requireOrganizationIdForWrite } from "@/lib/auth/organization-context";
 import { expireOverduePendingLeaves } from "@/lib/leave/expiry";
 import { isReplacementLeaveType } from "@/lib/leave/replacement-credit";
 import { transitionEmployeeRequestStatus } from "@/lib/employee/request-transition";
-import { isRpcUnavailableError } from "@/lib/supabase/rpc-fallback";
+import { callAtomicRpc } from "@/lib/supabase/rpc-fallback";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 
 export type LeaveTypeOption = {
@@ -275,6 +276,49 @@ export function calculateLeaveDays(
   });
 }
 
+/**
+ * Undo a leave row whose submitForApproval call failed, but only if it was never linked to an
+ * approval request. Once linked, the request is live (approver can see it), so a later failure
+ * such as a notification error must not delete it.
+ */
+async function rollbackUnsubmittedLeave(
+  organizationId: string,
+  employeeId: string,
+  leaveId: string,
+): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const { data: leave } = await admin
+      .from("leave_requests")
+      .select("id, approval_request_id")
+      .eq("id", leaveId)
+      .eq("organization_id", organizationId)
+      .eq("employee_id", employeeId)
+      .maybeSingle();
+    if (!leave || leave.approval_request_id) return;
+
+    // An approval request may have been inserted before the link step failed; remove it so the
+    // approver isn't left with a request pointing at a deleted leave. Steps cascade.
+    await admin
+      .from("approval_requests")
+      .delete()
+      .eq("organization_id", organizationId)
+      .eq("requester_employee_id", employeeId)
+      .eq("payload->>sourceTable", "leave_requests")
+      .eq("payload->>sourceId", leaveId);
+
+    await admin
+      .from("leave_requests")
+      .delete()
+      .eq("id", leaveId)
+      .eq("organization_id", organizationId)
+      .eq("employee_id", employeeId)
+      .is("approval_request_id", null);
+  } catch (cleanupError) {
+    console.error(`Failed to roll back unsubmitted leave request ${leaveId}:`, cleanupError);
+  }
+}
+
 export async function createLeaveRequest(
   input: LeaveRequestInput,
   options?: { hours?: number },
@@ -343,29 +387,20 @@ export async function createLeaveRequest(
   }
 
   let data: { id: string } | null = null;
-  if (typeof (supabase as { rpc?: unknown }).rpc === "function") {
-    const { data: rpcLeaveId, error: rpcError } = await supabase.rpc(
-      "create_leave_request_atomic",
-      {
-        p_organization_id: organizationId,
-        p_employee_id: employeeId,
-        p_leave_type_id: input.leaveTypeId,
-        p_start_date: input.startDate,
-        p_end_date: input.endDate,
-        p_half_day: halfDay,
-        p_days: days,
-        p_reason: input.reason ?? null,
-        p_attachment_file_id: input.attachmentFileId ?? null,
-      },
-    );
-
-    if (rpcError) {
-      if (!isRpcUnavailableError(rpcError)) {
-        throw new Error(rpcError.message);
-      }
-    } else if (typeof rpcLeaveId === "string" && rpcLeaveId.length > 0) {
-      data = { id: rpcLeaveId };
-    }
+  // Runs as service_role: employeeId and organizationId come from the session above.
+  const rpc = await callAtomicRpc<unknown>("create_leave_request_atomic", {
+    p_organization_id: organizationId,
+    p_employee_id: employeeId,
+    p_leave_type_id: input.leaveTypeId,
+    p_start_date: input.startDate,
+    p_end_date: input.endDate,
+    p_half_day: halfDay,
+    p_days: days,
+    p_reason: input.reason ?? null,
+    p_attachment_file_id: input.attachmentFileId ?? null,
+  });
+  if (rpc.handled && typeof rpc.data === "string" && rpc.data.length > 0) {
+    data = { id: rpc.data };
   }
 
   if (!data) {
@@ -436,11 +471,7 @@ export async function createLeaveRequest(
       },
     });
   } catch (err) {
-    await supabase
-      .from("leave_requests")
-      .delete()
-      .eq("id", data.id)
-      .eq("organization_id", organizationId);
+    await rollbackUnsubmittedLeave(organizationId, employeeId, data.id);
     throw err;
   }
 

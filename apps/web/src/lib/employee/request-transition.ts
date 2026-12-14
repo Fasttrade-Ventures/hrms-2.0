@@ -1,4 +1,4 @@
-import { isRpcUnavailableError } from "@/lib/supabase/rpc-fallback";
+import { callAtomicRpc } from "@/lib/supabase/rpc-fallback";
 import type { createClient } from "@/lib/supabase/server";
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
@@ -43,31 +43,23 @@ export async function transitionEmployeeRequestStatus(
     now,
   } = params;
 
-  if (typeof (supabase as { rpc?: unknown }).rpc === "function") {
-    const { data: rpcRows, error: rpcError } = await supabase.rpc(
-      "cancel_or_revoke_request_atomic",
-      {
-        p_organization_id: organizationId,
-        p_employee_id: employeeId,
-        p_actor_user_id: actorUserId,
-        p_source_table: sourceTable,
-        p_source_id: sourceId,
-        p_action: action,
-        p_reason: reason ?? null,
-        p_now: now,
-      },
-    );
-
-    if (rpcError) {
-      if (!isRpcUnavailableError(rpcError)) {
-        throw new Error(rpcError.message);
-      }
-    } else if (rpcRows) {
-      const row = (Array.isArray(rpcRows) ? rpcRows[0] : rpcRows) as
-        | { step_id?: string | null }
-        | undefined;
-      return { stepId: row?.step_id ?? null };
-    }
+  // Runs as service_role: the caller has already resolved employeeId from the session and
+  // checked ownership, and the RPC re-checks employee_id/organization_id on the row it locks.
+  const rpc = await callAtomicRpc<unknown>("cancel_or_revoke_request_atomic", {
+    p_organization_id: organizationId,
+    p_employee_id: employeeId,
+    p_actor_user_id: actorUserId,
+    p_source_table: sourceTable,
+    p_source_id: sourceId,
+    p_action: action,
+    p_reason: reason ?? null,
+    p_now: now,
+  });
+  if (rpc.handled && rpc.data) {
+    const row = (Array.isArray(rpc.data) ? rpc.data[0] : rpc.data) as
+      | { step_id?: string | null }
+      | undefined;
+    return { stepId: row?.step_id ?? null };
   }
 
   const targetStatus = action === "cancel" ? "cancelled" : "revoked";
@@ -76,13 +68,7 @@ export async function transitionEmployeeRequestStatus(
       ? ["pending", "draft"]
       : [priorStatus];
 
-  const sourcePatch: Record<string, unknown> = { status: targetStatus };
-  if (sourceTable === "leave_requests") {
-    sourcePatch.updated_at = now;
-  } else {
-    // Preserve existing behavior on claims / overtime_requests if updated_at exists in schema/mock
-    sourcePatch.updated_at = now;
-  }
+  const sourcePatch: Record<string, unknown> = { status: targetStatus, updated_at: now };
 
   const { data: claimedSource, error: updateError } = await supabase
     .from(sourceTable)

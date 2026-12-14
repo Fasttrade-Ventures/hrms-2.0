@@ -6,7 +6,7 @@ import { employeeRequestDetailHref } from "@/lib/notifications/links";
 import { queueNotification } from "@/lib/notifications/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { isRpcUnavailableError } from "@/lib/supabase/rpc-fallback";
+import { callAtomicRpc } from "@/lib/supabase/rpc-fallback";
 
 import { summarizeApprovalPayload } from "./inbox";
 import {
@@ -317,13 +317,27 @@ export async function submitForApproval(input: SubmitApprovalInput): Promise<str
 
   if (stepsError) throw new Error(stepsError.message);
 
-  const { error: linkError } = await supabase
+  // Only link a source row that is still unsubmitted. create_leave_request_atomic inserts leave as
+  // "pending" (so concurrent overlap/balance checks see it), so a cancel can land before this point.
+  const { data: linkedSource, error: linkError } = await supabase
     .from(input.sourceTable)
     .update({ approval_request_id: request.id, status: "pending" })
     .eq("id", input.sourceId)
-    .eq("organization_id", input.organizationId);
+    .eq("organization_id", input.organizationId)
+    .in("status", ["draft", "pending"])
+    .is("approval_request_id", null)
+    .select("id")
+    .maybeSingle();
 
   if (linkError) throw new Error(linkError.message);
+  if (!linkedSource) {
+    await createAdminClient()
+      .from("approval_requests")
+      .delete()
+      .eq("id", request.id)
+      .eq("organization_id", input.organizationId);
+    throw new Error("This request was changed before it could be submitted. Please refresh and try again.");
+  }
 
   const firstStep = (createdSteps ?? []).find((s) => s.step_order === 1);
   const requestTypeLabel = REQUEST_TYPE_LABELS[input.requestType] ?? "Request";
@@ -520,8 +534,8 @@ export async function actOnApproval(input: ActOnApprovalInput): Promise<void> {
     // fall back to conditional Compare-And-Swap updates when the RPC isn't present (e.g. unit test mocks).
     let handledByRpc = false;
     let rpcOutcome: string | null = null;
-    if (typeof (supabase as { rpc?: unknown }).rpc === "function") {
-      const { data: rpcRows, error: rpcError } = await supabase.rpc("act_on_approval_atomic", {
+    {
+      const rpc = await callAtomicRpc<unknown>("act_on_approval_atomic", {
         p_organization_id: input.organizationId,
         p_step_id: input.stepId,
         p_actor_employee_id: input.actorEmployeeId,
@@ -530,12 +544,9 @@ export async function actOnApproval(input: ActOnApprovalInput): Promise<void> {
         p_hr_override: Boolean(input.hrOverride),
         p_now: now,
       });
+      const rpcRows = rpc.handled ? rpc.data : null;
 
-      if (rpcError) {
-        if (!isRpcUnavailableError(rpcError)) {
-          throw new Error(rpcError.message);
-        }
-      } else if (rpcRows) {
+      if (rpcRows) {
         const row = (Array.isArray(rpcRows) ? rpcRows[0] : rpcRows) as {
           outcome?: string;
           next_step_id?: string | null;
@@ -833,26 +844,16 @@ export async function actOnApproval(input: ActOnApprovalInput): Promise<void> {
   }
 
   // Handle Rejection: prefer atomic RPC, fall back to Compare-And-Swap updates
-  let rejectedByRpc = false;
-  if (typeof (supabase as { rpc?: unknown }).rpc === "function") {
-    const { data: rpcRows, error: rpcError } = await supabase.rpc("act_on_approval_atomic", {
-      p_organization_id: input.organizationId,
-      p_step_id: input.stepId,
-      p_actor_employee_id: input.actorEmployeeId,
-      p_event: "reject",
-      p_comment: input.comment ?? null,
-      p_hr_override: Boolean(input.hrOverride),
-      p_now: now,
-    });
-
-    if (rpcError) {
-      if (!isRpcUnavailableError(rpcError)) {
-        throw new Error(rpcError.message);
-      }
-    } else if (rpcRows) {
-      rejectedByRpc = true;
-    }
-  }
+  const rejectRpc = await callAtomicRpc<unknown>("act_on_approval_atomic", {
+    p_organization_id: input.organizationId,
+    p_step_id: input.stepId,
+    p_actor_employee_id: input.actorEmployeeId,
+    p_event: "reject",
+    p_comment: input.comment ?? null,
+    p_hr_override: Boolean(input.hrOverride),
+    p_now: now,
+  });
+  const rejectedByRpc = rejectRpc.handled && Boolean(rejectRpc.data);
 
   if (!rejectedByRpc) {
     const { data: claimedStep, error: updateStepError } = await supabase

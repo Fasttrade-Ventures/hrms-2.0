@@ -1,5 +1,9 @@
 -- Atomic concurrency-safe RPCs for approvals, request cancellations/revocations, and leave submission.
 -- Ensures multi-table transitions and balance/overlap checks serialize cleanly under READ COMMITTED.
+--
+-- These functions are SECURITY DEFINER and trust their actor/organization/override arguments, so they
+-- are executable by service_role only. The app calls them via the admin client after its own
+-- session, role and ownership checks. Never grant them to anon or authenticated.
 
 -- 1. Atomic approval / rejection transition
 create or replace function public.act_on_approval_atomic(
@@ -229,8 +233,8 @@ begin
 end;
 $$;
 
-revoke all on function public.act_on_approval_atomic(uuid, uuid, uuid, text, text, boolean, timestamptz) from public;
-grant execute on function public.act_on_approval_atomic(uuid, uuid, uuid, text, text, boolean, timestamptz) to authenticated, service_role;
+revoke all on function public.act_on_approval_atomic(uuid, uuid, uuid, text, text, boolean, timestamptz) from public, anon, authenticated;
+grant execute on function public.act_on_approval_atomic(uuid, uuid, uuid, text, text, boolean, timestamptz) to service_role;
 
 -- 2. Atomic cancel or revoke request transition (locks approval_requests -> approval_steps -> source table)
 create or replace function public.cancel_or_revoke_request_atomic(
@@ -382,8 +386,8 @@ begin
 end;
 $$;
 
-revoke all on function public.cancel_or_revoke_request_atomic(uuid, uuid, uuid, text, uuid, text, text, timestamptz) from public;
-grant execute on function public.cancel_or_revoke_request_atomic(uuid, uuid, uuid, text, uuid, text, text, timestamptz) to authenticated, service_role;
+revoke all on function public.cancel_or_revoke_request_atomic(uuid, uuid, uuid, text, uuid, text, text, timestamptz) from public, anon, authenticated;
+grant execute on function public.cancel_or_revoke_request_atomic(uuid, uuid, uuid, text, uuid, text, text, timestamptz) to service_role;
 
 -- 3. Atomic leave creation with employee row lock (serializes overlap, balance, and replacement credit FIFO)
 create or replace function public.create_leave_request_atomic(
@@ -580,5 +584,5 @@ begin
 end;
 $$;
 
-revoke all on function public.create_leave_request_atomic(uuid, uuid, uuid, date, date, boolean, numeric, text, uuid) from public;
-grant execute on function public.create_leave_request_atomic(uuid, uuid, uuid, date, date, boolean, numeric, text, uuid) to authenticated, service_role;
+revoke all on function public.create_leave_request_atomic(uuid, uuid, uuid, date, date, boolean, numeric, text, uuid) from public, anon, authenticated;
+grant execute on function public.create_leave_request_atomic(uuid, uuid, uuid, date, date, boolean, numeric, text, uuid) to service_role;

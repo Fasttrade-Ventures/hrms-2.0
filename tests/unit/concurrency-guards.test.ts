@@ -42,10 +42,13 @@ import { actOnApproval } from "@/lib/approvals/service";
 import { reassignPendingApprovalsForManagerChange } from "@/lib/approvals/reassign";
 import { transitionEmployeeRequestStatus } from "@/lib/employee/request-transition";
 import { deletePayrun, submitPayrunForReview } from "@/lib/payroll/workflow";
+import { isRpcUnavailableError } from "@/lib/supabase/rpc-fallback";
 
 describe("Concurrency guards & atomic CAS behavior", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockCreateClient.mockReset();
+    mockCreateAdminClient.mockReset();
     auditLogs.length = 0;
     queuedNotifications.length = 0;
     statusLogs.length = 0;
@@ -225,12 +228,15 @@ describe("Concurrency guards & atomic CAS behavior", () => {
 
   it("rethrows concurrency errors from act_on_approval_atomic RPC without falling back", async () => {
     const updateSpy = vi.fn();
+    const userRpc = vi.fn();
+    const adminRpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: "P0001", message: "This approval step has already been actioned." },
+    });
+    mockCreateAdminClient.mockReturnValue({ rpc: adminRpc });
 
     mockCreateClient.mockResolvedValue({
-      rpc: vi.fn().mockResolvedValue({
-        data: null,
-        error: { code: "P0001", message: "This approval step has already been actioned." },
-      }),
+      rpc: userRpc,
       from: (table: string) => {
         if (table === "approval_steps") {
           return {
@@ -280,6 +286,23 @@ describe("Concurrency guards & atomic CAS behavior", () => {
 
     expect(updateSpy).not.toHaveBeenCalled();
     expect(auditLogs).toHaveLength(0);
+    // The RPC is service_role-only; it must never go through the user-session client.
+    expect(userRpc).not.toHaveBeenCalled();
+    expect(adminRpc).toHaveBeenCalledWith(
+      "act_on_approval_atomic",
+      expect.objectContaining({ p_step_id: "step-1", p_actor_employee_id: "mgr-1", p_hr_override: false }),
+    );
+  });
+
+  it("only treats a missing function as RPC-unavailable", () => {
+    expect(isRpcUnavailableError({ code: "PGRST202", message: "x" })).toBe(true);
+    expect(
+      isRpcUnavailableError({ message: "Could not find the function public.act_on_approval_atomic" }),
+    ).toBe(true);
+    expect(
+      isRpcUnavailableError({ code: "42883", message: "operator does not exist: approval_status = text" }),
+    ).toBe(false);
+    expect(isRpcUnavailableError({ code: "P0001", message: "Insufficient leave balance." })).toBe(false);
   });
 
   it("prevents concurrent cancel/revoke when CAS sees status already changed", async () => {
