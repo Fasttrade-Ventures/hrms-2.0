@@ -42,6 +42,10 @@ jobs:
 
       - name: Start Supabase and run RLS pgTAP matrix
         run: |
+          # Supabase publishes 54320-54329, which sit inside the kernel ephemeral
+          # range. Reserve them so an outbound connection cannot hold one and
+          # fail the start with "address already in use".
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
           supabase test db
 
@@ -123,6 +127,7 @@ jobs:
 
       - name: Start Supabase and run payroll integration tests
         run: |
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
           supabase start -x gotrue,realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
           eval "$(supabase status -o env)"
           export PAYROLL_INTEGRATION=1
