@@ -48,6 +48,7 @@ export function CreateEmployeeForm({
   leaveTypes,
   country = "MY",
   currency = "MYR",
+  awardPacks = [],
 }: {
   suggestedEmployeeNumber: string;
   joinDate: string;
@@ -60,6 +61,7 @@ export function CreateEmployeeForm({
   leaveTypes: Option[];
   country?: "MY" | "AU";
   currency?: DisplayCurrency;
+  awardPacks?: Array<{ id: string; name: string }>;
 }) {
   const isAu = country === "AU";
   const [state, formAction, pending] = useActionState(createEmployee, initialState);
@@ -386,7 +388,7 @@ export function CreateEmployeeForm({
               )}
             </div>
             {isAu ? (
-              <AuEmployeeFields />
+              <AuEmployeeFields awardPacks={awardPacks} />
             ) : (
               <>
                 <p className="text-sm text-muted-foreground">

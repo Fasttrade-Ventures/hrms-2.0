@@ -965,7 +965,7 @@ export async function createClaimType(
   const parsed = createClaimTypeSchema.safeParse({
     name: String(formData.get("name") ?? "").trim(),
     maxAmount: maxAmountRaw ? maxAmountRaw : null,
-    payrollTreatment: String(formData.get("payrollTreatment") ?? "taxable").trim(),
+    payrollTreatment: String(formData.get("payrollTreatment") ?? "reimbursement").trim(),
     isMileage,
     ratePerKm: isMileage && ratePerKmRaw ? ratePerKmRaw : null,
     requiresReceipt,
@@ -1013,7 +1013,7 @@ export async function updateClaimType(
   const parsed = updateClaimTypeSchema.safeParse({
     name: String(formData.get("name") ?? "").trim(),
     maxAmount: maxAmountRaw ? maxAmountRaw : null,
-    payrollTreatment: String(formData.get("payrollTreatment") ?? "taxable").trim(),
+    payrollTreatment: String(formData.get("payrollTreatment") ?? "reimbursement").trim(),
     isMileage,
     ratePerKm: isMileage && ratePerKmRaw ? ratePerKmRaw : null,
     requiresReceipt,

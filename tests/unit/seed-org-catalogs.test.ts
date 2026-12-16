@@ -68,4 +68,25 @@ describe("seedOrgCatalogs", () => {
       claimTypes: 4,
     });
   });
+
+  it("seeds NES leave types for an Australian organization", async () => {
+    const { client, upserts } = createAdminMock();
+    const result = await seedOrgCatalogs(client as never, "org-1", "AU");
+    const names = upserts
+      .filter((row) => row.table === "leave_types")
+      .map((row) => (row.payload as { name: string }).name);
+    expect(result.leaveTypes).toBe(5);
+    expect(names).toEqual([
+      "Annual leave",
+      "Personal/carer's leave",
+      "Compassionate leave",
+      "Family and domestic violence leave",
+      "Unpaid leave",
+    ]);
+    expect(names).not.toContain("Medical Leave");
+    const codes = upserts
+      .filter((row) => row.table === "leave_types")
+      .map((row) => (row.payload as { code?: string }).code);
+    expect(codes).toEqual(["nes_annual", "nes_personal", "nes_compassionate", "nes_fdv", "unpaid"]);
+  });
 });

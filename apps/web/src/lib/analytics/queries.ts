@@ -1,5 +1,8 @@
+import { defaultAnnualLeaveDays, leaveLiabilityAmount, paidAnnualLeaveDays } from "@hrms/domain";
+
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
+import { payrollCompositionNames } from "@/lib/analytics/composition";
 
 import {
   addToMonthSeries,
@@ -23,7 +26,7 @@ export type HeadcountMetrics = {
 
 export type LeaveLiabilityMetrics = {
   totalRemainingDays: number;
-  estimatedLiabilityRm: number;
+  estimatedLiability: number;
 };
 
 export type PayrollCostMetrics = {
@@ -52,11 +55,12 @@ export type AnalyticsChartKey =
 
 export type AnalyticsCockpit = {
   filters: AnalyticsFilterInput;
+  currency: "MYR" | "AUD";
   kpis: {
     activeHeadcount: number;
     joiners: number;
     leavers: number;
-    leaveLiabilityRm: number;
+    leaveLiability: number;
     leaveRemainingDays: number;
     lastPayrunNet: number;
     lastPayrunLabel: string | null;
@@ -113,7 +117,7 @@ export async function getLeaveLiabilityMetrics(): Promise<LeaveLiabilityMetrics>
   const cockpit = await getAnalyticsCockpit({ period: "6m", branchId: null, departmentId: null });
   return {
     totalRemainingDays: cockpit.kpis.leaveRemainingDays,
-    estimatedLiabilityRm: cockpit.kpis.leaveLiabilityRm,
+    estimatedLiability: cockpit.kpis.leaveLiability,
   };
 }
 
@@ -192,10 +196,20 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
   const startDate = isoDate(range.start);
   const endDate = isoDate(range.end);
 
+  const { data: organization, error: organizationError } = await supabase
+    .from("organizations")
+    .select("country, currency, standard_day_hours")
+    .eq("id", organizationId)
+    .single();
+  if (organizationError) throw new Error(organizationError.message);
+  const country = organization.country === "AU" ? "AU" : "MY";
+  const currency = organization.currency === "AUD" ? "AUD" : "MYR";
+  const standardDayHours = Number(organization.standard_day_hours ?? (country === "AU" ? 7.6 : 8));
+
   const { data: employees, error: employeeError } = await supabase
     .from("employees")
     .select(
-      "id, full_name, email, status, join_date, updated_at, branch_id, department_id, annual_leave_entitlement, branches(name), departments(name), employee_profiles(basic_salary, working_days_per_month)",
+      "id, full_name, email, status, join_date, updated_at, branch_id, department_id, annual_leave_entitlement, branches(name), departments(name), employee_profiles(basic_salary, working_days_per_month, hourly_rate, employment_basis)",
     )
     .eq("organization_id", organizationId);
   if (employeeError) throw new Error(employeeError.message);
@@ -253,23 +267,46 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
   }
 
   let leaveRemainingDays = 0;
-  let leaveLiabilityRm = 0;
+  let leaveLiability = 0;
   const liabilityByDept = new Map<string, NamedCount>();
   for (const employee of activeEmployees) {
     const usedAndPending = usedByEmployee.get(employee.id) ?? 0;
-    const entitlement = Number(employee.annual_leave_entitlement ?? 14);
-    const remaining = Math.max(0, entitlement - usedAndPending);
-    leaveRemainingDays += remaining;
     const profile = pickOne(
       employee.employee_profiles as
-        | { basic_salary?: number; working_days_per_month?: number }
-        | { basic_salary?: number; working_days_per_month?: number }[]
+        | {
+            basic_salary?: number;
+            working_days_per_month?: number | null;
+            hourly_rate?: number | null;
+            employment_basis?: string | null;
+          }
+        | {
+            basic_salary?: number;
+            working_days_per_month?: number | null;
+            hourly_rate?: number | null;
+            employment_basis?: string | null;
+          }[]
         | null,
     );
-    const basicSalary = Number(profile?.basic_salary ?? 0);
-    const workingDays = Number(profile?.working_days_per_month ?? 21) || 21;
-    const liability = remaining * (basicSalary / workingDays);
-    leaveLiabilityRm += liability;
+    const stored = Number(employee.annual_leave_entitlement ?? defaultAnnualLeaveDays(country));
+    const basis = profile?.employment_basis;
+    const employmentBasis =
+      basis === "full_time" || basis === "part_time" || basis === "casual" ? basis : null;
+    const entitlement = paidAnnualLeaveDays({ country, employmentBasis, storedDays: stored });
+    const remaining = Math.max(0, entitlement - usedAndPending);
+    leaveRemainingDays += remaining;
+    const liability = leaveLiabilityAmount({
+      country,
+      remainingDays: remaining,
+      basicSalary: Number(profile?.basic_salary ?? 0),
+      hourlyRate:
+        profile?.hourly_rate === null || profile?.hourly_rate === undefined ? null : Number(profile.hourly_rate),
+      standardDayHours,
+      workingDaysPerMonth:
+        profile?.working_days_per_month === null || profile?.working_days_per_month === undefined
+          ? null
+          : Number(profile.working_days_per_month),
+    });
+    leaveLiability += liability;
     const department = pickOne(employee.departments as { name?: string } | { name?: string }[] | null);
     incrementNamedCount(
       liabilityByDept,
@@ -328,6 +365,7 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
     if (lastPayrun) {
       const lastItems = (items ?? []).filter((item) => item.payrun_id === lastPayrun.id);
       let gross = 0;
+      let net = 0;
       let epf = 0;
       let socso = 0;
       let eis = 0;
@@ -338,18 +376,23 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
         );
         if (employee && !matchesFilters(employee, filters)) continue;
         gross += Number(item.gross_pay ?? 0);
+        net += Number(item.net_pay ?? 0);
         epf += Number(item.epf_employee ?? 0);
         socso += Number(item.socso_employee ?? 0);
         eis += Number(item.eis_employee ?? 0);
         pcb += Number(item.pcb ?? 0);
       }
-      payrollComposition.push(
-        { name: "Gross", value: Math.round(gross) },
-        { name: "EPF (EE)", value: Math.round(epf) },
-        { name: "SOCSO (EE)", value: Math.round(socso) },
-        { name: "EIS (EE)", value: Math.round(eis) },
-        { name: "PCB", value: Math.round(pcb) },
-      );
+      const compositionAmounts: Record<string, number> = {
+        Gross: Math.round(gross),
+        Net: Math.round(net),
+        "EPF (EE)": Math.round(epf),
+        "SOCSO (EE)": Math.round(socso),
+        "EIS (EE)": Math.round(eis),
+        PCB: Math.round(pcb),
+      };
+      for (const name of payrollCompositionNames(country)) {
+        payrollComposition.push({ name, value: compositionAmounts[name] ?? 0 });
+      }
     }
   }
 
@@ -395,11 +438,12 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
 
   return {
     filters,
+    currency,
     kpis: {
       activeHeadcount: activeEmployees.length,
       joiners,
       leavers,
-      leaveLiabilityRm: Math.round(leaveLiabilityRm),
+      leaveLiability: Math.round(leaveLiability),
       leaveRemainingDays,
       lastPayrunNet: Math.round(lastPayrunNet),
       lastPayrunLabel: lastPayrun?.period_label ?? null,

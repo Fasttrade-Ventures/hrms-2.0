@@ -9,6 +9,7 @@ vi.hoisted(() => {
     delete: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     or: vi.fn().mockReturnThis(),
+    limit: vi.fn().mockReturnThis(),
     single: vi.fn(),
     maybeSingle: vi.fn(),
     // Query builder is thenable (awaitable)
@@ -184,6 +185,7 @@ describe("employee activation and auth flows", () => {
     queryBuilder.delete = vi.fn().mockReturnThis();
     queryBuilder.eq = vi.fn().mockReturnThis();
     queryBuilder.or = vi.fn().mockReturnThis();
+    queryBuilder.limit = vi.fn().mockReturnThis();
 
     // Recreate mock functions for each run to avoid queue accumulation
     queryBuilder.single = vi.fn().mockImplementation(() => Promise.resolve({ data: mockSupabaseClient._mockSingleData ?? { id: "emp-123" }, error: mockSupabaseClient._mockError ?? null }));
