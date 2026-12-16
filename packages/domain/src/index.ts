@@ -27,14 +27,8 @@ export * from "./payroll/au-pay-file";
 export * from "./payroll/au/award";
 export * from "./holidays/australia-2026";
 export * from "./holidays/malaysia-replacement";
-<<<<<<< HEAD
-<<<<<<< HEAD
 export * from "./forms/submission";
-=======
-=======
 export * from "./employees/self-service";
 export * from "./benefits/catalogue";
->>>>>>> origin/main
 export * from "./performance/check-in";
 export * from "./recognition/post";
->>>>>>> origin/main
