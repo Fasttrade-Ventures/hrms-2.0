@@ -1,6 +1,7 @@
 import type { ListEmployeesInput } from "@hrms/validation";
 
 import { getEmployeeProfilePhotoUrl } from "@/lib/employees/profile-photo";
+import { lookupAwardPackName } from "@/lib/payroll/au/award-pay";
 import { DEFAULT_LIST_PAGE_SIZE } from "@/lib/pagination";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
@@ -107,6 +108,9 @@ export type EmployeeDetail = {
     superMemberNumber: string | null;
     taxFreeThreshold: boolean;
     studyLoan: boolean;
+    awardPackId: string | null;
+    awardPackName: string | null;
+    awardClassificationCode: string | null;
   };
   dependents: Array<{
     id: string;
@@ -378,7 +382,9 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         super_usi,
         super_member_number,
         tax_free_threshold,
-        study_loan
+        study_loan,
+        award_pack_id,
+        award_classification_code
       ),
       employee_emergency_contacts(id, name, relationship, phone),
       employee_dependents(id, dependent_type, full_name, ic_number, is_working, date_of_birth),
@@ -490,6 +496,8 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
   const membership = Array.isArray(employee.organization_memberships)
     ? employee.organization_memberships[0]
     : employee.organization_memberships;
+  const awardPackId = profile?.award_pack_id ?? null;
+  const awardPackName = await lookupAwardPackName(supabase, awardPackId);
 
   return {
     id: employee.id,
@@ -561,6 +569,9 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
       superMemberNumber: profile?.super_member_number ?? null,
       taxFreeThreshold: profile?.tax_free_threshold ?? false,
       studyLoan: profile?.study_loan ?? false,
+      awardPackId,
+      awardPackName,
+      awardClassificationCode: profile?.award_classification_code ?? null,
     },
     dependents: (employee.employee_dependents ?? []).map(
       (dependent: {

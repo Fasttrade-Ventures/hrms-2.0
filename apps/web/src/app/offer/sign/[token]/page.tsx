@@ -35,12 +35,17 @@ export default async function Page({ params }: { params: Promise<{ token: string
         startDate={summary.startDate}
       >
         {summary.hasAgreementPdf ? (
-          <a
-            className="inline-block text-sm font-medium text-primary underline"
-            href={`/offer/sign/${encodeURIComponent(token)}/download`}
-          >
-            Download agreement (PDF)
-          </a>
+          <>
+            <a
+              className="inline-block text-sm font-medium text-primary underline"
+              href={`/offer/sign/${encodeURIComponent(token)}/download`}
+            >
+              Download agreement (PDF)
+            </a>
+            <p className="text-sm text-muted-foreground">
+              Download, sign, then upload the signed copy below.
+            </p>
+          </>
         ) : (
           <p className="text-sm text-muted-foreground">
             The agreement PDF isn&apos;t attached yet. Check your email or contact the hiring team.
@@ -50,7 +55,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
           Download the agreement, then draw your signature or upload a signed copy.
         </p>
       </OfferSummaryCard>
-      <OfferSignClient token={token} />
+      {summary.hasAgreementPdf ? <OfferSignClient token={token} /> : null}
     </OfferPublicShell>
   );
 }

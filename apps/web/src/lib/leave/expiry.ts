@@ -23,7 +23,9 @@ export async function expireOverduePendingLeaves(options?: {
 
   let query = admin
     .from("leave_requests")
-    .select("id, organization_id, employee_id, leave_type_id, start_date, end_date, days, approval_request_id")
+    .select(
+      "id, organization_id, employee_id, leave_type_id, start_date, end_date, days, approval_request_id, created_at",
+    )
     .eq("status", "pending")
     .lt("end_date", today);
 
@@ -45,6 +47,11 @@ export async function expireOverduePendingLeaves(options?: {
   const now = new Date().toISOString();
 
   for (const req of overdueRequests) {
+    // A request filed on or after the leave ended is a backdated record.
+    // Keep it pending so a manager can still approve it.
+    const submittedOn = String(req.created_at ?? "").slice(0, 10);
+    if (submittedOn && submittedOn >= req.end_date) continue;
+
     // 1. Mark leave_requests as cancelled
     const { error: updateError } = await admin
       .from("leave_requests")
