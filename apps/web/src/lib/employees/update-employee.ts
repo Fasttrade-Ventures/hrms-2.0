@@ -113,9 +113,10 @@ export async function updateEmployeeFullProfile(
       epf_number: input.epfNumber ?? null,
       socso_number: input.socsoNumber ?? null,
       tax_number: input.taxNumber ?? null,
-      epf_employee_rate: input.epfEmployeeRate ?? 11,
-      epf_employer_rate: input.epfEmployerRate ?? 13,
-      eis_eligible: input.eisEligible ?? true,
+      // EPF and EIS are edited on Payroll configuration. This form does not
+      // send them, so a profile save must not reset a 12% rate back to 11%.
+      ...(input.epfEmployeeRate != null ? { epf_employee_rate: input.epfEmployeeRate } : {}),
+      ...(input.epfEmployerRate != null ? { epf_employer_rate: input.epfEmployerRate } : {}),
       profile_photo_path: input.profilePhotoPath ?? null,
       employment_basis: input.employmentBasis ?? null,
       hourly_rate: input.hourlyRate ?? null,
@@ -139,7 +140,9 @@ export async function updateEmployeeFullProfile(
       organization_id: organizationId,
       pay_basis: input.payBasis ?? "monthly",
       basic_salary: input.basicSalary ?? 0,
-      voluntary_epf_extra_rate: input.voluntaryEpfExtraRate ?? 0,
+      ...(input.voluntaryEpfExtraRate != null
+        ? { voluntary_epf_extra_rate: input.voluntaryEpfExtraRate }
+        : {}),
       updated_at: new Date().toISOString(),
     },
     { onConflict: "employee_id" },

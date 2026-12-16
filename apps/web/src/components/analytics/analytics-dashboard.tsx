@@ -16,6 +16,7 @@ import {
 } from "@/components/analytics/charts/simple-charts";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import type { AnalyticsCockpit, AnalyticsChartKey, AnalyticsDetail } from "@/lib/analytics/queries";
+import { formatMoney } from "@/lib/money";
 
 export function AnalyticsDashboard({
   cockpit,
@@ -86,12 +87,12 @@ export function AnalyticsDashboard({
         <StatCard
           hint={`${cockpit.kpis.leaveRemainingDays} days remaining`}
           label="Leave liability (est.)"
-          value={`RM ${cockpit.kpis.leaveLiabilityRm.toLocaleString()}`}
+          value={formatMoney(cockpit.kpis.leaveLiability, cockpit.currency)}
         />
         <StatCard
           hint={cockpit.kpis.lastPayrunLabel ?? "No locked payrun"}
           label="Last payrun net"
-          value={`RM ${cockpit.kpis.lastPayrunNet.toLocaleString()}`}
+          value={formatMoney(cockpit.kpis.lastPayrunNet, cockpit.currency)}
         />
         {showRecruitment ? (
           <StatCard

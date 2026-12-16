@@ -102,7 +102,7 @@ export async function escalateOverdueApprovalSteps(options?: {
     const timeoutDays = step.timeout_days ?? 3;
     const newDueDate = new Date(Date.now() + timeoutDays * 86400000).toISOString();
 
-    const { error: updateError } = await admin
+    const { data: claimedStep, error: updateError } = await admin
       .from("approval_steps")
       .update({
         is_escalated: true,
@@ -112,10 +112,19 @@ export async function escalateOverdueApprovalSteps(options?: {
         due_date: newDueDate,
         comment: "Escalated due to approval timeout.",
       })
-      .eq("id", step.id);
+      .eq("id", step.id)
+      .eq("organization_id", step.organization_id)
+      .eq("status", "pending")
+      .eq("approver_employee_id", step.approver_employee_id)
+      .lt("due_date", now)
+      .select("id")
+      .maybeSingle();
 
     if (updateError) {
       console.error(`Failed to escalate approval step ${step.id}:`, updateError);
+      continue;
+    }
+    if (!claimedStep) {
       continue;
     }
 

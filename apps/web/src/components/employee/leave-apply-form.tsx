@@ -338,7 +338,6 @@ export function LeaveApplyForm({
               name="startDate"
               required
               type="date"
-              min={todayStr || undefined}
             />
           </HrField>
 
@@ -350,11 +349,17 @@ export function LeaveApplyForm({
               name="endDate"
               required
               type="date"
-              min={startDate || todayStr || undefined}
+              min={startDate || undefined}
               disabled={durationMode !== "full"}
             />
           </HrField>
         </div>
+
+        {todayStr && startDate && startDate < todayStr ? (
+          <p className="text-xs text-muted-foreground">
+            These dates are already past. Submit the leave anyway and your manager can still approve it.
+          </p>
+        ) : null}
 
         {startDate && endDate && workingDays === 0 && (
           <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
