@@ -9,6 +9,9 @@ import { createClient } from "@/lib/supabase/server";
 import { requireOrganizationIdForWrite } from "@/lib/auth/organization-context";
 import { expireOverduePendingLeaves } from "@/lib/leave/expiry";
 import { isReplacementLeaveType } from "@/lib/leave/replacement-credit";
+import { transitionEmployeeRequestStatus } from "@/lib/employee/request-transition";
+import { callAtomicRpc } from "@/lib/supabase/rpc-fallback";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 
 export type LeaveTypeOption = {
@@ -273,6 +276,49 @@ export function calculateLeaveDays(
   });
 }
 
+/**
+ * Undo a leave row whose submitForApproval call failed, but only if it was never linked to an
+ * approval request. Once linked, the request is live (approver can see it), so a later failure
+ * such as a notification error must not delete it.
+ */
+async function rollbackUnsubmittedLeave(
+  organizationId: string,
+  employeeId: string,
+  leaveId: string,
+): Promise<void> {
+  try {
+    const admin = createAdminClient();
+    const { data: leave } = await admin
+      .from("leave_requests")
+      .select("id, approval_request_id")
+      .eq("id", leaveId)
+      .eq("organization_id", organizationId)
+      .eq("employee_id", employeeId)
+      .maybeSingle();
+    if (!leave || leave.approval_request_id) return;
+
+    // An approval request may have been inserted before the link step failed; remove it so the
+    // approver isn't left with a request pointing at a deleted leave. Steps cascade.
+    await admin
+      .from("approval_requests")
+      .delete()
+      .eq("organization_id", organizationId)
+      .eq("requester_employee_id", employeeId)
+      .eq("payload->>sourceTable", "leave_requests")
+      .eq("payload->>sourceId", leaveId);
+
+    await admin
+      .from("leave_requests")
+      .delete()
+      .eq("id", leaveId)
+      .eq("organization_id", organizationId)
+      .eq("employee_id", employeeId)
+      .is("approval_request_id", null);
+  } catch (cleanupError) {
+    console.error(`Failed to roll back unsubmitted leave request ${leaveId}:`, cleanupError);
+  }
+}
+
 export async function createLeaveRequest(
   input: LeaveRequestInput,
   options?: { hours?: number },
@@ -322,14 +368,6 @@ export async function createLeaveRequest(
   const { assertLeaveDatesAllowed } = await import("@/lib/leave/blackout");
   await assertLeaveDatesAllowed(organizationId, input.leaveTypeId, input.startDate, input.endDate);
 
-  const { assertLeaveBalance } = await import("@/lib/leave/balance");
-  await assertLeaveBalance({
-    organizationId,
-    employeeId,
-    leaveTypeId: input.leaveTypeId,
-    days,
-  });
-
   const { data: leaveType } = await supabase
     .from("leave_types")
     .select("name")
@@ -348,61 +386,94 @@ export async function createLeaveRequest(
     attachmentFileName = fileObj?.file_name ?? null;
   }
 
-  const { data, error } = await supabase
-    .from("leave_requests")
-    .insert({
-      organization_id: organizationId,
-      employee_id: employeeId,
-      leave_type_id: input.leaveTypeId,
-      start_date: input.startDate,
-      end_date: input.endDate,
-      half_day: halfDay,
-      days,
-      reason: input.reason ?? null,
-      status: "draft",
-      attachment_file_id: input.attachmentFileId ?? null,
-    })
-    .select("id")
-    .single();
-
-  if (error || !data) {
-    throw new Error(error?.message ?? "Failed to create leave request.");
+  let data: { id: string } | null = null;
+  // Runs as service_role: employeeId and organizationId come from the session above.
+  const rpc = await callAtomicRpc<unknown>("create_leave_request_atomic", {
+    p_organization_id: organizationId,
+    p_employee_id: employeeId,
+    p_leave_type_id: input.leaveTypeId,
+    p_start_date: input.startDate,
+    p_end_date: input.endDate,
+    p_half_day: halfDay,
+    p_days: days,
+    p_reason: input.reason ?? null,
+    p_attachment_file_id: input.attachmentFileId ?? null,
+  });
+  if (rpc.handled && typeof rpc.data === "string" && rpc.data.length > 0) {
+    data = { id: rpc.data };
   }
 
-  if (isReplacementLeaveType(leaveType?.name)) {
-    try {
-      const { consumeReplacementCredits } = await import("@/lib/leave/replacement-credit");
-      await consumeReplacementCredits({
-        organizationId,
-        employeeId,
-        leaveRequestId: data.id,
+  if (!data) {
+    const { assertLeaveBalance } = await import("@/lib/leave/balance");
+    await assertLeaveBalance({
+      organizationId,
+      employeeId,
+      leaveTypeId: input.leaveTypeId,
+      days,
+    });
+
+    const { data: inserted, error } = await supabase
+      .from("leave_requests")
+      .insert({
+        organization_id: organizationId,
+        employee_id: employeeId,
+        leave_type_id: input.leaveTypeId,
+        start_date: input.startDate,
+        end_date: input.endDate,
+        half_day: halfDay,
         days,
-        actorUserId: session.user.id,
-        client: supabase,
-      });
-    } catch (err) {
-      await supabase.from("leave_requests").delete().eq("id", data.id);
-      throw err;
+        reason: input.reason ?? null,
+        status: "draft",
+        attachment_file_id: input.attachmentFileId ?? null,
+      })
+      .select("id")
+      .single();
+
+    if (error || !inserted) {
+      throw new Error(error?.message ?? "Failed to create leave request.");
+    }
+    data = inserted;
+
+    if (isReplacementLeaveType(leaveType?.name)) {
+      try {
+        const { consumeReplacementCredits } = await import("@/lib/leave/replacement-credit");
+        await consumeReplacementCredits({
+          organizationId,
+          employeeId,
+          leaveRequestId: data.id,
+          days,
+          actorUserId: session.user.id,
+          client: supabase,
+        });
+      } catch (err) {
+        await supabase.from("leave_requests").delete().eq("id", data.id);
+        throw err;
+      }
     }
   }
 
-  await submitForApproval({
-    organizationId,
-    requesterEmployeeId: employeeId,
-    requestType: "leave",
-    sourceTable: "leave_requests",
-    sourceId: data.id,
-    actorUserId: session.user.id,
-    payload: {
-      leaveTypeName: leaveType?.name ?? "Leave",
-      startDate: input.startDate,
-      endDate: input.endDate,
-      days,
-      reason: input.reason ?? null,
-      attachmentFileId: input.attachmentFileId ?? null,
-      attachmentFileName,
-    },
-  });
+  try {
+    await submitForApproval({
+      organizationId,
+      requesterEmployeeId: employeeId,
+      requestType: "leave",
+      sourceTable: "leave_requests",
+      sourceId: data.id,
+      actorUserId: session.user.id,
+      payload: {
+        leaveTypeName: leaveType?.name ?? "Leave",
+        startDate: input.startDate,
+        endDate: input.endDate,
+        days,
+        reason: input.reason ?? null,
+        attachmentFileId: input.attachmentFileId ?? null,
+        attachmentFileName,
+      },
+    });
+  } catch (err) {
+    await rollbackUnsubmittedLeave(organizationId, employeeId, data.id);
+    throw err;
+  }
 
   const { emitLeaveWebhook } = await import("@/lib/integrations/webhooks/emit");
   await emitLeaveWebhook(
@@ -434,19 +505,22 @@ export async function cancelLeaveRequest(requestId: string, reason?: string): Pr
     throw new Error(`Cannot cancel a leave request with status "${request.status}". Only pending requests can be cancelled.`);
   }
 
-  const nextStatus = transition(request.status as "pending" | "draft", "cancel");
+  transition(request.status as "pending" | "draft", "cancel");
   const now = new Date().toISOString();
 
-  const { error: updateError } = await supabase
-    .from("leave_requests")
-    .update({
-      status: nextStatus,
-      updated_at: now,
-    })
-    .eq("id", requestId)
-    .eq("organization_id", organizationId);
-
-  if (updateError) throw new Error(updateError.message);
+  const { stepId: pendingStepId } = await transitionEmployeeRequestStatus({
+    supabase,
+    organizationId,
+    employeeId,
+    actorUserId: session.user.id,
+    sourceTable: "leave_requests",
+    sourceId: requestId,
+    action: "cancel",
+    approvalRequestId: request.approval_request_id,
+    priorStatus: request.status,
+    reason,
+    now,
+  });
 
   const { restoreReplacementCredits } = await import("@/lib/leave/replacement-credit");
   await restoreReplacementCredits({
@@ -455,51 +529,6 @@ export async function cancelLeaveRequest(requestId: string, reason?: string): Pr
     actorUserId: session.user.id,
     client: supabase,
   });
-
-  let pendingStepId: string | null = null;
-  if (request.approval_request_id) {
-    const { data: appReq } = await supabase
-      .from("approval_requests")
-      .select("id, payload")
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-
-    await supabase
-      .from("approval_requests")
-      .update({
-        status: nextStatus,
-        resolved_at: now,
-        payload: {
-          ...(typeof appReq?.payload === "object" && appReq?.payload !== null ? appReq.payload : {}),
-          cancellationReason: reason ?? null,
-          cancelledByUserId: session.user.id,
-          cancelledAt: now,
-        },
-      })
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId);
-
-    const { data: pendingStep } = await supabase
-      .from("approval_steps")
-      .select("id, approver_employee_id")
-      .eq("approval_request_id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .eq("status", "pending")
-      .maybeSingle();
-
-    if (pendingStep) {
-      pendingStepId = pendingStep.id;
-      await supabase
-        .from("approval_steps")
-        .update({
-          status: nextStatus,
-          acted_at: now,
-          comment: reason ? `Cancelled by employee: ${reason}` : "Cancelled by employee",
-        })
-        .eq("id", pendingStep.id);
-    }
-  }
 
   await logAuditEvent({
     organizationId,
@@ -600,19 +629,22 @@ export async function revokeLeaveRequest(requestId: string, reason?: string): Pr
     throw new Error(`Cannot revoke a leave request with status "${request.status}". Only approved requests can be revoked.`);
   }
 
-  const nextStatus = transition("approved", "revoke");
+  transition("approved", "revoke");
   const now = new Date().toISOString();
 
-  const { error: updateError } = await supabase
-    .from("leave_requests")
-    .update({
-      status: nextStatus,
-      updated_at: now,
-    })
-    .eq("id", requestId)
-    .eq("organization_id", organizationId);
-
-  if (updateError) throw new Error(updateError.message);
+  const { stepId: lastStepId } = await transitionEmployeeRequestStatus({
+    supabase,
+    organizationId,
+    employeeId,
+    actorUserId: session.user.id,
+    sourceTable: "leave_requests",
+    sourceId: requestId,
+    action: "revoke",
+    approvalRequestId: request.approval_request_id,
+    priorStatus: request.status,
+    reason,
+    now,
+  });
 
   const { restoreReplacementCredits } = await import("@/lib/leave/replacement-credit");
   await restoreReplacementCredits({
@@ -621,52 +653,6 @@ export async function revokeLeaveRequest(requestId: string, reason?: string): Pr
     actorUserId: session.user.id,
     client: supabase,
   });
-
-  let lastStepId: string | null = null;
-  if (request.approval_request_id) {
-    const { data: appReq } = await supabase
-      .from("approval_requests")
-      .select("id, payload")
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .maybeSingle();
-
-    await supabase
-      .from("approval_requests")
-      .update({
-        status: nextStatus,
-        resolved_at: now,
-        payload: {
-          ...(typeof appReq?.payload === "object" && appReq?.payload !== null ? appReq.payload : {}),
-          revokeReason: reason ?? null,
-          revokedByUserId: session.user.id,
-          revokedAt: now,
-        },
-      })
-      .eq("id", request.approval_request_id)
-      .eq("organization_id", organizationId);
-
-    const { data: lastStep } = await supabase
-      .from("approval_steps")
-      .select("id, approver_employee_id")
-      .eq("approval_request_id", request.approval_request_id)
-      .eq("organization_id", organizationId)
-      .order("step_order", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-
-    if (lastStep) {
-      lastStepId = lastStep.id;
-      await supabase
-        .from("approval_steps")
-        .update({
-          status: "revoked",
-          acted_at: now,
-          comment: reason ? `Revoked by employee: ${reason}` : "Revoked by employee",
-        })
-        .eq("id", lastStep.id);
-    }
-  }
 
   await logAuditEvent({
     organizationId,

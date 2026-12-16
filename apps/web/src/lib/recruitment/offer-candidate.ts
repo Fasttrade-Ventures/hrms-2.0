@@ -1,3 +1,4 @@
+import { auStarterPackSchema } from "@hrms/validation";
 import { sendAgreementToSignEmail } from "@hrms/platform";
 
 import { requireOrganizationId } from "@/lib/auth/organization-context";
@@ -28,6 +29,7 @@ import {
   type OfferTokenPurpose,
   type OfferTokenRow,
 } from "./offer-tokens";
+import { copyStarterPack } from "./starter-pack";
 import {
   buildOfferMergeValues,
   describeEmailFailure,
@@ -157,12 +159,20 @@ function signAvailable(offer: LoadedOffer): boolean {
   return offer.status === "accepted" && !offer.signedFileId && offer.applicationStage === "offer";
 }
 
+function starterAvailable(offer: LoadedOffer): boolean {
+  return offer.status === "accepted" && offer.applicationStage !== "hired";
+}
+
 export function getOfferRespondContext(rawToken: string): Promise<OfferPublicContext> {
   return loadPublicContext(rawToken, "respond", respondAvailable);
 }
 
 export function getOfferSignContext(rawToken: string): Promise<OfferPublicContext> {
   return loadPublicContext(rawToken, "sign", signAvailable);
+}
+
+export function getOfferStarterContext(rawToken: string): Promise<OfferPublicContext> {
+  return loadPublicContext(rawToken, "starter", starterAvailable);
 }
 
 /** File a public token holder may download (offer letter on respond link, agreement on sign link). */
@@ -226,6 +236,9 @@ export type AgreementEmailResult = {
   agreementMissing?: boolean;
   warning?: string;
   devLink?: string;
+  /** Australian accept only. Public paths. No employee login. */
+  starterPath?: string;
+  signPath?: string;
 };
 
 async function loadActiveAgreementTemplate(organizationId: string): Promise<{
@@ -449,13 +462,82 @@ export async function candidateAcceptOffer(rawToken: string): Promise<AgreementE
       : "Offer accepted by candidate — no agreement template yet; HR must add one before sending.",
   });
 
+  const paths = await createAcceptedOfferPaths(organizationId, offer.id);
+
   return {
     emailSent: false,
     agreementMissing: !template,
     warning: template
       ? undefined
       : "No active employment agreement template. HR will prepare the agreement separately.",
+    ...paths,
   };
+}
+
+/**
+ * Australian candidates get starter and sign links on the accept page.
+ * The upload form stays hidden until the agreement PDF exists, so this early sign link cannot file a document first.
+ * A later agreement email replaces an unused sign token.
+ */
+async function createAcceptedOfferPaths(
+  organizationId: string,
+  offerId: string,
+): Promise<{ starterPath?: string; signPath?: string }> {
+  const admin = createAdminClient();
+  const { data: organization } = await admin
+    .from("organizations")
+    .select("country")
+    .eq("id", organizationId)
+    .maybeSingle();
+  if (organization?.country !== "AU") return {};
+
+  const starter = await createOfferToken({ organizationId, offerId, purpose: "starter" });
+  const sign = await createOfferToken({ organizationId, offerId, purpose: "sign" });
+  return {
+    starterPath: `/offer/start/${starter.token}`,
+    signPath: `/offer/sign/${sign.token}`,
+  };
+}
+
+function starterPackErrorMessage(field: PropertyKey | undefined): string {
+  if (field === "taxNumber") return "Tax file number must be 8 or 9 digits.";
+  if (field === "bsb") return "BSB must be 6 digits.";
+  if (field === "employmentBasis") return "Choose full-time, part-time, or casual.";
+  if (field === "bankAccountNumber") return "Enter a bank account number.";
+  if (field === "superFundName") return "Enter the super fund name.";
+  if (field === "superUsi") return "Enter the super fund USI.";
+  if (field === "superMemberNumber") return "Enter the super member number.";
+  return "Check the tax, super, and bank fields.";
+}
+
+/**
+ * Saves tax, super, and bank details for an accepted offer.
+ * A later submit updates the same row so the candidate can correct a mistake before hire.
+ * The token stays valid until it expires. Hire still succeeds when this row is absent.
+ */
+export async function submitStarterPack(rawToken: string, input: unknown): Promise<void> {
+  const parsed = auStarterPackSchema.safeParse(input);
+  if (!parsed.success) {
+    throw new Error(starterPackErrorMessage(parsed.error.issues[0]?.path[0]));
+  }
+
+  const token = await requireValidToken(rawToken, "starter");
+  const offer = await loadOffer(token.organization_id, token.offer_id);
+  if (!offer || !starterAvailable(offer)) {
+    throw new Error("This link is no longer open for tax and super details.");
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin.from("job_offer_starter_packs").upsert(
+    {
+      organization_id: token.organization_id,
+      offer_id: offer.id,
+      submitted_at: new Date().toISOString(),
+      ...copyStarterPack(parsed.data),
+    },
+    { onConflict: "offer_id" },
+  );
+  if (error) throw new Error(error.message);
 }
 
 /** HR path: generate/email the agreement + a fresh upload link. */
@@ -497,6 +579,9 @@ export async function submitSignedAgreement(rawToken: string, file: File): Promi
   const offer = await loadOffer(organizationId, token.offer_id);
   if (!offer || !signAvailable(offer)) {
     throw new Error("This agreement is no longer open for upload.");
+  }
+  if (!offer.agreementFileId) {
+    throw new Error("The agreement PDF isn't attached yet. Check your email or contact the hiring team.");
   }
 
   if (!file || file.size === 0) throw new Error("Choose a signed file to upload.");

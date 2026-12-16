@@ -1,4 +1,10 @@
-import { PAYROLL_SEED_COMPONENTS } from "@hrms/domain";
+import {
+  NES_COMPASSIONATE_DAYS_PER_OCCASION,
+  NES_FDV_LEAVE_DAYS,
+  NES_PERSONAL_CARERS_DAYS,
+  PAYROLL_SEED_COMPONENTS,
+  defaultAnnualLeaveDays,
+} from "@hrms/domain";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 const LEAVE_TYPES = [
@@ -7,6 +13,44 @@ const LEAVE_TYPES = [
   { name: "Hospitalization Leave", entitlement_days: 60, requires_attachment: true, is_unpaid: false },
   { name: "Unpaid Leave", entitlement_days: 0, requires_attachment: false, is_unpaid: true },
   { name: "Replacement Leave", entitlement_days: 0, requires_attachment: false, is_unpaid: false },
+] as const;
+
+const AU_LEAVE_TYPES = [
+  {
+    name: "Annual leave",
+    entitlement_days: defaultAnnualLeaveDays("AU"),
+    requires_attachment: false,
+    is_unpaid: false,
+    code: "nes_annual",
+  },
+  {
+    name: "Personal/carer's leave",
+    entitlement_days: NES_PERSONAL_CARERS_DAYS,
+    requires_attachment: false,
+    is_unpaid: false,
+    code: "nes_personal",
+  },
+  {
+    name: "Compassionate leave",
+    entitlement_days: NES_COMPASSIONATE_DAYS_PER_OCCASION,
+    requires_attachment: false,
+    is_unpaid: false,
+    code: "nes_compassionate",
+  },
+  {
+    name: "Family and domestic violence leave",
+    entitlement_days: NES_FDV_LEAVE_DAYS,
+    requires_attachment: false,
+    is_unpaid: false,
+    code: "nes_fdv",
+  },
+  {
+    name: "Unpaid leave",
+    entitlement_days: 0,
+    requires_attachment: false,
+    is_unpaid: true,
+    code: "unpaid",
+  },
 ] as const;
 
 const CLAIM_TYPES = [
@@ -23,12 +67,14 @@ const CLAIM_TYPES = [
 export async function seedOrgCatalogs(
   admin: SupabaseClient,
   organizationId: string,
+  country: "MY" | "AU" = "MY",
 ): Promise<{ leaveTypes: number; claimTypes: number; payrollComponents: number }> {
   let leaveTypes = 0;
   let claimTypes = 0;
   let payrollComponents = 0;
 
-  for (const type of LEAVE_TYPES) {
+  const leaveCatalog = country === "AU" ? AU_LEAVE_TYPES : LEAVE_TYPES;
+  for (const type of leaveCatalog) {
     const { error } = await admin.from("leave_types").upsert(
       { organization_id: organizationId, ...type },
       { onConflict: "organization_id,name", ignoreDuplicates: true },
