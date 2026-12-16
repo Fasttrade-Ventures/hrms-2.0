@@ -5,6 +5,7 @@ import { RequisitionDesk } from "@/components/hr/recruitment/requisition-desk";
 import { requireRoleOrPermission } from "@/lib/auth/session";
 import { requireModule } from "@/lib/entitlements";
 import { listBranches, listDepartments } from "@/lib/hr/organization";
+import { getOrganizationDisplay, getOrganizationPublicSlug } from "@/lib/organization-display";
 import { getRequisitionPipeline } from "@/lib/recruitment/applications";
 import { getRequisition } from "@/lib/recruitment/requisitions";
 
@@ -13,11 +14,13 @@ export default async function Page({ params }: { params: Promise<{ requisitionId
   await requireRoleOrPermission(["hr_administrator", "organization_owner"], ["recruiter"]);
   const { requisitionId } = await params;
 
-  const [detail, pipeline, branches, departments] = await Promise.all([
+  const [detail, pipeline, branches, departments, display, orgSlug] = await Promise.all([
     getRequisition(requisitionId),
     getRequisitionPipeline(requisitionId),
     listBranches().catch(() => []),
     listDepartments().catch(() => []),
+    getOrganizationDisplay(),
+    getOrganizationPublicSlug(),
   ]);
   if (!detail || !pipeline) notFound();
 
@@ -36,6 +39,8 @@ export default async function Page({ params }: { params: Promise<{ requisitionId
       <RequisitionDesk
         applications={pipeline.applications}
         branches={branchOptions}
+        careersHref={orgSlug ? `/careers/${orgSlug}` : null}
+        currency={display.currency}
         departments={departmentOptions}
         detail={detail}
         requisitionId={requisitionId}

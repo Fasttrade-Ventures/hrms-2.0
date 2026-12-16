@@ -7,6 +7,7 @@ import { HrBanner } from "@/components/hr/hr-ui";
 import { RecruitmentPipeline } from "@/components/hr/recruitment/recruitment-pipeline";
 import { RequisitionCommandStrip } from "@/components/hr/recruitment/requisition-command-strip";
 import type { OrgSelectOption } from "@/components/hr/recruitment/requisition-form-fields";
+import type { DisplayCurrency } from "@/lib/money";
 import type { RequisitionDetail } from "@/lib/recruitment/requisitions";
 
 type PipelineApplications = ComponentProps<typeof RecruitmentPipeline>["applications"];
@@ -17,12 +18,16 @@ export function RequisitionDesk({
   applications,
   branches,
   departments,
+  currency = "MYR",
+  careersHref = null,
 }: {
   requisitionId: string;
   detail: RequisitionDetail;
   applications: PipelineApplications;
   branches: OrgSelectOption[];
   departments: OrgSelectOption[];
+  currency?: DisplayCurrency;
+  careersHref?: string | null;
 }) {
   const readOnly = detail.status === "on_hold" || detail.status === "closed";
   const [addOpen, setAddOpen] = useState(detail.status === "open" && applications.length === 0);
@@ -32,6 +37,8 @@ export function RequisitionDesk({
       <RequisitionCommandStrip
         addDisabled={readOnly}
         branches={branches}
+        careersHref={careersHref}
+        currency={currency}
         departments={departments}
         detail={detail}
         onAddCandidate={() => setAddOpen(true)}

@@ -32,6 +32,7 @@ export * from "./payroll/au/super-file";
 export * from "./payroll/au/accounting-push";
 export * from "./holidays/australia-2026";
 export * from "./holidays/malaysia-replacement";
+export * from "./recruitment/public-job";
 export * from "./signature";
 export * from "./forms/submission";
 export * from "./learning/progress";

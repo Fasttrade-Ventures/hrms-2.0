@@ -17,22 +17,30 @@ import {
   RequisitionFormFields,
 } from "@/components/hr/recruitment/requisition-form-fields";
 import { PortalSectionCard } from "@/components/portal/portal-section";
+import type { DisplayCurrency } from "@/lib/money";
 
 const initialState: RecruitmentActionState = {};
 
 export function CreateRequisitionForm({
   branches,
   departments,
+  currency = "MYR",
 }: {
   branches: OrgSelectOption[];
   departments: OrgSelectOption[];
+  currency?: DisplayCurrency;
 }) {
   const [state, action, pending] = useActionState(createRequisitionAction, initialState);
 
   return (
     <PortalSectionCard title="New requisition">
       <form action={action} className="space-y-4">
-        <RequisitionFormFields branches={branches} departments={departments} idPrefix="create-" />
+        <RequisitionFormFields
+          branches={branches}
+          currency={currency}
+          departments={departments}
+          idPrefix="create-"
+        />
         <HrFormMessage error={state.error} success={state.success} />
         <HrPrimaryButton disabled={pending} type="submit">
           {pending ? "Creating…" : "Create requisition"}

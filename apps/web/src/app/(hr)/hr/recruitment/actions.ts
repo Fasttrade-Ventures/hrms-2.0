@@ -53,6 +53,29 @@ export type RecruitmentActionState = {
 };
 
 
+function readableError(error: unknown, fallback: string): string {
+  if (error && typeof error === "object" && "issues" in error) {
+    const issues = (error as { issues?: Array<{ message?: string }> }).issues;
+    const message = issues?.[0]?.message;
+    if (message) return message;
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
+function requisitionFormInput(formData: FormData) {
+  return {
+    title: formData.get("title"),
+    description: formData.get("description") || undefined,
+    headcount: formData.get("headcount") || 1,
+    departmentId: formData.get("departmentId") || null,
+    branchId: formData.get("branchId") || null,
+    employmentType: formData.get("employmentType") || null,
+    published: formData.get("published") === "true",
+    salaryMin: formData.get("salaryMin"),
+    salaryMax: formData.get("salaryMax"),
+  };
+}
+
 function revalidateCandidatePaths(requisitionId: string, applicationId: string): void {
   revalidatePath(`/hr/recruitment/${requisitionId}`);
   revalidatePath(`/hr/recruitment/${requisitionId}/candidates/${applicationId}`);
@@ -79,21 +102,14 @@ export async function createRequisitionAction(
   try {
     await requireModule("recruitment");
     const session = await requireRoleOrPermission(["hr_administrator", "organization_owner"], ["recruiter"]);
-    const parsed = createRequisitionSchema.parse({
-      title: formData.get("title"),
-      description: formData.get("description") || undefined,
-      headcount: formData.get("headcount") || 1,
-      departmentId: formData.get("departmentId") || null,
-      branchId: formData.get("branchId") || null,
-      employmentType: formData.get("employmentType") || null,
-    });
+    const parsed = createRequisitionSchema.parse(requisitionFormInput(formData));
 
     const { requisitionId } = await createRequisition(parsed, session.user.id);
     revalidatePath("/hr/recruitment");
     redirect(`/hr/recruitment/${requisitionId}`);
   } catch (error) {
     if (error instanceof Error && error.message === "NEXT_REDIRECT") throw error;
-    return { error: error instanceof Error ? error.message : "Failed to create requisition." };
+    return { error: readableError(error, "Failed to create requisition.") };
   }
 }
 
@@ -105,13 +121,8 @@ export async function updateRequisitionAction(
     await requireModule("recruitment");
     const session = await requireRoleOrPermission(["hr_administrator", "organization_owner"], ["recruiter"]);
     const parsed = updateRequisitionSchema.parse({
+      ...requisitionFormInput(formData),
       requisitionId: formData.get("requisitionId"),
-      title: formData.get("title"),
-      description: formData.get("description") || undefined,
-      headcount: formData.get("headcount") || 1,
-      departmentId: formData.get("departmentId") || null,
-      branchId: formData.get("branchId") || null,
-      employmentType: formData.get("employmentType") || null,
     });
 
     await updateRequisition(parsed, session.user.id);
@@ -119,7 +130,7 @@ export async function updateRequisitionAction(
     revalidatePath(`/hr/recruitment/${parsed.requisitionId}`);
     return { success: "Requisition updated." };
   } catch (error) {
-    return { error: error instanceof Error ? error.message : "Failed to update requisition." };
+    return { error: readableError(error, "Failed to update requisition.") };
   }
 }
 

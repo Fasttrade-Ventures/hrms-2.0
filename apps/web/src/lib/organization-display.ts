@@ -25,6 +25,20 @@ export async function getOrganizationDisplay(): Promise<OrganizationDisplay> {
   };
 }
 
+/** Public careers slug for the current organization. Null when the row has no slug. */
+export async function getOrganizationPublicSlug(): Promise<string | null> {
+  await cookies();
+  const organizationId = await requireOrganizationId();
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("organizations")
+    .select("slug")
+    .eq("id", organizationId)
+    .maybeSingle();
+  const slug = typeof data?.slug === "string" ? data.slug.trim() : "";
+  return slug || null;
+}
+
 /** Currency for messages built in server code. Falls back to MYR if the lookup fails. */
 export async function loadOrganizationCurrency(
   client: SupabaseClient,
