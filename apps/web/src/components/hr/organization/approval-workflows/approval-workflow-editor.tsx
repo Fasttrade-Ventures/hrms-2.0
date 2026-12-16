@@ -24,6 +24,7 @@ const REQUEST_TYPE_OPTIONS = [
   { value: "leave", label: "Leave Request" },
   { value: "overtime", label: "Overtime Request" },
   { value: "claim", label: "Expense Claim" },
+  { value: "custom_form", label: "Custom form" },
   { value: "shift_swap", label: "Shift Swap" },
 ];
 

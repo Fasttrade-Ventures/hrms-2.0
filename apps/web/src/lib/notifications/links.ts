@@ -18,6 +18,8 @@ export function employeeRequestDetailHref(
       return `/employee/report-late/${sourceId}`;
     case "attendance":
       return `/employee/manual-attendance/${sourceId}`;
+    case "custom_form":
+      return "/employee/forms";
     default:
       return null;
   }
