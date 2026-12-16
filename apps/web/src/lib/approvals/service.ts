@@ -6,6 +6,7 @@ import { employeeRequestDetailHref } from "@/lib/notifications/links";
 import { queueNotification } from "@/lib/notifications/queue";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { callAtomicRpc } from "@/lib/supabase/rpc-fallback";
 
 import { summarizeApprovalPayload } from "./inbox";
 import {
@@ -323,13 +324,27 @@ export async function submitForApproval(input: SubmitApprovalInput): Promise<str
 
   if (stepsError) throw new Error(stepsError.message);
 
-  const { error: linkError } = await supabase
+  // Only link a source row that is still unsubmitted. create_leave_request_atomic inserts leave as
+  // "pending" (so concurrent overlap/balance checks see it), so a cancel can land before this point.
+  const { data: linkedSource, error: linkError } = await supabase
     .from(input.sourceTable)
     .update({ approval_request_id: request.id, status: "pending" })
     .eq("id", input.sourceId)
-    .eq("organization_id", input.organizationId);
+    .eq("organization_id", input.organizationId)
+    .in("status", ["draft", "pending"])
+    .is("approval_request_id", null)
+    .select("id")
+    .maybeSingle();
 
   if (linkError) throw new Error(linkError.message);
+  if (!linkedSource) {
+    await createAdminClient()
+      .from("approval_requests")
+      .delete()
+      .eq("id", request.id)
+      .eq("organization_id", input.organizationId);
+    throw new Error("This request was changed before it could be submitted. Please refresh and try again.");
+  }
 
   const firstStep = (createdSteps ?? []).find((s) => s.step_order === 1);
   const requestTypeLabel = REQUEST_TYPE_LABELS[input.requestType] ?? "Request";
@@ -494,34 +509,113 @@ export async function actOnApproval(input: ActOnApprovalInput): Promise<void> {
 
     if (nextStepsError) throw new Error(nextStepsError.message);
 
-    const nextStep = nextSteps && nextSteps.length > 0 ? nextSteps[0] : null;
+    let nextStep = nextSteps && nextSteps.length > 0 ? nextSteps[0] : null;
+
+    // Validate leave balance before final approval (matches prior behavior)
+    if (!nextStep && sourceTable === "leave_requests" && sourceId) {
+      const admin = createAdminClient();
+      const { data: leaveReq, error: leaveFetchError } = await admin
+        .from("leave_requests")
+        .select("employee_id, leave_type_id, days")
+        .eq("id", sourceId)
+        .eq("organization_id", input.organizationId)
+        .maybeSingle();
+
+      if (leaveFetchError) throw new Error(leaveFetchError.message);
+      if (leaveReq) {
+        const { assertLeaveBalance } = await import("@/lib/leave/balance");
+        await assertLeaveBalance({
+          organizationId: input.organizationId,
+          employeeId: leaveReq.employee_id,
+          leaveTypeId: leaveReq.leave_type_id,
+          days: Number(leaveReq.days),
+          allowOverride: input.hrOverride,
+          overrideReason: input.comment,
+          client: admin,
+          excludeRequestId: sourceId,
+        });
+      }
+    }
+
+    // Prefer atomic Postgres RPC (FOR UPDATE across approval_requests + approval_steps + source table);
+    // fall back to conditional Compare-And-Swap updates when the RPC isn't present (e.g. unit test mocks).
+    let handledByRpc = false;
+    let rpcOutcome: string | null = null;
+    {
+      const rpc = await callAtomicRpc<unknown>("act_on_approval_atomic", {
+        p_organization_id: input.organizationId,
+        p_step_id: input.stepId,
+        p_actor_employee_id: input.actorEmployeeId,
+        p_event: "approve",
+        p_comment: input.comment ?? null,
+        p_hr_override: Boolean(input.hrOverride),
+        p_now: now,
+      });
+      const rpcRows = rpc.handled ? rpc.data : null;
+
+      if (rpcRows) {
+        const row = (Array.isArray(rpcRows) ? rpcRows[0] : rpcRows) as {
+          outcome?: string;
+          next_step_id?: string | null;
+          next_step_order?: number | null;
+          next_approver_employee_id?: string | null;
+          next_due_date?: string | null;
+        } | undefined;
+        if (row?.outcome) {
+          handledByRpc = true;
+          rpcOutcome = row.outcome;
+          if (row.outcome === "step_approved" && row.next_step_id) {
+            nextStep = {
+              id: row.next_step_id,
+              step_order: row.next_step_order ?? step.step_order + 1,
+              approver_employee_id: row.next_approver_employee_id ?? null,
+              timeout_days: nextStep?.timeout_days ?? null,
+              status: "pending",
+            };
+          } else {
+            nextStep = null;
+          }
+        }
+      }
+    }
 
     if (nextStep) {
-      // Step 1 Approved -> Step 2 Pending
-      const { error: updateCurrentStepError } = await supabase
-        .from("approval_steps")
-        .update({
-          status: "approved",
-          acted_at: now,
-          comment: input.comment ?? null,
-        })
-        .eq("id", input.stepId);
-
-      if (updateCurrentStepError) throw new Error(updateCurrentStepError.message);
-
       const nextDueDate = nextStep.timeout_days
         ? new Date(Date.now() + nextStep.timeout_days * 86400000).toISOString()
         : null;
 
-      const { error: updateNextStepError } = await supabase
-        .from("approval_steps")
-        .update({
-          status: "pending",
-          due_date: nextDueDate,
-        })
-        .eq("id", nextStep.id);
+      if (!handledByRpc) {
+        // Step 1 Approved -> Step 2 Pending (Compare-And-Swap on status = 'pending')
+        const { data: claimedStep, error: updateCurrentStepError } = await supabase
+          .from("approval_steps")
+          .update({
+            status: "approved",
+            acted_at: now,
+            comment: input.comment ?? null,
+          })
+          .eq("id", input.stepId)
+          .eq("organization_id", input.organizationId)
+          .eq("status", "pending")
+          .select("id")
+          .maybeSingle();
 
-      if (updateNextStepError) throw new Error(updateNextStepError.message);
+        if (updateCurrentStepError) throw new Error(updateCurrentStepError.message);
+        if (!claimedStep) {
+          throw new Error("This approval step has already been actioned.");
+        }
+
+        const { error: updateNextStepError } = await supabase
+          .from("approval_steps")
+          .update({
+            status: "pending",
+            due_date: nextDueDate,
+          })
+          .eq("id", nextStep.id)
+          .eq("organization_id", input.organizationId)
+          .eq("status", "draft");
+
+        if (updateNextStepError) throw new Error(updateNextStepError.message);
+      }
 
       // Notify next approver
       if (nextStep.approver_employee_id) {
@@ -613,68 +707,60 @@ export async function actOnApproval(input: ActOnApprovalInput): Promise<void> {
       return;
     }
 
-    // Final Approval (last step completed)
-    if (sourceTable === "leave_requests" && sourceId) {
-      const admin = createAdminClient();
-      const { data: leaveReq, error: leaveFetchError } = await admin
-        .from("leave_requests")
-        .select("employee_id, leave_type_id, days")
-        .eq("id", sourceId)
+    if (!handledByRpc || rpcOutcome !== "approved") {
+      // Final Approval (Compare-And-Swap on status = 'pending')
+      const { data: claimedStep, error: updateStepError } = await supabase
+        .from("approval_steps")
+        .update({
+          status: "approved",
+          acted_at: now,
+          comment: input.comment ?? null,
+        })
+        .eq("id", input.stepId)
         .eq("organization_id", input.organizationId)
+        .eq("status", "pending")
+        .select("id")
         .maybeSingle();
 
-      if (leaveFetchError) throw new Error(leaveFetchError.message);
-      if (leaveReq) {
-        const { assertLeaveBalance } = await import("@/lib/leave/balance");
-        await assertLeaveBalance({
-          organizationId: input.organizationId,
-          employeeId: leaveReq.employee_id,
-          leaveTypeId: leaveReq.leave_type_id,
-          days: Number(leaveReq.days),
-          allowOverride: input.hrOverride,
-          overrideReason: input.comment,
-          client: admin,
-          excludeRequestId: sourceId,
-        });
+      if (updateStepError) throw new Error(updateStepError.message);
+      if (!claimedStep) {
+        throw new Error("This approval step has already been actioned.");
+      }
+
+      const { data: claimedRequest, error: updateRequestError } = await supabase
+        .from("approval_requests")
+        .update({
+          status: "approved",
+          resolved_at: now,
+        })
+        .eq("id", request.id)
+        .eq("organization_id", input.organizationId)
+        .eq("status", "pending")
+        .select("id")
+        .maybeSingle();
+
+      if (updateRequestError) throw new Error(updateRequestError.message);
+      if (!claimedRequest) {
+        throw new Error("This approval request has already been resolved.");
+      }
+
+      if (sourceTable && sourceId) {
+        const { error: sourceError } = await supabase
+          .from(sourceTable)
+          .update({ status: "approved" })
+          .eq("id", sourceId)
+          .eq("organization_id", input.organizationId)
+          .in("status", ["pending", "draft"]);
+
+        if (sourceError) throw new Error(sourceError.message);
       }
     }
 
-    const { error: updateStepError } = await supabase
-      .from("approval_steps")
-      .update({
-        status: "approved",
-        acted_at: now,
-        comment: input.comment ?? null,
-      })
-      .eq("id", input.stepId);
-
-    if (updateStepError) throw new Error(updateStepError.message);
-
-    const { error: updateRequestError } = await supabase
-      .from("approval_requests")
-      .update({
-        status: "approved",
-        resolved_at: now,
-      })
-      .eq("id", request.id);
-
-    if (updateRequestError) throw new Error(updateRequestError.message);
-
-    if (sourceTable && sourceId) {
-      const { error: sourceError } = await supabase
-        .from(sourceTable)
-        .update({ status: "approved" })
-        .eq("id", sourceId)
-        .eq("organization_id", input.organizationId);
-
-      if (sourceError) throw new Error(sourceError.message);
-
-      if (sourceTable === "attendance_requests") {
-        const { applyApprovedAttendanceRequest } = await import(
-          "@/lib/attendance/apply-approved-request"
-        );
-        await applyApprovedAttendanceRequest(input.organizationId, sourceId);
-      }
+    if (sourceTable === "attendance_requests" && sourceId) {
+      const { applyApprovedAttendanceRequest } = await import(
+        "@/lib/attendance/apply-approved-request"
+      );
+      await applyApprovedAttendanceRequest(input.organizationId, sourceId);
     }
 
     const requesterUserId = await resolveUserIdForEmployee(
@@ -764,58 +850,87 @@ export async function actOnApproval(input: ActOnApprovalInput): Promise<void> {
     return;
   }
 
-  // Handle Rejection: reject current step and cancel all subsequent steps
-  const { error: updateStepError } = await supabase
-    .from("approval_steps")
-    .update({
-      status: "rejected",
-      acted_at: now,
-      comment: input.comment ?? null,
-    })
-    .eq("id", input.stepId);
+  // Handle Rejection: prefer atomic RPC, fall back to Compare-And-Swap updates
+  const rejectRpc = await callAtomicRpc<unknown>("act_on_approval_atomic", {
+    p_organization_id: input.organizationId,
+    p_step_id: input.stepId,
+    p_actor_employee_id: input.actorEmployeeId,
+    p_event: "reject",
+    p_comment: input.comment ?? null,
+    p_hr_override: Boolean(input.hrOverride),
+    p_now: now,
+  });
+  const rejectedByRpc = rejectRpc.handled && Boolean(rejectRpc.data);
 
-  if (updateStepError) throw new Error(updateStepError.message);
+  if (!rejectedByRpc) {
+    const { data: claimedStep, error: updateStepError } = await supabase
+      .from("approval_steps")
+      .update({
+        status: "rejected",
+        acted_at: now,
+        comment: input.comment ?? null,
+      })
+      .eq("id", input.stepId)
+      .eq("organization_id", input.organizationId)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
 
-  await supabase
-    .from("approval_steps")
-    .update({
-      status: "cancelled",
-      acted_at: now,
-      comment: "Cancelled due to rejection in prior approval step.",
-    })
-    .eq("approval_request_id", request.id)
-    .gt("step_order", step.step_order);
-
-  const { error: updateRequestError } = await supabase
-    .from("approval_requests")
-    .update({
-      status: "rejected",
-      resolved_at: now,
-    })
-    .eq("id", request.id);
-
-  if (updateRequestError) throw new Error(updateRequestError.message);
-
-  if (sourceTable && sourceId) {
-    const { error: sourceError } = await supabase
-      .from(sourceTable)
-      .update({ status: "rejected" })
-      .eq("id", sourceId)
-      .eq("organization_id", input.organizationId);
-
-    if (sourceError) throw new Error(sourceError.message);
-
-    if (sourceTable === "leave_requests") {
-      const { restoreReplacementCredits } = await import(
-        "@/lib/leave/replacement-credit"
-      );
-      await restoreReplacementCredits({
-        organizationId: input.organizationId,
-        leaveRequestId: sourceId,
-        actorUserId: input.actorUserId,
-        client: supabase,
-      });
+    if (updateStepError) throw new Error(updateStepError.message);
+    if (!claimedStep) {
+      throw new Error("This approval step has already been actioned.");
     }
+
+    await supabase
+      .from("approval_steps")
+      .update({
+        status: "cancelled",
+        acted_at: now,
+        comment: "Cancelled due to rejection in prior approval step.",
+      })
+      .eq("approval_request_id", request.id)
+      .eq("organization_id", input.organizationId)
+      .gt("step_order", step.step_order);
+
+    const { data: claimedRequest, error: updateRequestError } = await supabase
+      .from("approval_requests")
+      .update({
+        status: "rejected",
+        resolved_at: now,
+      })
+      .eq("id", request.id)
+      .eq("organization_id", input.organizationId)
+      .eq("status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (updateRequestError) throw new Error(updateRequestError.message);
+    if (!claimedRequest) {
+      throw new Error("This approval request has already been resolved.");
+    }
+
+    if (sourceTable && sourceId) {
+      const { error: sourceError } = await supabase
+        .from(sourceTable)
+        .update({ status: "rejected" })
+        .eq("id", sourceId)
+        .eq("organization_id", input.organizationId)
+        .in("status", ["pending", "draft"]);
+
+      if (sourceError) throw new Error(sourceError.message);
+    }
+  }
+
+  if (sourceTable === "leave_requests" && sourceId) {
+    const { restoreReplacementCredits } = await import(
+      "@/lib/leave/replacement-credit"
+    );
+    await restoreReplacementCredits({
+      organizationId: input.organizationId,
+      leaveRequestId: sourceId,
+      actorUserId: input.actorUserId,
+      client: supabase,
+    });
   }
 
   const requesterUserId = await resolveUserIdForEmployee(

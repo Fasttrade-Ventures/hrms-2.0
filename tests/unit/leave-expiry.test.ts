@@ -149,6 +149,18 @@ describe("Leave auto-expiry for overdue pending requests", () => {
         approval_request_id: "app-2",
       },
       {
+        id: "leave-backdated",
+        organization_id: "org-1",
+        employee_id: "emp-3",
+        leave_type_id: "type-annual",
+        start_date: "2026-08-20",
+        end_date: "2026-08-20",
+        days: 1,
+        status: "pending",
+        approval_request_id: "app-5",
+        created_at: "2026-09-07T02:00:00.000Z",
+      },
+      {
         id: "leave-future",
         organization_id: "org-1",
         employee_id: "emp-1",
@@ -177,6 +189,7 @@ describe("Leave auto-expiry for overdue pending requests", () => {
       { id: "app-2", status: "pending", payload: {} },
       { id: "app-3", status: "pending", payload: {} },
       { id: "app-4", status: "approved", payload: {} },
+      { id: "app-5", status: "pending", payload: {} },
     ];
 
     store.approvalSteps = [
@@ -206,6 +219,8 @@ describe("Leave auto-expiry for overdue pending requests", () => {
     expect(leave2.status).toBe("cancelled");
     expect(leaveFuture.status).toBe("pending");
     expect(leaveApproved.status).toBe("approved");
+    const leaveBackdated = store.leaveRequests.find((r: any) => r.id === "leave-backdated");
+    expect(leaveBackdated.status).toBe("pending");
 
     // Approval request and steps marked as cancelled
     const app1 = store.approvalRequests.find((a: any) => a.id === "app-1");

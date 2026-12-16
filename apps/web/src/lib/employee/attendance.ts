@@ -322,10 +322,12 @@ export async function clockOut(): Promise<TodayAttendance> {
     .eq("id", activeSession.id)
     .eq("organization_id", organizationId)
     .eq("employee_id", employeeId)
+    .is("clock_out_at", null)
     .select("id, work_date, session, clock_in_at, clock_out_at, status")
-    .single();
+    .maybeSingle();
 
-  if (error || !data) throw new Error(error?.message ?? "Failed to clock out.");
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error("Already clocked out. Please refresh your attendance.");
 
   const updated = await getTodayAttendance(data.work_date);
   if (!updated) throw new Error("Failed to retrieve updated attendance.");

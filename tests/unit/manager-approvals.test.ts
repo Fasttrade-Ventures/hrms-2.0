@@ -88,6 +88,32 @@ describe("Manager Approvals Inbox - Status & Expired Mapping", () => {
     expect(mapped.status).toBe("expired");
   });
 
+  it("keeps a backdated leave pending when it was filed after the leave ended", () => {
+    const row = {
+      id: "step-backdated",
+      status: "pending",
+      comment: null,
+      approval_requests: {
+        id: "req-backdated",
+        request_type: "leave",
+        status: "pending",
+        submitted_at: "2026-09-07T02:00:00Z",
+        payload: {
+          leaveTypeName: "Annual Leave",
+          startDate: "2026-08-20",
+          endDate: "2026-08-20",
+        },
+        employees: {
+          full_name: "Nia Aidrena",
+          employee_number: "HNG004",
+        },
+      },
+    };
+
+    const mapped = mapApprovalInboxRow(row);
+    expect(mapped.status).toBe("pending");
+  });
+
   it("keeps pending status when leave end_date is in the future", () => {
     const futureDate = "2026-12-31";
     const row = {

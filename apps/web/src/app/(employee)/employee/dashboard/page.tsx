@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { StatCard, StatusPill } from "@hrms/ui";
 
+import { RecognitionForm } from "@/components/employee/recognition-form";
 import { PortalIcon } from "@/components/portal/portal-icons";
 import { formatDate } from "@/components/employee/employee-shared";
 import { DashboardClockPanel } from "@/components/employee/dashboard-clock-panel";
@@ -31,6 +32,7 @@ import {
   getCurrentEmployeeDetail,
   greetingForHour,
 } from "@/lib/employees/self";
+import { loadRecognitionHome } from "@/lib/employee/recognition";
 
 type ActivityItem = {
   id: string;
@@ -70,7 +72,8 @@ export default async function Page() {
     attendanceRequests,
     announcementFeed,
     complianceSummary,
-    attendanceContext
+    attendanceContext,
+    recognitionHome,
   ] = await Promise.all([
     getLeaveBalances().catch(() => []),
     listLeaveRequests().catch(() => []),
@@ -95,6 +98,17 @@ export default async function Page() {
       : Promise.resolve({ pinned: [], latest: [] }),
     getMyDocumentComplianceSummary().catch(() => ({ missing: 0, expiring: 0, uploadableTypes: [] })),
     getEmployeeAttendanceContext(todayAttendance?.workDate).catch(() => ({ geofence: null, locationModuleEnabled: false, shift: null })),
+    employeeContext
+      ? loadRecognitionHome({
+          organizationId: employeeContext.organizationId,
+          employeeId: employeeContext.employeeId,
+        })
+      : Promise.resolve({
+          notes: [],
+          colleagues: [],
+          notesUnavailable: false,
+          colleaguesUnavailable: false,
+        }),
   ]);
 
   const announcementPinned = announcementFeed.pinned;
@@ -292,6 +306,54 @@ export default async function Page() {
           value={missingDocs > 0 ? `${missingDocs} Missing` : "Compliant"}
         />
       </div>
+
+      {employeeContext ? (
+        <section className="rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5">
+          <h2 className="text-base font-semibold text-[var(--foreground-primary)]">Recognition</h2>
+          <div className="mt-4 grid gap-6 lg:grid-cols-2">
+            <div>
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+                Notes for you
+              </h3>
+              {recognitionHome.notesUnavailable ? (
+                <p className="mt-3 text-xs text-[var(--foreground-muted)]">
+                  Notes could not be loaded. Refresh and try again.
+                </p>
+              ) : (
+                <div className="mt-3 divide-y divide-[var(--border-primary)]">
+                  {recognitionHome.notes.map((note) => (
+                    <article key={note.id} className="py-3 first:pt-0 last:pb-0">
+                      <p className="text-sm text-[var(--foreground-primary)]">
+                        <span className="font-semibold">{note.fromName}</span>
+                        <span className="text-[var(--foreground-muted)]">
+                          {" "}
+                          · {note.kind === "manager" ? "Manager" : "Peer"}
+                        </span>
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--foreground-primary)]">{note.body}</p>
+                      <p className="mt-1 text-[10px] text-[var(--foreground-muted)]">{formatDate(note.createdAt)}</p>
+                    </article>
+                  ))}
+                  {!recognitionHome.notes.length ? (
+                    <p className="text-xs text-[var(--foreground-muted)]">No notes yet.</p>
+                  ) : null}
+                </div>
+              )}
+            </div>
+            <div>
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
+                Recognize a colleague
+              </h3>
+              <div className="mt-3">
+                <RecognitionForm
+                  colleagues={recognitionHome.colleagues}
+                  colleaguesUnavailable={recognitionHome.colleaguesUnavailable}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {/* Body Grid */}
       <div className="grid gap-6 lg:grid-cols-3">

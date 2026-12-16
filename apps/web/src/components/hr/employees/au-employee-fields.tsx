@@ -1,9 +1,13 @@
 import { HrCheckbox, HrField, HrSelect, HrTextInput } from "@/components/hr/employees/form-fields";
 import { MaskedTaxNumberField } from "@/components/hr/employees/masked-secret";
 
+export type AwardPackOption = { id: string; name: string };
+
 export type AuEmployeeFieldValues = {
   employmentBasis?: "full_time" | "part_time" | "casual" | null;
   hourlyRate?: number | null;
+  awardPackId?: string | null;
+  awardClassificationCode?: string | null;
   taxNumber?: string | null;
   bsb?: string | null;
   bankAccountNumber?: string | null;
@@ -18,12 +22,23 @@ export type AuEmployeeFieldValues = {
  * Australian tax, bank and super fields for the employee form.
  * Field names match `auEmployeeSchema`. The TFN is stored in `tax_number`.
  */
-export function AuEmployeeFields({ values = {} }: { values?: AuEmployeeFieldValues }) {
+export function AuEmployeeFields({
+  values = {},
+  awardPacks = [],
+}: {
+  values?: AuEmployeeFieldValues;
+  awardPacks?: AwardPackOption[];
+}) {
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
         <HrField id="employmentBasis" label="Employment basis">
-          <HrSelect defaultValue={values.employmentBasis ?? ""} id="employmentBasis" name="employmentBasis" required>
+          <HrSelect
+            defaultValue={values.employmentBasis ?? ""}
+            id="employmentBasis"
+            name="employmentBasis"
+            required
+          >
             <option value="">-- Select --</option>
             <option value="full_time">Full-time</option>
             <option value="part_time">Part-time</option>
@@ -40,8 +55,39 @@ export function AuEmployeeFields({ values = {} }: { values?: AuEmployeeFieldValu
             required
           />
         </HrField>
-        <HrField hint="8 or 9 digits. Hidden until you choose Show." id="taxNumber" label="Tax File Number">
-          <MaskedTaxNumberField defaultValue={values.taxNumber ?? ""} id="taxNumber" name="taxNumber" />
+        <HrField id="awardPackId" label="Award pack">
+          <HrSelect defaultValue={values.awardPackId ?? ""} id="awardPackId" name="awardPackId">
+            <option value="">No award pack</option>
+            {awardPacks.map((pack) => (
+              <option key={pack.id} value={pack.id}>
+                {pack.name}
+              </option>
+            ))}
+          </HrSelect>
+        </HrField>
+        <HrField
+          hint="Code from the pack. Used only when a pack is selected."
+          id="awardClassificationCode"
+          label="Award classification"
+        >
+          <HrTextInput
+            defaultValue={values.awardClassificationCode ?? ""}
+            id="awardClassificationCode"
+            maxLength={80}
+            name="awardClassificationCode"
+            placeholder="L1"
+          />
+        </HrField>
+        <HrField
+          hint="8 or 9 digits. Hidden until you choose Show."
+          id="taxNumber"
+          label="Tax File Number"
+        >
+          <MaskedTaxNumberField
+            defaultValue={values.taxNumber ?? ""}
+            id="taxNumber"
+            name="taxNumber"
+          />
         </HrField>
         <HrField hint="6 digits" id="bsb" label="BSB">
           <HrTextInput
@@ -104,8 +150,11 @@ export function AuEmployeeFields({ values = {} }: { values?: AuEmployeeFieldValu
         />
       </div>
       <p className="text-sm text-muted-foreground">
-        Hirix HR stores these details for HR and the pay file. PAYG, super and Single Touch Payroll are
-        handled in Xero or MYOB.
+        The stored hourly rate is used when no award pack is selected.
+      </p>
+      <p className="text-sm text-muted-foreground">
+        Hirix HR stores these details for HR and the pay file. PAYG, super and Single Touch Payroll
+        are handled in Xero or MYOB.
       </p>
     </div>
   );

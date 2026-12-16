@@ -1,23 +1,19 @@
 /**
- * Australian pay file for Xero and MYOB. One CSV carries time-based earnings only.
- * Hirix HR does not calculate PAYG, super, awards, or Single Touch Payroll.
+ * Australian pay file for Xero and MYOB. Lines come from an award pack when the employee has one, and from clock hours times hourly_rate when they do not. PAYG and super are not columns in this CSV.
  */
 
 import { daysToHours } from "../leave/hours";
+import type { AwardEarningLine } from "./au/award";
 
 export type AuEarningName =
-  | "Ordinary"
-  | "Overtime"
-  | "Annual leave"
-  | "Personal leave"
-  | "Allowance";
+  "Ordinary" | "Overtime" | "Annual leave" | "Personal leave" | "Allowance";
 
 export type AuPayFileLine = {
   employeeNumber: string;
   employeeName: string;
   periodStart: string;
   periodEnd: string;
-  earningName: AuEarningName;
+  earningName: string;
   hours: number | null;
   rate: number | null;
   amount: number;
@@ -43,12 +39,9 @@ function lineToCells(line: AuPayFileLine): string[] {
   let rate = "";
   let amount: number;
 
-  if (line.earningName === "Allowance") {
+  if (line.hours === null || line.rate === null) {
     amount = round2(line.amount);
   } else {
-    if (line.hours === null || line.rate === null) {
-      throw new Error(`${line.earningName} line for ${line.employeeNumber} needs hours and rate.`);
-    }
     hours = String(line.hours);
     rate = String(line.rate);
     amount = round2(line.hours * line.rate);
@@ -76,7 +69,9 @@ export function buildAuPayFileCsv(lines: AuPayFileLine[]): string {
  * Everything else is Annual leave.
  */
 export function auLeaveEarningName(leaveTypeName: string): "Annual leave" | "Personal leave" {
-  return /personal|sick|carer|medical|hospital/i.test(leaveTypeName) ? "Personal leave" : "Annual leave";
+  return /personal|sick|carer|medical|hospital/i.test(leaveTypeName)
+    ? "Personal leave"
+    : "Annual leave";
 }
 
 export type AuPayFileEmployee = {
@@ -123,6 +118,11 @@ export type MapAuPayFileInput = {
   overtime: AuPayFileOvertime[];
   leave: AuPayFileLeave[];
   allowances: AuPayFileAllowance[];
+  /**
+   * Award lines keyed by employee id. When an employee is present, those lines
+   * are written and the raw clock ordinary line for that employee is left out.
+   */
+  awardLines?: Record<string, AwardEarningLine[]>;
 };
 
 /**
@@ -132,10 +132,17 @@ export type MapAuPayFileInput = {
  * this throw, naming each such employee, so their time is never dropped silently.
  */
 export function mapAuPayFileLines(input: MapAuPayFileInput): AuPayFileLine[] {
+  const awardByEmployee = input.awardLines ?? {};
+  const hasAward = (employeeId: string) =>
+    Object.prototype.hasOwnProperty.call(awardByEmployee, employeeId);
   const rated = new Map<string, AuPayFileEmployee & { hourlyRate: number }>();
   const unrated = new Map<string, AuPayFileEmployee>();
   for (const employee of input.employees) {
-    if (employee.hourlyRate !== null && Number.isFinite(employee.hourlyRate) && employee.hourlyRate > 0) {
+    if (
+      employee.hourlyRate !== null &&
+      Number.isFinite(employee.hourlyRate) &&
+      employee.hourlyRate > 0
+    ) {
       rated.set(employee.id, { ...employee, hourlyRate: employee.hourlyRate });
     } else {
       unrated.set(employee.id, employee);
@@ -147,6 +154,7 @@ export function mapAuPayFileLines(input: MapAuPayFileInput): AuPayFileLine[] {
     if (unrated.has(employeeId)) missingRate.add(employeeId);
   };
   for (const session of input.sessions) {
+    if (hasAward(session.employeeId)) continue;
     if (!session.clockInAt || !session.clockOutAt) continue;
     const ms = Date.parse(session.clockOutAt) - Date.parse(session.clockInAt);
     if (Number.isFinite(ms) && ms > 0) flagIfUnrated(session.employeeId);
@@ -178,9 +186,24 @@ export function mapAuPayFileLines(input: MapAuPayFileInput): AuPayFileLine[] {
 
   const lines: AuPayFileLine[] = [];
 
-  // Ordinary: closed sessions only, summed per employee.
+  for (const employee of input.employees) {
+    const awardRows = awardByEmployee[employee.id];
+    if (!awardRows) continue;
+    for (const row of awardRows) {
+      lines.push({
+        ...head(employee),
+        earningName: row.name,
+        hours: row.hours,
+        rate: row.rate,
+        amount: row.amount,
+      });
+    }
+  }
+
+  // Ordinary: closed sessions only, summed per employee. Award employees use the pack lines above.
   const ordinaryMs = new Map<string, number>();
   for (const session of input.sessions) {
+    if (hasAward(session.employeeId)) continue;
     if (!rated.has(session.employeeId) || !session.clockInAt || !session.clockOutAt) continue;
     const ms = Date.parse(session.clockOutAt) - Date.parse(session.clockInAt);
     if (!Number.isFinite(ms) || ms <= 0) continue;
@@ -206,7 +229,9 @@ export function mapAuPayFileLines(input: MapAuPayFileInput): AuPayFileLine[] {
     const rate =
       request.hourlyRate !== null && request.hourlyRate > 0
         ? request.hourlyRate
-        : round2(employee.hourlyRate * (Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1));
+        : round2(
+            employee.hourlyRate * (Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1),
+          );
     lines.push({
       ...head(employee),
       earningName: "Overtime",
@@ -217,7 +242,10 @@ export function mapAuPayFileLines(input: MapAuPayFileInput): AuPayFileLine[] {
   }
 
   // Paid leave: days to hours, summed per employee and earning name.
-  const leaveHours = new Map<string, { employeeId: string; name: "Annual leave" | "Personal leave"; hours: number }>();
+  const leaveHours = new Map<
+    string,
+    { employeeId: string; name: "Annual leave" | "Personal leave"; hours: number }
+  >();
   for (const leave of input.leave) {
     if (leave.isUnpaid || !rated.has(leave.employeeId)) continue;
     const name = auLeaveEarningName(leave.leaveTypeName);

@@ -132,17 +132,19 @@ describe("overnight shifts attendance service", () => {
               eq: vi.fn().mockReturnValue({
                 eq: vi.fn().mockReturnValue({
                   eq: vi.fn().mockReturnValue({
-                    select: vi.fn().mockReturnValue({
-                      single: vi.fn().mockResolvedValue({
-                        data: {
-                          id: "rec-yesterday-1",
-                          work_date: "2026-09-10",
-                          session: 1,
-                          clock_in_at: "2026-09-10T22:00:00+08:00",
-                          clock_out_at: payload.clock_out_at,
-                          status: "on_time",
-                        },
-                        error: null,
+                    is: vi.fn().mockReturnValue({
+                      select: vi.fn().mockReturnValue({
+                        maybeSingle: vi.fn().mockResolvedValue({
+                          data: {
+                            id: "rec-yesterday-1",
+                            work_date: "2026-09-10",
+                            session: 1,
+                            clock_in_at: "2026-09-10T22:00:00+08:00",
+                            clock_out_at: payload.clock_out_at,
+                            status: "on_time",
+                          },
+                          error: null,
+                        }),
                       }),
                     }),
                   }),
