@@ -1,4 +1,6 @@
 import { money, roundCents, roundRinggit, type Money } from "../money";
+import { lookupPaygWithholding, requirePaygSchedule, type PaygSchedule } from "./au/payg";
+import { requireSuperRate, superGuaranteeAmount } from "./au/super";
 import {
   eisEmployee,
   eisEmployer,
@@ -62,6 +64,16 @@ export type EmployeePayrunInput = {
   pcbManualAmount?: Money | null;
   /** Organization country. Omitted means Malaysia. */
   country?: OrganizationCountry;
+  /** Australian withholding. Omitted means PAYG and super stay zero. */
+  au?: AuPayInput;
+};
+
+export type AuPayInput = {
+  payDate: string;
+  taxFreeThreshold: boolean;
+  studyLoan: boolean;
+  paygSchedule: PaygSchedule;
+  superRate: number;
 };
 
 export type EmployeePayrunResult = {
@@ -85,6 +97,9 @@ export type EmployeePayrunResult = {
   anomalyFlags: string[];
   net: Money;
   requiresResolution: boolean;
+  paygWithholding: Money;
+  superGuarantee: Money;
+  ordinaryTimeEarnings: Money;
 };
 
 function resolveEpfRates(
@@ -118,13 +133,59 @@ function sumFlagged(lines: PayrunLine[], flag: keyof ComponentFlags): Money {
   );
 }
 
+function zeroAustralian(): {
+  paygWithholding: Money;
+  superGuarantee: Money;
+  ordinaryTimeEarnings: Money;
+} {
+  return {
+    paygWithholding: money(0),
+    superGuarantee: money(0),
+    ordinaryTimeEarnings: money(0),
+  };
+}
+
+function sumLines(lines: PayrunLine[], include: (line: PayrunLine) => boolean): Money {
+  return lines.reduce((total, line) => (include(line) ? total.add(line.amount) : total), money(0));
+}
+
+function australianTotals(input: EmployeePayrunInput): {
+  paygWithholding: Money;
+  superGuarantee: Money;
+  ordinaryTimeEarnings: Money;
+} {
+  const au = input.au;
+  if (!au) return zeroAustralian();
+  const schedule = requirePaygSchedule([au.paygSchedule], au.payDate);
+  const ordinaryTimeEarnings = sumLines(input.lines, (line) => line.ordinaryTime === true);
+  const taxableEarnings = sumLines(input.lines, (line) => line.taxable !== false);
+  const paygWithholding = lookupPaygWithholding({
+    taxableEarnings: taxableEarnings.toNumber(),
+    frequency: input.frequency,
+    taxFreeThreshold: au.taxFreeThreshold,
+    studyLoan: au.studyLoan,
+    schedule,
+  });
+  const superRate = requireSuperRate(
+    [{ effectiveFrom: au.payDate, effectiveTo: au.payDate, rate: au.superRate }],
+    au.payDate,
+  );
+  return {
+    ordinaryTimeEarnings,
+    paygWithholding: money(paygWithholding),
+    superGuarantee: money(superGuaranteeAmount(ordinaryTimeEarnings.toNumber(), superRate)),
+  };
+}
+
 /**
  * Australian pay: no EPF, SOCSO, EIS, PCB, HRDF, Lindung, or zakat.
- * Earning lines, including award lines, sum into gross. PAYG and super are not calculated here.
+ * PAYG and super are calculated only when an Australian schedule is passed.
+ * Super is accrued on ordinary time and is not deducted from net.
  */
 function computeNonMalaysiaPayrun(input: EmployeePayrunInput): EmployeePayrunResult {
   const gross = input.lines.reduce((total, line) => total.add(line.amount), money(0));
-  const net = roundCents(gross);
+  const australian = australianTotals(input);
+  const net = input.au ? roundCents(gross.sub(australian.paygWithholding)) : roundCents(gross);
 
   return {
     gross,
@@ -146,6 +207,7 @@ function computeNonMalaysiaPayrun(input: EmployeePayrunInput): EmployeePayrunRes
     anomalyFlags: detectAnomalies({ gross, epfEmployee: money(0), net }),
     net,
     requiresResolution: net.lt(0),
+    ...australian,
   };
 }
 
@@ -235,5 +297,6 @@ export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayru
     anomalyFlags,
     net,
     requiresResolution: net.lt(0),
+    ...zeroAustralian(),
   };
 }

@@ -1,5 +1,8 @@
 import { computeEmployeePayrun, money, type PayrunLine } from "@hrms/domain";
 
+import { markRecomputedAuLines } from "@/lib/payroll/au/award-pay";
+import { australianPayInput } from "@/lib/payroll/au/statutory";
+
 import { requireRoleOrPermission } from "@/lib/auth/session";
 import {
   buildEmployeePayrunComputeInput,
@@ -42,7 +45,7 @@ export async function editPayrunLine(
        payroll_payruns(status, period_year, earning_period_end, pay_groups(cycle)),
        employees(
          join_date,
-         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker),
+         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan),
          employee_compensation(voluntary_epf_extra_rate, socso_category_override),
          employee_tax_profiles(marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
          employee_dependents(dependent_type)
@@ -162,8 +165,9 @@ export async function editPayrunLine(
         ? "biweekly"
         : "monthly";
 
+  const country = await loadOrganizationCountry(supabase, organizationId);
   const computeInput = buildEmployeePayrunComputeInput({
-    lines,
+    lines: country === "AU" ? markRecomputedAuLines(lines) : lines,
     profile,
     compensation,
     taxProfile,
@@ -172,9 +176,15 @@ export async function editPayrunLine(
     frequency,
     asOf: payrun.earning_period_end,
     ytd,
-    country: await loadOrganizationCountry(supabase, organizationId),
+    country,
   });
-  const result = computeEmployeePayrun(computeInput);
+  const au = await australianPayInput(
+    supabase,
+    country,
+    payrun.earning_period_end,
+    profile ?? null,
+  );
+  const result = computeEmployeePayrun(au ? { ...computeInput, au } : computeInput);
 
   await supabase
     .from("payroll_payrun_items")
@@ -229,7 +239,7 @@ export async function overridePayrunPcb(
        payroll_payruns(status, period_year, earning_period_end, pay_groups(cycle)),
        employees(
          join_date,
-         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker),
+         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan),
          employee_compensation(voluntary_epf_extra_rate, socso_category_override),
          employee_dependents(dependent_type)
        )`,
@@ -329,8 +339,9 @@ export async function overridePayrunPcb(
         ? "biweekly"
         : "monthly";
 
+  const country = await loadOrganizationCountry(supabase, organizationId);
   const computeInput = buildEmployeePayrunComputeInput({
-    lines,
+    lines: country === "AU" ? markRecomputedAuLines(lines) : lines,
     profile,
     compensation,
     taxProfile,
@@ -339,9 +350,15 @@ export async function overridePayrunPcb(
     frequency,
     asOf: payrun.earning_period_end,
     ytd,
-    country: await loadOrganizationCountry(supabase, organizationId),
+    country,
   });
-  const result = computeEmployeePayrun(computeInput);
+  const au = await australianPayInput(
+    supabase,
+    country,
+    payrun.earning_period_end,
+    profile ?? null,
+  );
+  const result = computeEmployeePayrun(au ? { ...computeInput, au } : computeInput);
 
   const { error: itemUpdateError } = await supabase
     .from("payroll_payrun_items")

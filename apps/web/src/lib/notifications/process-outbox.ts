@@ -121,6 +121,8 @@ export async function processNotificationOutbox(
             eis_employee,
             eis_employer,
             pcb,
+            payg_withholding,
+            super_guarantee,
             organization_id,
             employees (
               full_name,
@@ -160,6 +162,8 @@ export async function processNotificationOutbox(
             eisEmployee: Number(item.eis_employee ?? 0),
             eisEmployer: Number(item.eis_employer ?? 0),
             pcb: Number(item.pcb ?? 0),
+            paygWithholding: Number(item.payg_withholding ?? 0),
+            superGuarantee: Number(item.super_guarantee ?? 0),
           });
 
           const adapter = getStorageAdapter();

@@ -137,6 +137,9 @@ export function payrunItemPatchFromResult(result: EmployeePayrunResult) {
     lindung_employee: result.lindungEmployee.toFixed(2),
     lindung_employer: result.lindungEmployer.toFixed(2),
     net_pay: result.net.toFixed(2),
+    payg_withholding: result.paygWithholding.toFixed(2),
+    super_guarantee: result.superGuarantee.toFixed(2),
+    ordinary_time_earnings: result.ordinaryTimeEarnings.toFixed(2),
     requires_resolution: result.requiresResolution,
     anomaly_flags: result.anomalyFlags,
   };

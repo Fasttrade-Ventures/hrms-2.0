@@ -139,6 +139,52 @@ describe("computeEmployeePayrun", () => {
     expect(result.epfEmployee.toNumber()).toBeGreaterThan(0);
     expect(result.socsoEmployee.toNumber()).toBeGreaterThan(0);
   });
+
+  it("withholds PAYG and accrues super when an Australian schedule is passed", () => {
+    const result = computeEmployeePayrun({
+      ...baseInput,
+      country: "AU",
+      lines: [{
+        code: "ordinary",
+        amount: money(1000),
+        flags,
+        ordinaryTime: true,
+        taxable: true,
+      }],
+      au: {
+        payDate: "2026-12-04",
+        taxFreeThreshold: true,
+        studyLoan: false,
+        superRate: 0.12,
+        paygSchedule: {
+          sourceUrl: "https://example.test/payg-fixture",
+          effectiveFrom: "2026-07-01",
+          effectiveTo: "2027-06-30",
+          checksum: "fixture",
+          weekly: {
+            withTaxFreeThreshold: [{ upTo: 2000, withholding: 80 }],
+            noTaxFreeThreshold: [{ upTo: 2000, withholding: 80 }],
+          },
+          biweekly: {
+            withTaxFreeThreshold: [{ upTo: 4000, withholding: 80 }],
+            noTaxFreeThreshold: [{ upTo: 4000, withholding: 80 }],
+          },
+          monthly: {
+            withTaxFreeThreshold: [{ upTo: 8000, withholding: 80 }],
+            noTaxFreeThreshold: [{ upTo: 8000, withholding: 80 }],
+          },
+          studyLoanWeeklyExtra: [{ upTo: 8000, withholding: 0 }],
+          studyLoanBiweeklyExtra: [{ upTo: 8000, withholding: 0 }],
+          studyLoanMonthlyExtra: [{ upTo: 8000, withholding: 0 }],
+        },
+      },
+    });
+    expect(result.ordinaryTimeEarnings.toNumber()).toBe(1000);
+    expect(result.paygWithholding.toNumber()).toBe(80);
+    expect(result.superGuarantee.toNumber()).toBe(120);
+    expect(result.net.toNumber()).toBe(920);
+    expect(result.pcb.toNumber()).toBe(0);
+  });
 });
 
 describe("isMalaysia", () => {

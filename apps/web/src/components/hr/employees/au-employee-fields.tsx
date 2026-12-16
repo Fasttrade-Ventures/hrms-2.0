@@ -153,8 +153,8 @@ export function AuEmployeeFields({
         The stored hourly rate is used when no award pack is selected.
       </p>
       <p className="text-sm text-muted-foreground">
-        Hirix HR stores these details for HR and the pay file. PAYG, super and Single Touch Payroll
-        are handled in Xero or MYOB.
+        Hirix HR calculates PAYG and super on the pay run. Single Touch Payroll is a file you
+        download here, or it is lodged by Xero or MYOB when that connection is on.
       </p>
     </div>
   );
