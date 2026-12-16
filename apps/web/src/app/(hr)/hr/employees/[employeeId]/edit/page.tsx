@@ -6,6 +6,7 @@ import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { requireRole } from "@/lib/auth/session";
 import { getEmployeeDetail, getEmployeeOptions } from "@/lib/employees/queries";
+import { listAwardPackOptions } from "@/lib/payroll/au/award-pay";
 import { getEmployeePayrollSectionData } from "@/lib/payroll/employee-payroll-section-data";
 
 export default async function EditEmployeePage({
@@ -13,7 +14,12 @@ export default async function EditEmployeePage({
   searchParams,
 }: {
   params: Promise<{ employeeId: string }>;
-  searchParams: Promise<{ created?: string; emailWarning?: string; hired?: string; checklist?: string }>;
+  searchParams: Promise<{
+    created?: string;
+    emailWarning?: string;
+    hired?: string;
+    checklist?: string;
+  }>;
 }) {
   await requireRole("hr_administrator");
 
@@ -30,13 +36,16 @@ export default async function EditEmployeePage({
   }
 
   const payroll = await getEmployeePayrollSectionData(employee);
+  const awardPacks = payroll.country === "AU" ? await listAwardPackOptions() : [];
 
   let banner: string | undefined;
 
   if (employee.status === "inactive") {
-    banner = "This employee is inactive. Reactivate from the Employment tab before they can access the portal.";
+    banner =
+      "This employee is inactive. Reactivate from the Employment tab before they can access the portal.";
   } else if (employee.status === "terminated") {
-    banner = "This employee is terminated. Profile is read-only except for HR notes and compliance records.";
+    banner =
+      "This employee is terminated. Profile is read-only except for HR notes and compliance records.";
   }
 
   if (query.hired === "1") {
@@ -70,6 +79,7 @@ export default async function EditEmployeePage({
         title="Edit employee"
       />
       <EditEmployeeForm
+        awardPacks={awardPacks}
         banner={banner}
         country={payroll.country}
         currency={payroll.currency}
