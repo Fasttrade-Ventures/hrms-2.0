@@ -5,6 +5,7 @@ import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PolicyAcknowledgeForm } from "@/app/(employee)/employee/policies/acknowledge-form";
 import { acknowledgePolicy } from "@/lib/policies/actions";
 import { listPoliciesForEmployee } from "@/lib/policies/service";
 
@@ -14,7 +15,7 @@ export default async function EmployeePoliciesPage() {
   return (
     <div className="space-y-6">
       <PortalPageHeader
-        description="Read each company policy and confirm the current version."
+        description="Read each company policy and confirm the current version. A policy that asks for a signature stays open until you sign."
         title="Policies"
       />
 
@@ -41,7 +42,13 @@ export default async function EmployeePoliciesPage() {
                   {policy.acknowledged ? "Acknowledged" : "Needs acknowledgement"}
                 </Badge>
               </CardHeader>
-              <CardContent className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+              <CardContent
+                className={
+                  policy.requiresSignature && !policy.acknowledged
+                    ? "flex flex-col gap-4 px-5 py-4"
+                    : "flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                }
+              >
                 {policy.fileId ? (
                   <HrLinkButton href={`/api/files/${policy.fileId}/download`} size="sm" variant="outline">
                     Read PDF
@@ -51,6 +58,8 @@ export default async function EmployeePoliciesPage() {
                 )}
                 {policy.acknowledged ? (
                   <p className="text-sm text-muted-foreground">You have acknowledged this version.</p>
+                ) : policy.requiresSignature ? (
+                  <PolicyAcknowledgeForm policyId={policy.id} />
                 ) : (
                   <form action={acknowledgePolicy}>
                     <input name="policyId" type="hidden" value={policy.id} />

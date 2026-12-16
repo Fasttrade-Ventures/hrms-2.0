@@ -51,6 +51,9 @@ export default async function Page({ params }: { params: Promise<{ token: string
             The agreement PDF isn&apos;t attached yet. Check your email or contact the hiring team.
           </p>
         )}
+        <p className="text-sm text-muted-foreground">
+          Download the agreement, then draw your signature or upload a signed copy.
+        </p>
       </OfferSummaryCard>
       {summary.hasAgreementPdf ? <OfferSignClient token={token} /> : null}
     </OfferPublicShell>
