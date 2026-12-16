@@ -1,6 +1,9 @@
 import { EmptyState } from "@hrms/ui";
 
+import { AuComplianceDownloads } from "@/components/hr/payroll/au-compliance-downloads";
 import { AuPayFileForm } from "@/components/hr/payroll/au-pay-file-form";
+import { AwardPackUploadForm } from "@/components/hr/payroll/award-pack-upload-form";
+import { PaygScheduleUploadForm } from "@/components/hr/payroll/payg-schedule-upload-form";
 import { PayrunListTable } from "@/components/hr/payroll/payrun-list-table";
 import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { PortalIcon } from "@/components/portal/portal-icons";
@@ -29,13 +32,26 @@ export default async function Page() {
       description={payrollHubDescription(country)}
       title="Payroll"
     >
-      {showAuPayFile(country) ? <AuPayFileForm /> : null}
+      {showAuPayFile(country) ? (
+        <div className="space-y-4">
+          <AuPayFileForm />
+          <AuComplianceDownloads
+            payruns={payruns
+              .filter((payrun) => payrun.status === "locked")
+              .map((payrun) => ({
+                id: payrun.id,
+                label: `${payrun.earningPeriodStart} to ${payrun.earningPeriodEnd}`,
+                locked: true,
+              }))}
+          />
+          <AwardPackUploadForm />
+          <PaygScheduleUploadForm />
+        </div>
+      ) : null}
 
       {payruns.length === 0 ? (
         <EmptyState
-          action={
-            <HrLinkButton href="/hr/payroll/new">Create payrun</HrLinkButton>
-          }
+          action={<HrLinkButton href="/hr/payroll/new">Create payrun</HrLinkButton>}
           description={payrollEmptyDescription(country)}
           icon={<PortalIcon name="payroll" />}
           title="No payruns yet"

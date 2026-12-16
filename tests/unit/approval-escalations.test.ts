@@ -40,12 +40,28 @@ vi.mock("@/lib/supabase/admin", () => ({
 
         return {
           select: () => builder,
-          update: (data: any) => ({
-            eq: (col: string, val: string) => {
-              updatedRecords.push({ data, col, val });
-              return { error: null };
-            },
-          }),
+          update: (data: any) => {
+            const filters: Array<{ col: string; val: string }> = [];
+            const updateBuilder: any = {
+              eq: (col: string, val: string) => {
+                filters.push({ col, val });
+                return updateBuilder;
+              },
+              lt: () => updateBuilder,
+              select: () => ({
+                maybeSingle: async () => {
+                  const idFilter = filters.find((f) => f.col === "id");
+                  updatedRecords.push({
+                    data,
+                    col: idFilter?.col ?? filters[0]?.col,
+                    val: idFilter?.val ?? filters[0]?.val,
+                  });
+                  return { data: { id: idFilter?.val ?? "step-overdue-1" }, error: null };
+                },
+              }),
+            };
+            return updateBuilder;
+          },
         };
       }
 

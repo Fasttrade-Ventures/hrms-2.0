@@ -47,7 +47,12 @@ export default async function PayslipDetailPage({
             <StatCard label="EPF (employee)" value={money(payslip.epfEmployee)} />
             <StatCard label="PCB" value={money(payslip.pcb)} />
           </>
-        ) : null}
+        ) : (
+          <>
+            <StatCard label="PAYG" value={money(payslip.paygWithholding)} />
+            <StatCard label="Super (employer)" value={money(payslip.superGuarantee)} />
+          </>
+        )}
       </div>
 
       {showStatutory ? (

@@ -751,7 +751,7 @@ export async function listClaimTypesAdmin(): Promise<ClaimTypeRow[]> {
     id: row.id,
     name: row.name,
     maxAmount: row.max_amount != null ? Number(row.max_amount) : null,
-    payrollTreatment: (row.payroll_treatment ?? "taxable") as ClaimTypeRow["payrollTreatment"],
+    payrollTreatment: (row.payroll_treatment ?? "reimbursement") as ClaimTypeRow["payrollTreatment"],
     isMileage: Boolean(row.is_mileage),
     ratePerKm: row.rate_per_km != null ? Number(row.rate_per_km) : null,
     requiresReceipt: Boolean(row.requires_receipt),

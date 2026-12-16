@@ -3,6 +3,8 @@ import Link from "next/link";
 import { StatusPill } from "@hrms/ui";
 
 import { formatDate, formatDateTime } from "@/components/employee/employee-shared";
+import { AuAccountingSyncNote } from "@/components/hr/payroll/au-accounting-sync-note";
+import { AuComplianceDownloads } from "@/components/hr/payroll/au-compliance-downloads";
 import { PayrunBukucloudPanel } from "@/components/hr/payroll/payrun-bukucloud-panel";
 import { PayrunExportPanel } from "@/components/hr/payroll/payrun-export-panel";
 import { PayrunPayoutPanel } from "@/components/hr/payroll/payrun-payout-panel";
@@ -12,6 +14,7 @@ import { PayrunTotalsSummary } from "@/components/hr/payroll/payrun-totals-summa
 import { PayrunCalculatorCompare } from "@/components/hr/payroll/payrun-calculator-compare";
 import { DeletePayrunButton } from "@/components/hr/payroll/delete-payrun-button";
 import { HrPagination } from "@/components/hr/hr-ui.client";
+import type { AuAccountingSyncStatus } from "@/lib/integrations/au-payroll/sync";
 import type { BukucloudSyncStatus } from "@/lib/integrations/bukucloud/sync";
 import type { PayrunDetail } from "@/lib/payroll/queries";
 
@@ -22,6 +25,7 @@ export function PayrunDetailView({
   approveOnly = false,
   backHref = "/hr/payroll",
   bukucloudSyncStatus,
+  auAccountingSyncs,
   integrationsEnabled = false,
   payoutsEnabled = false,
   payoutBatch = null,
@@ -33,6 +37,7 @@ export function PayrunDetailView({
   approveOnly?: boolean;
   backHref?: string;
   bukucloudSyncStatus?: BukucloudSyncStatus;
+  auAccountingSyncs?: AuAccountingSyncStatus[];
   integrationsEnabled?: boolean;
   payoutsEnabled?: boolean;
   payoutBatch?: {
@@ -157,6 +162,20 @@ export function PayrunDetailView({
           status={payrun.status}
         />
       )}
+
+      {readOnly || payrun.country !== "AU" ? null : (
+        <AuComplianceDownloads
+          payruns={[
+            {
+              id: payrun.id,
+              label: `${payrun.earningPeriodStart} to ${payrun.earningPeriodEnd}`,
+              locked: payrun.status === "locked",
+            },
+          ]}
+        />
+      )}
+
+      {readOnly || payrun.country !== "AU" ? null : <AuAccountingSyncNote syncs={auAccountingSyncs ?? []} />}
 
       {readOnly || !bukucloudSyncStatus ? null : (
         <PayrunBukucloudPanel

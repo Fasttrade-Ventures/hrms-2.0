@@ -231,11 +231,14 @@ const employeeNav: PortalNavSection[] = [
     items: [
       { href: "/employee/documents", label: "Documents", icon: "documents" },
       { href: "/employee/policies", label: "Policies", icon: "documents" },
+      { href: "/employee/benefits", label: "Benefits", icon: "documents" },
       { href: "/employee/calendar", label: "Calendar", icon: "calendar" },
       { href: "/employee/announcements", label: "Announcements", icon: "announcements" },
       { href: "/employee/assets", label: "My assets", icon: "assets" },
       { href: "/employee/performance", label: "Performance", icon: "performance" },
       { href: "/employee/pulse", label: "Pulse", icon: "performance" },
+      { href: "/employee/forms", label: "Forms", icon: "documents" },
+      { href: "/employee/learning", label: "Learning", icon: "documents" },
     ],
   },
 ];
@@ -335,6 +338,7 @@ const hrNav: PortalNavSection[] = [
           { href: "/hr/letters", label: "Letters", icon: "documents" },
           { href: "/hr/policies", label: "Policies", icon: "documents" },
           { href: "/hr/announcements", label: "Announcements", icon: "announcements" },
+          { href: "/hr/forms", label: "Forms", icon: "documents" },
           { href: "/hr/calendar", label: "Calendar", icon: "calendar" },
         ],
       },
@@ -346,8 +350,10 @@ const hrNav: PortalNavSection[] = [
           { href: "/hr/assets", label: "Assets", icon: "assets" },
           { href: "/hr/performance", label: "Performance", icon: "performance" },
           { href: "/hr/pulse", label: "Pulse", icon: "performance" },
+          { href: "/hr/learning", label: "Learning", icon: "documents" },
         ],
       },
+      { href: "/hr/benefits", label: "Benefits", icon: "documents" },
     ],
   },
   {

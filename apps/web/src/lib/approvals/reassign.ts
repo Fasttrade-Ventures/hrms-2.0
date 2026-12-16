@@ -37,12 +37,18 @@ export async function reassignPendingApprovalsForManagerChange(params: {
   const stepIds = (steps ?? []).map((row) => row.id);
   if (stepIds.length === 0) return;
 
-  const { error: updateError } = await admin
+  const { data: reassignedSteps, error: updateError } = await admin
     .from("approval_steps")
     .update({ approver_employee_id: params.newManagerEmployeeId })
-    .in("id", stepIds);
+    .eq("organization_id", params.organizationId)
+    .eq("status", "pending")
+    .eq("approver_employee_id", params.oldManagerEmployeeId)
+    .in("id", stepIds)
+    .select("id");
 
   if (updateError) throw new Error(updateError.message);
+  const reassignedIds = (reassignedSteps ?? []).map((row) => row.id);
+  if (reassignedIds.length === 0) return;
 
   await logAuditEvent({
     organizationId: params.organizationId,
@@ -53,7 +59,7 @@ export async function reassignPendingApprovalsForManagerChange(params: {
     metadata: {
       oldManagerEmployeeId: params.oldManagerEmployeeId,
       newManagerEmployeeId: params.newManagerEmployeeId,
-      stepIds,
+      stepIds: reassignedIds,
     },
   });
 }

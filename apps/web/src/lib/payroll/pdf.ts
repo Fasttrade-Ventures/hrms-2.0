@@ -11,8 +11,10 @@ export function generatePayslipPdf(data: {
   eisEmployee: number;
   eisEmployer: number;
   pcb: number;
-  /** Omitted means Malaysia. Australian payslips show no EPF, SOCSO, EIS or PCB. */
+  /** Omitted means Malaysia. Australian payslips show PAYG and super, not EPF, SOCSO, EIS or PCB. */
   country?: "MY" | "AU";
+  paygWithholding?: number;
+  superGuarantee?: number;
 }): Uint8Array {
   let stream = "";
   const isAu = data.country === "AU";
@@ -56,7 +58,12 @@ export function generatePayslipPdf(data: {
   stream += "0.11 0.23 0.16 rg\n";
   stream += `BT\n/F1 9 Tf\n50 550 Td (Basic Salary) Tj\nET\nBT\n/F1 9 Tf\n140 550 Td (${amount(data.grossPay)}) Tj\nET\n`;
 
-  if (!isAu) {
+  if (isAu) {
+    const payg = data.paygWithholding ?? 0;
+    const superAmount = data.superGuarantee ?? 0;
+    stream += `BT\n/F1 9 Tf\n230 550 Td (PAYG) Tj\nET\nBT\n/F1 9 Tf\n320 550 Td (${amount(payg)}) Tj\nET\n`;
+    stream += `BT\n/F1 9 Tf\n410 550 Td (Super \\(employer\\)) Tj\nET\nBT\n/F1 9 Tf\n410 536 Td (${amount(superAmount)}) Tj\nET\n`;
+  } else {
     stream += `BT\n/F1 9 Tf\n230 550 Td (EPF) Tj\nET\nBT\n/F1 9 Tf\n320 550 Td (${amount(data.epfEmployee)}) Tj\nET\n`;
     stream += `BT\n/F1 9 Tf\n410 550 Td (EPF) Tj\nET\nBT\n/F1 9 Tf\n500 550 Td (${amount(data.epfEmployer)}) Tj\nET\n`;
 
@@ -76,7 +83,7 @@ export function generatePayslipPdf(data: {
   stream += `BT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n50 455 Td (Gross Pay:) Tj\nET\nBT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n140 455 Td (${amount(data.grossPay)}) Tj\nET\n`;
 
   const totalDeductions = isAu
-    ? data.grossPay - data.netPay
+    ? (data.paygWithholding ?? 0)
     : data.epfEmployee + data.socsoEmployee + data.eisEmployee + data.pcb;
   stream += `BT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n230 455 Td (Total Deductions:) Tj\nET\nBT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n320 455 Td (${amount(totalDeductions)}) Tj\nET\n`;
 

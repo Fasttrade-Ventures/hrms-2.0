@@ -24,6 +24,8 @@ export type PayslipDetail = PayslipRow & {
   eisEmployee: number;
   eisEmployer: number;
   pcb: number;
+  paygWithholding: number;
+  superGuarantee: number;
   components: {
     earnings: Array<{ code: string; name: string; amount: number }>;
     deductions: Array<{ code: string; name: string; amount: number }>;
@@ -114,6 +116,8 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
       eis_employee,
       eis_employer,
       pcb,
+      payg_withholding,
+      super_guarantee,
       payroll_payruns!inner(period_year, period_month, status, locked_at)
     `,
     )
@@ -186,6 +190,8 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
     eisEmployee: Number(data.eis_employee),
     eisEmployer: Number(data.eis_employer),
     pcb: Number(data.pcb),
+    paygWithholding: Number(data.payg_withholding ?? 0),
+    superGuarantee: Number(data.super_guarantee ?? 0),
     components: {
       earnings: components.filter((row) => row.componentType === "earning"),
       deductions: components.filter((row) => row.componentType === "deduction"),

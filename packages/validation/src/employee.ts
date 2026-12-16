@@ -47,6 +47,24 @@ export const auEmployeeSchema = z.object({
 
 export type AuEmployeeInput = z.infer<typeof auEmployeeSchema>;
 
+/**
+ * Tax, super, and bank details a candidate submits before they have an employee login.
+ * Same fields as `auEmployeeSchema` except hourly rate, which HR already stored on the offer.
+ */
+export const auStarterPackSchema = z.object({
+  employmentBasis: employmentBasisSchema,
+  taxNumber: z.string().regex(/^\d{8,9}$/),
+  bsb: z.string().regex(/^\d{6}$/),
+  bankAccountNumber: z.string().min(1).max(20),
+  superFundName: z.string().min(1).max(200),
+  superUsi: z.string().min(1).max(20),
+  superMemberNumber: z.string().min(1).max(30),
+  taxFreeThreshold: z.coerce.boolean(),
+  studyLoan: z.coerce.boolean(),
+});
+
+export type AuStarterPackInput = z.infer<typeof auStarterPackSchema>;
+
 export const createEmployeeSchema = z.object({
   // Employment
   fullName: z.string().min(1).max(200),
@@ -86,7 +104,10 @@ export const createEmployeeSchema = z.object({
   country: z.string().max(2).optional().nullable(),
   payBasis: payBasisSchema.optional().nullable(),
   workingDaysPerMonth: z.coerce.number().min(1).max(31).optional(),
-  basicSalary: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  basicSalary: z
+    .string()
+    .regex(/^\d+(\.\d{1,2})?$/)
+    .optional(),
   bankName: optionalText,
   bankAccountNumber: optionalText,
   epfNumber: optionalText,
@@ -102,6 +123,8 @@ export const createEmployeeSchema = z.object({
   // Australia (validated against auEmployeeSchema when the organization is AU)
   employmentBasis: employmentBasisSchema.optional().nullable(),
   hourlyRate: z.coerce.number().optional().nullable(),
+  awardPackId: z.string().uuid().optional().nullable(),
+  awardClassificationCode: z.string().max(80).optional().nullable(),
   bsb: z.string().max(20).optional().nullable(),
   superFundName: optionalText,
   superUsi: z.string().max(20).optional().nullable(),
@@ -169,7 +192,10 @@ export const updateEmployeeBankSchema = z.object({
   epfNumber: z.string().max(50).nullable().optional(),
   socsoNumber: z.string().max(50).nullable().optional(),
   taxNumber: z.string().max(50).nullable().optional(),
-  basicSalary: z.string().regex(/^\d+(\.\d{1,2})?$/).optional(),
+  basicSalary: z
+    .string()
+    .regex(/^\d+(\.\d{1,2})?$/)
+    .optional(),
   payBasis: payBasisSchema.nullable().optional(),
   workingDaysPerMonth: z.coerce.number().min(1).max(31).optional(),
 });

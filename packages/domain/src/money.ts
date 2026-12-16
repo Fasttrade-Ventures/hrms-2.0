@@ -16,6 +16,10 @@ export function roundRinggit(amount: Money): Money {
   return amount.toDecimalPlaces(0, Decimal.ROUND_HALF_UP);
 }
 
+export function roundCents(amount: Money): Money {
+  return amount.toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+}
+
 export function ceilToNextRinggit(amount: Money): Money {
   return amount.ceil();
 }
