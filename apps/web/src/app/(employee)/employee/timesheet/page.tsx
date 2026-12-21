@@ -1,32 +1,25 @@
-import { ListCard } from "@hrms/ui";
-
-import { formatDate, formatDateTime } from "@/components/employee/employee-shared";
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
+import { TimesheetView } from "@/components/employee/timesheet-view";
+import { orgLocalDateString, orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
+import { getOrganizationCountry } from "@/lib/hr/organization";
 import { listRecentAttendance } from "@/lib/employee/attendance";
 
 export default async function Page() {
-  const rows = await listRecentAttendance(30);
-
+  const [country, rows] = await Promise.all([getOrganizationCountry(), listRecentAttendance(30)]);
+  const timeZone = orgTimezoneForCountry(country, null);
   return (
-    <div className="space-y-6">
-      <PortalPageHeader description="Your attendance history." title="Timesheet" />
-
-      <ListCard
-        columns={[
-          { key: "date", label: "Date" },
-          { key: "in", label: "In", className: "flex-1" },
-          { key: "out", label: "Out", className: "flex-1" },
-        ]}
-        header={<p className="text-sm font-medium">Last 30 days</p>}
-        rows={rows.map((row) => ({
-          id: row.work_date,
-          cells: {
-            date: formatDate(row.work_date),
-            in: formatDateTime(row.clock_in_at),
-            out: formatDateTime(row.clock_out_at),
-          },
-        }))}
-      />
-    </div>
+    <TimesheetView
+      today={orgLocalDateString(new Date(), timeZone)}
+      timeZone={timeZone}
+      rows={rows.map((r) => ({
+        date: r.work_date,
+        start: r.clock_in_at,
+        end: r.clock_out_at,
+        auto: r.isAutoClockOut,
+        seconds: r.totalDurationSeconds,
+        status: !r.clock_in_at ? "not clocked" : r.status === "late" ? "late" : "on time",
+        coordinates: null,
+        office: false,
+      }))}
+    />
   );
 }

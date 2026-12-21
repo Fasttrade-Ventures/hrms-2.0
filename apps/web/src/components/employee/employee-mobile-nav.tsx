@@ -6,14 +6,14 @@ import { useState } from "react";
 
 import type { ModuleKey } from "@hrms/platform";
 
-import { PortalIcon, type PortalIconName, MenuIcon } from "@/components/portal/portal-icons";
+import { PortalIcon, type PortalIconName } from "@/components/portal/portal-icons";
 import { getEmployeeMobileMoreItems, moduleForNavHref } from "@/lib/portal-nav";
 
 const items: Array<{ href: string; label: string; icon: PortalIconName }> = [
   { href: "/employee/dashboard", label: "Home", icon: "dashboard" },
   { href: "/employee/leave", label: "Leave", icon: "leave" },
-  { href: "/employee/attendance", label: "Attend", icon: "attendance" },
-  { href: "/employee/payslips", label: "Pay", icon: "payslips" },
+  { href: "/employee/attendance", label: "Attendance", icon: "attendance" },
+  { href: "/employee/payslips", label: "Payslips", icon: "payslips" },
 ];
 
 function isActive(pathname: string, href: string): boolean {
@@ -44,14 +44,15 @@ export function EmployeeMobileNav({ enabledModules }: { enabledModules?: ModuleK
   return (
     <>
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-primary)] bg-[var(--surface-card)] px-2 pb-[calc(6px+env(safe-area-inset-bottom))] pt-2 lg:hidden">
-        <ul className="grid grid-cols-5 gap-1">
+        <ul className="grid auto-cols-fr grid-flow-col min-[365px]:gap-1">
           {visibleItems.map((item) => {
             const active = isActive(pathname, item.href);
 
             return (
               <li key={item.href}>
                 <Link
-                  className={`flex flex-col items-center gap-1 px-1 py-1 text-[11px] font-medium ${
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-11 flex-col items-center gap-1 py-1 text-[10px] font-medium min-[365px]:text-[11px] ${
                     active
                       ? "text-[var(--accent-primary)]"
                       : "text-[var(--foreground-muted)]"
@@ -68,6 +69,7 @@ export function EmployeeMobileNav({ enabledModules }: { enabledModules?: ModuleK
           })}
           <li>
             <button
+              aria-expanded={menuOpen}
               onClick={() => setMenuOpen(!menuOpen)}
               className={`flex w-full flex-col items-center gap-1 px-1 py-1 text-[11px] font-medium transition-colors ${
                 isMoreActive
@@ -75,7 +77,9 @@ export function EmployeeMobileNav({ enabledModules }: { enabledModules?: ModuleK
                   : "text-[var(--foreground-muted)]"
               }`}
             >
-              <MenuIcon className="h-5 w-5" />
+              <svg aria-hidden width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
+                {[4, 10, 16].map((cx) => <circle key={cx} cx={cx} cy="10" r="1.45" />)}
+              </svg>
               <span>More</span>
               {isMoreActive && <div className="h-[4px] w-[4px] rounded-full bg-[var(--accent-primary)]" />}
             </button>
@@ -100,7 +104,7 @@ export function EmployeeMobileNav({ enabledModules }: { enabledModules?: ModuleK
               </button>
             </div>
 
-            <div className="grid grid-cols-4 gap-y-4 gap-x-2">
+            <div className="grid max-h-[60dvh] grid-cols-4 gap-x-2 gap-y-4 overflow-y-auto">
               {visibleMoreItems.map((item) => {
                 const active = isActive(pathname, item.href);
                 return (

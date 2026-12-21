@@ -1,7 +1,7 @@
 import Link from "next/link";
 
-import { StatCard, StatusPill } from "@hrms/ui";
-
+import { DashboardRequests, type ActivityItem } from "@/components/employee/dashboard-requests";
+import { ChevronRight } from "@/components/portal/product-icons";
 import { RecognitionForm } from "@/components/employee/recognition-form";
 import { PortalIcon } from "@/components/portal/portal-icons";
 import { formatDate } from "@/components/employee/employee-shared";
@@ -15,10 +15,10 @@ import {
   getClockInSelfieRequired,
   getTodayAttendance,
 } from "@/lib/employee/attendance";
-import { getLeaveBalances, listLeaveRequests, requireEmployeeContext, type LeaveBalanceRow } from "@/lib/employee/leave";
+import { getLeaveBalances, listLeaveRequests, requireEmployeeContext } from "@/lib/employee/leave";
 import { getMyDocumentComplianceSummary } from "@/lib/employee/documents";
-import { hasModule } from "@/lib/entitlements";
-import { formatPortalDate } from "@/lib/locale";
+import { getEntitlements } from "@/lib/entitlements";
+import { orgLocalDateString, orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
 import { formatMoney } from "@/lib/money";
 import { getOrganizationDisplay } from "@/lib/organization-display";
 import {
@@ -34,25 +34,32 @@ import {
 } from "@/lib/employees/self";
 import { loadRecognitionHome } from "@/lib/employee/recognition";
 
-type ActivityItem = {
-  id: string;
-  type: "leave" | "claim" | "overtime" | "late" | "attendance";
-  title: string;
-  meta: string;
-  status: string;
-  createdAt: string;
-  link: string;
-};
+const actions = [
+  { label: "Apply leave", href: "/employee/leave", icon: "leave", module: null, color: "bg-[#e7f3e9] text-[#33734b]" },
+  { label: "Submit claim", href: "/employee/claims", icon: "claims", module: "claims", color: "bg-[#eaf1fb] text-[#3869a1]" },
+  { label: "Request OT", href: "/employee/overtime", icon: "overtime", module: "ot", color: "bg-[#fcf1db] text-[#92631e]" },
+  { label: "View payslip", href: "/employee/payslips", icon: "payslips", module: "payroll", color: "bg-[#f1ecfa] text-[#705598]" },
+] as const;
+
+const card = "min-w-0 rounded-2xl border border-[var(--border-primary)] bg-white p-4 sm:p-6";
+const heading = "text-[17px] font-semibold tracking-tight sm:text-lg";
+const textLink = "flex min-h-8 items-center gap-1 text-[13px] font-semibold text-[var(--accent-primary)] hover:underline";
+const leaveOrder = ["annual", "medical", "emergency", "replacement"];
+function leaveRank(name: string) {
+  const rank = leaveOrder.findIndex((label) => name.toLowerCase().includes(label));
+  return rank < 0 ? leaveOrder.length : rank;
+}
 
 export default async function Page() {
-  const hour = new Date().getHours();
-  const [employee, employeeContext, announcementsEnabled, todayAttendance] = await Promise.all([
+  const [employee, employeeContext, entitlements, todayAttendance] = await Promise.all([
     getCurrentEmployeeDetail().catch(() => null),
     requireEmployeeContext().catch(() => null),
-    hasModule("announcements"),
+    getEntitlements(),
     getTodayAttendance().catch(() => null),
   ]);
   const firstName = firstNameFromFullName(employee?.fullName, employee?.email);
+  const announcementsEnabled = entitlements.hasModule("announcements");
+  const shortcuts = actions.filter((action) => !action.module || entitlements.hasModule(action.module));
 
   const { currency, country } = await getOrganizationDisplay().catch(() => ({
     currency: "MYR" as const,
@@ -75,13 +82,13 @@ export default async function Page() {
     attendanceContext,
     recognitionHome,
   ] = await Promise.all([
-    getLeaveBalances().catch(() => []),
+    getLeaveBalances().catch(() => null),
     listLeaveRequests().catch(() => []),
-    listClaims().catch(() => []),
-    listOvertimeRequests().catch(() => []),
+    entitlements.hasModule("claims") ? listClaims().catch(() => []) : [],
+    entitlements.hasModule("ot") ? listOvertimeRequests().catch(() => []) : [],
     listLateReports().catch(() => []),
     listAttendanceCorrections().catch(() => []),
-    employeeContext
+    employeeContext && announcementsEnabled
       ? getAnnouncementViewer({
           organizationId: employeeContext.organizationId,
           employeeId: employeeContext.employeeId,
@@ -96,7 +103,7 @@ export default async function Page() {
           )
           .catch(() => ({ pinned: [], latest: [] }))
       : Promise.resolve({ pinned: [], latest: [] }),
-    getMyDocumentComplianceSummary().catch(() => ({ missing: 0, expiring: 0, uploadableTypes: [] })),
+    entitlements.hasModule("documents") ? getMyDocumentComplianceSummary().catch(() => null) : null,
     getEmployeeAttendanceContext(todayAttendance?.workDate).catch(() => ({ geofence: null, locationModuleEnabled: false, shift: null })),
     employeeContext
       ? loadRecognitionHome({
@@ -111,68 +118,22 @@ export default async function Page() {
         }),
   ]);
 
-  const announcementPinned = announcementFeed.pinned;
-  const announcementItems = announcementFeed.latest;
-  const allAnnouncements = [...announcementPinned, ...announcementItems];
-
-  const annualBal = balances.find((b) => b.leaveTypeName.toLowerCase().includes("annual"));
-  const medicalBal = balances.find((b) => b.leaveTypeName.toLowerCase().includes("medical"));
-  const emergencyBal = balances.find((b) => b.leaveTypeName.toLowerCase().includes("emergency"));
-  const replacementBal = balances.find((b) => b.leaveTypeName.toLowerCase().includes("replacement"));
-
-  // 1. Today
-  const attendanceHint = employee?.shiftName ? `Shift ${employee.shiftName}` : "No Scheduled Shift";
-  const attendanceLabel = todayAttendance?.clockInAt
-    ? todayAttendance.clockOutAt
-      ? "Completed"
-      : "Clocked In"
-    : "Not Clocked";
-
-  // 2. Pending
-  const pendingLeaves = leaveRequests.filter((row) => row.status === "pending").length;
-  const pendingClaims = claims.filter((row) => row.status === "pending").length;
-  const pendingOt = otRequests.filter((row) => row.status === "pending").length;
-  const pendingLate = lateReports.filter((row) => row.status === "pending").length;
-  const pendingAttendance = attendanceRequests.filter((row) => row.status === "pending").length;
-
-  const totalPending = pendingLeaves + pendingClaims + pendingOt + pendingLate + pendingAttendance;
-
-  const pendingParts = [];
-  if (pendingLeaves > 0) pendingParts.push(`${pendingLeaves} Leave`);
-  if (pendingClaims > 0) pendingParts.push(`${pendingClaims} Claim`);
-  if (pendingOt > 0) pendingParts.push(`${pendingOt} OT`);
-  if (pendingLate > 0) pendingParts.push(`${pendingLate} Late`);
-  if (pendingAttendance > 0) pendingParts.push(`${pendingAttendance} Correction`);
-
-  const pendingHint = pendingParts.join(" · ") || "All Caught Up";
-
-  // 3. OT this month
+  const announcements = [...announcementFeed.pinned, ...announcementFeed.latest].slice(0, 3);
+  const shownBalances = balances?.slice().sort((a, b) => leaveRank(a.leaveTypeName) - leaveRank(b.leaveTypeName)).slice(0, 4);
+  const timeZone = orgTimezoneForCountry(country, null);
   const now = new Date();
-  const currentYear = now.getFullYear();
-  const currentMonth = now.getMonth();
-  const otThisMonth = otRequests.filter((req) => {
-    if (!req.workDate) return false;
-    const [year, month] = req.workDate.split("-");
-    return Number(year) === currentYear && (Number(month) - 1) === currentMonth;
-  });
-  const totalOtHours = otThisMonth
-    .filter((req) => req.status === "approved")
+  const hour = Number(now.toLocaleString("en-GB", { timeZone, hour: "2-digit", hourCycle: "h23" }));
+  const currentMonth = orgLocalDateString(now, timeZone).slice(0, 7);
+  const totalOtHours = otRequests
+    .filter((req) => req.status === "approved" && req.workDate?.startsWith(currentMonth))
     .reduce((sum, req) => sum + req.hours, 0);
-  const approvedOtCount = otThisMonth.filter((req) => req.status === "approved").length;
 
-  // 4. Docs due
-  const missingDocs = complianceSummary.missing;
-  const docsHint = missingDocs > 0
-    ? complianceSummary.uploadableTypes[0]?.name
-    : "All Documents Uploaded";
-
-  // Compile and sort recent activity (latest 5 across all modules)
   const activities: ActivityItem[] = [
     ...leaveRequests.map((r) => ({
       id: r.id,
       type: "leave" as const,
       title: r.leaveTypeName,
-      meta: `${formatDate(r.startDate)}${r.endDate !== r.startDate ? ` – ${formatDate(r.endDate)}` : ""} · ${r.days} Day${r.days > 1 ? "s" : ""}`,
+      meta: `${formatDate(r.startDate)}${r.endDate !== r.startDate ? ` – ${formatDate(r.endDate)}` : ""} · ${r.days} ${r.days === 1 ? "day" : "days"}`,
       status: r.status,
       createdAt: r.createdAt,
       link: `/employee/leave/${r.id}`,
@@ -180,8 +141,8 @@ export default async function Page() {
     ...claims.map((c) => ({
       id: c.id,
       type: "claim" as const,
-      title: `${c.claimTypeName} · ${formatMoney(Number(c.amount), currency)}`,
-      meta: `${formatDate(c.createdAt)} · Receipt Attached`,
+      title: c.claimTypeName,
+      meta: `${formatDate(c.createdAt)} · ${formatMoney(Number(c.amount), currency)}`,
       status: c.status,
       createdAt: c.createdAt,
       link: `/employee/claims/${c.id}`,
@@ -189,8 +150,8 @@ export default async function Page() {
     ...otRequests.map((o) => ({
       id: o.id,
       type: "overtime" as const,
-      title: `Overtime ${o.hours}h`,
-      meta: `${formatDate(o.workDate)}`,
+      title: "Overtime",
+      meta: `${formatDate(o.workDate)} · ${o.hours}h`,
       status: o.status,
       createdAt: o.createdAt,
       link: `/employee/overtime/${o.id}`,
@@ -198,8 +159,8 @@ export default async function Page() {
     ...lateReports.map((l) => ({
       id: l.id,
       type: "late" as const,
-      title: "Late Report",
-      meta: `${formatDate(l.requestDate)} · Arrived ${l.actualArrivalTime || ""}`,
+      title: "Late report",
+      meta: `${formatDate(l.requestDate)}${l.actualArrivalTime ? ` · Arrived ${l.actualArrivalTime}` : ""}`,
       status: l.status,
       createdAt: l.createdAt,
       link: `/employee/report-late/${l.id}`,
@@ -207,7 +168,7 @@ export default async function Page() {
     ...attendanceRequests.map((a) => ({
       id: a.id,
       type: "attendance" as const,
-      title: "Attendance Correction",
+      title: "Attendance correction",
       meta: `${formatDate(a.requestDate)}`,
       status: a.status,
       createdAt: a.createdAt,
@@ -215,101 +176,117 @@ export default async function Page() {
     })),
   ];
 
-  const latestActivities = activities
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 5);
-
-  const BalanceBox = ({ label, balance }: { label: string; balance?: LeaveBalanceRow }) => (
-    <div className="flex flex-col justify-between rounded-lg bg-[var(--surface-muted)] p-[10px] px-[12px] gap-1">
-      <span className="text-[11px] font-semibold text-[var(--foreground-secondary)] uppercase tracking-wider">{label}</span>
-      <div className="flex items-baseline gap-1 mt-auto">
-        <span className="text-xl font-bold text-[var(--foreground-primary)]">
-          {balance ? balance.remainingDays : "0"}
-        </span>
-        <span className="text-[11px] text-[var(--foreground-muted)]">days</span>
-      </div>
-    </div>
-  );
-
-  const todayDateStr = formatPortalDate(now, country);
+  activities.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  const pending = activities.filter((item) => item.status === "pending");
+  const showRail = announcementsEnabled || entitlements.hasModule("ot") || Boolean(complianceSummary?.missing);
 
   return (
-    <div className="space-y-6">
-      {/* Head */}
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground-primary)]">
+    <div className="mx-auto grid max-w-[1340px] grid-cols-1 gap-3.5 text-[var(--foreground-primary)] md:grid-cols-[minmax(0,1.65fr)_minmax(310px,1fr)] md:gap-5">
+      <div className="col-span-full flex items-center justify-between gap-3 pb-1">
+        <div className="min-w-0">
+          <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.035em] wrap-anywhere sm:text-[32px]">
             {greetingForHour(hour)}, {firstName}
           </h1>
-          <p className="text-sm text-[var(--foreground-muted)]">
-            {todayDateStr}
-            {employee?.departmentName ? ` · ${employee.departmentName}` : ""}
-            {employee?.shiftName ? ` · Shift ${employee.shiftName}` : ""}
+          <p className="mt-1 text-[13px] text-[var(--foreground-muted)] sm:text-[15px]">
+            {now.toLocaleDateString("en-GB", { timeZone, dateStyle: "full" })}
           </p>
         </div>
-        <div>
-          <Link
-            className="inline-flex h-10 items-center justify-center rounded-lg bg-[var(--accent-primary)] px-4 text-xs font-semibold text-white hover:bg-[var(--accent-hover)] transition shadow-sm"
-            href="/employee/leave"
-          >
-            Apply Leave
+        <Link className="hidden shrink-0 items-center gap-2 rounded-lg p-2 text-sm font-medium hover:bg-[var(--surface-muted)] sm:flex" href="/employee/schedule">
+          <PortalIcon name="calendar" /> My schedule <ChevronRight className="size-4" />
+        </Link>
+      </div>
+
+      <DashboardClockPanel
+        geofence={attendanceContext.geofence}
+        locationModuleEnabled={attendanceContext.locationModuleEnabled}
+        requireSelfie={requireSelfie}
+        shift={attendanceContext.shift}
+        timeZone={timeZone}
+        today={todayAttendance}
+      />
+
+      <section className={`${card} flex flex-col justify-between gap-3`}>
+        <div className="flex items-center justify-between">
+          <h2 className={heading}>Leave remaining</h2>
+          <Link className={textLink} href="/employee/leave">Details <ChevronRight className="size-4" /></Link>
+        </div>
+        {shownBalances?.length ? shownBalances.map((balance) => {
+          const { leaveTypeId, leaveTypeName, remainingDays, entitlementDays } = balance;
+          return (
+            <div key={leaveTypeId} className="grid grid-cols-[minmax(0,1fr)_1fr_4rem] items-center gap-3 text-[13px] sm:text-sm">
+              <span className="font-medium wrap-anywhere">{leaveTypeName.replace(/ leave$/i, "")}</span>
+              <div className="h-1.5 overflow-hidden rounded-full bg-[#ecf0ea]" title={`${remainingDays} of ${entitlementDays} days`}>
+                <div className="h-full rounded-full bg-[#599366]" style={{ width: `${entitlementDays > 0 ? Math.min(100, Math.max(0, remainingDays * 100 / entitlementDays)) : 0}%` }} />
+              </div>
+              <span className="text-right text-[13px] text-[var(--foreground-muted)]">
+                <strong className="text-[15px] font-semibold text-[var(--foreground-primary)]">{remainingDays}</strong> {remainingDays === 1 ? "day" : "days"}
+              </span>
+            </div>
+          );
+        }) : (
+          <p className="my-auto text-sm text-[var(--foreground-muted)]">{balances ? "No leave balances assigned." : "Could not load balances. Refresh to try again."}</p>
+        )}
+      </section>
+
+      <nav aria-label="Quick actions" className="col-span-full row-start-3 grid auto-cols-fr grid-flow-col py-1 sm:divide-x sm:divide-[var(--border-primary)] sm:rounded-2xl sm:border sm:border-[var(--border-primary)] sm:bg-white sm:py-4">
+        {shortcuts.map((action) => (
+          <Link key={action.href} href={action.href} className="flex flex-col items-center gap-1.5 text-center text-[12px] font-medium tracking-tight transition-colors hover:bg-[var(--surface-muted)] sm:flex-row sm:gap-3 sm:px-3 sm:text-left sm:text-sm xl:px-6">
+            <span className={`grid size-11 shrink-0 place-items-center rounded-xl ${action.color}`}><PortalIcon className="size-5" name={action.icon} /></span>
+            {action.label}
+            <ChevronRight className="ml-auto hidden size-4 text-[var(--foreground-muted)] xl:block" />
           </Link>
-        </div>
-      </div>
+        ))}
+      </nav>
 
-      {/* Top Band */}
-      <div className="flex flex-col lg:flex-row gap-4">
-        <div className="flex-1 flex min-h-[168px]">
-          <DashboardClockPanel
-            geofence={attendanceContext.geofence}
-            locationModuleEnabled={attendanceContext.locationModuleEnabled}
-            requireSelfie={requireSelfie}
-            today={todayAttendance}
-          />
-        </div>
-        
-        <div className="w-full lg:w-[320px] shrink-0 rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-4 flex flex-col gap-3">
-          <h4 className="text-[11px] font-bold text-[var(--foreground-muted)] uppercase tracking-wider">Leave Balances</h4>
-          <div className="grid grid-cols-2 gap-2 flex-1">
-            <BalanceBox label="Annual" balance={annualBal} />
-            <BalanceBox label="Medical" balance={medicalBal} />
-            <BalanceBox label="Emergency" balance={emergencyBal} />
-            <BalanceBox label="Replacement" balance={replacementBal} />
-          </div>
-        </div>
+      <div className={showRail ? "min-w-0" : "col-span-full"}>
+        <DashboardRequests recent={activities.slice(0, 5)} pending={pending} />
       </div>
-
-      {/* Metrics */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          hint={attendanceHint}
-          icon={<PortalIcon name="attendance" />}
-          label="Today"
-          value={attendanceLabel}
-        />
-        <StatCard
-          hint={pendingHint}
-          icon={<PortalIcon name="approvals" />}
-          label="Pending"
-          value={totalPending > 0 ? `${totalPending} Request${totalPending > 1 ? "s" : ""}` : "0 Requests"}
-        />
-        <StatCard
-          hint={`${approvedOtCount} Approved`}
-          icon={<PortalIcon name="overtime" />}
-          label="OT This Month"
-          value={`${totalOtHours} Hrs`}
-        />
-        <StatCard
-          hint={docsHint}
-          icon={<PortalIcon name="documents" />}
-          label="Docs Due"
-          value={missingDocs > 0 ? `${missingDocs} Missing` : "Compliant"}
-        />
-      </div>
-
+      {showRail && (
+        <div className="grid min-w-0 content-start gap-4">
+          {complianceSummary && complianceSummary.missing > 0 && (
+            <section className={`${card} space-y-2`}>
+              <h2 className={`${heading} text-[var(--danger)]`}>Missing documents ({complianceSummary.missing})</h2>
+              {complianceSummary.uploadableTypes.map((type) => (
+                <Link key={type.name} className="block text-sm underline" href={`/employee/documents?type=${encodeURIComponent(type.name)}`}>{type.name}</Link>
+              ))}
+              <Link className={textLink} href="/employee/documents">Upload documents <ChevronRight className="size-4" /></Link>
+            </section>
+          )}
+          {announcementsEnabled && (
+            <section className={`${card} !pb-2`}>
+              <div className="mb-2 flex items-center justify-between">
+                <h2 className={heading}>Announcements</h2>
+                <Link className={textLink} href="/employee/announcements">View all <ChevronRight className="size-4" /></Link>
+              </div>
+              <div className="divide-y divide-[var(--border-primary)]">
+                {announcements.map((item) => (
+                  <Link key={item.id} href={`/employee/announcements/${item.id}`} className="flex items-center justify-between gap-3 py-4 text-sm font-medium hover:text-[var(--accent-primary)] hover:underline">
+                    <span className="wrap-anywhere">{item.title}
+                      <span className="mt-1 block text-[13px] font-normal text-[var(--foreground-muted)]">
+                        {item.isPinned && "Pinned · "}{formatDate(item.postedAt ?? item.displayFrom)}
+                      </span>
+                    </span>
+                    <ChevronRight className="size-4 shrink-0 text-[var(--foreground-muted)]" />
+                  </Link>
+                ))}
+                {!announcements.length && <p className="py-4 text-sm text-[var(--foreground-muted)]">No announcements yet.</p>}
+              </div>
+            </section>
+          )}
+          {entitlements.hasModule("ot") && (
+            <Link href="/employee/overtime" className={`${card} flex items-center gap-3 text-sm font-medium hover:border-[var(--accent-primary)]`}>
+              <PortalIcon name="overtime" />
+              <span>{totalOtHours} {totalOtHours === 1 ? "hour" : "hours"} of overtime
+                <span className="block text-[13px] font-normal text-[var(--foreground-muted)]">Approved for {now.toLocaleString("en-GB", { timeZone, month: "long" })}</span>
+              </span>
+              <ChevronRight className="ml-auto size-4" />
+            </Link>
+          )}
+        </div>
+      )}
       {employeeContext ? (
-        <section className="rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5">
-          <h2 className="text-base font-semibold text-[var(--foreground-primary)]">Recognition</h2>
+        <section className={`${card} col-span-full`}>
+          <h2 className={heading}>Recognition</h2>
           <div className="mt-4 grid gap-6 lg:grid-cols-2">
             <div>
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
@@ -355,160 +332,6 @@ export default async function Page() {
         </section>
       ) : null}
 
-      {/* Body Grid */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Activity Card (left/main col) */}
-        <div className="lg:col-span-2 rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-5 flex flex-col gap-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-semibold text-[var(--foreground-primary)]">Recent Activity</h3>
-            <Link href="/employee/leave" className="text-xs font-semibold text-[var(--accent-primary)] hover:underline">
-              View All
-            </Link>
-          </div>
-          
-          <div className="divide-y divide-[var(--border-primary)] flex-1">
-            {latestActivities.map((act) => (
-              <div key={act.id} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-muted)] text-[var(--foreground-secondary)]">
-                  <PortalIcon name={act.type === "leave" ? "leave" : act.type === "claim" ? "claims" : act.type === "overtime" ? "overtime" : "attendance"} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <Link href={act.link} className="block text-sm font-semibold text-[var(--foreground-primary)] hover:text-[var(--accent-primary)] truncate">
-                    {act.title}
-                  </Link>
-                  <p className="text-xs text-[var(--foreground-muted)]">{act.meta}</p>
-                </div>
-                <StatusPill label={act.status} tone={act.status === "approved" ? "success" : act.status === "rejected" ? "danger" : "pending"} />
-              </div>
-            ))}
-            {!latestActivities.length && (
-              <p className="text-xs text-[var(--foreground-muted)] py-6 text-center">No Recent Activity.</p>
-            )}
-          </div>
-          
-          <p className="text-[10px] text-[var(--foreground-muted)] mt-auto pt-2 border-t border-[var(--border-primary)]">
-            Latest 5 Across Leave, Claims, OT & Attendance
-          </p>
-        </div>
-
-        {/* Side Col (right col) */}
-        <div className="space-y-4">
-          {/* Missing Documents Card */}
-          {complianceSummary.missing > 0 && (
-            <div className="rounded-[var(--radius-xl)] border border-[var(--danger)]/20 bg-[var(--danger-soft)]/50 p-4 flex flex-col gap-3">
-              <div className="flex items-center gap-2 text-[var(--danger)]">
-                <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-                <h4 className="text-sm font-semibold text-[var(--danger)]">Missing Documents</h4>
-              </div>
-              <ul className="text-xs space-y-1.5 text-[var(--foreground-primary)] list-disc list-inside pl-1 font-semibold">
-                {complianceSummary.uploadableTypes.map((type) => (
-                  <li key={type.id}>
-                    <Link
-                      href={`/employee/documents?type=${encodeURIComponent(type.name)}`}
-                      className="hover:underline hover:text-[var(--accent-hover)] transition"
-                    >
-                      {type.name}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href="/employee/documents"
-                className="mt-1 w-full text-center inline-flex h-9 items-center justify-center rounded-lg bg-[var(--danger)] text-xs font-semibold text-white hover:opacity-90 shadow-sm transition"
-              >
-                Upload Now
-              </Link>
-            </div>
-          )}
-
-          {announcementsEnabled ? (
-          <div className="rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <h4 className="text-sm font-semibold text-[var(--foreground-primary)]">Announcements</h4>
-              <Link href="/employee/announcements" className="text-xs font-semibold text-[var(--accent-primary)] hover:underline">
-                All
-              </Link>
-            </div>
-            <div className="divide-y divide-[var(--border-primary)]">
-              {allAnnouncements.slice(0, 3).map((item) => (
-                <div key={item.id} className="py-2.5 first:pt-0 last:pb-0 flex flex-col gap-1">
-                  <Link href={`/employee/announcements/${item.id}`} className="text-xs font-semibold text-[var(--foreground-primary)] hover:text-[var(--accent-primary)] hover:underline">
-                    {item.title}
-                  </Link>
-                  <span className="text-[10px] text-[var(--foreground-muted)]">
-                    {formatDate(item.postedAt ?? item.displayFrom ?? "")}
-                  </span>
-                </div>
-              ))}
-              {!allAnnouncements.length && (
-                <p className="text-xs text-[var(--foreground-muted)] py-2">No Announcements.</p>
-              )}
-            </div>
-          </div>
-          ) : null}
-
-          {/* Birthdays Banner */}
-          <div className="rounded-[var(--radius-xl)] bg-[var(--surface-accent-soft)] p-3.5 flex items-center gap-3">
-            <div className="text-[var(--accent-primary)]">
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M21 15.546c-.523 0-1.046.151-1.5.454a2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.704 2.704 0 00-3 0 2.704 2.704 0 01-3 0 2.701 2.701 0 00-1.5-.454M9 6v2m3-2v2m3-2v2M9 3h.01M12 3h.01M15 3h.01M21 21v-7a2 2 0 00-2-2H5a2 2 0 00-2 2v7h18zm-3-9v-2a2 2 0 00-2-2H8a2 2 0 00-2 2v2h12z" />
-              </svg>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <span className="text-xs font-semibold text-[var(--foreground-primary)]">Birthdays This Week</span>
-              <span className="text-[10px] text-[var(--foreground-secondary)]">None Upcoming</span>
-            </div>
-          </div>
-
-          {/* Shortcuts Card */}
-          <div className="rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] p-4 flex flex-col gap-3">
-            <h4 className="text-[11px] font-bold text-[var(--foreground-muted)] uppercase tracking-wider">Shortcuts</h4>
-            <div className="flex flex-col gap-2">
-              <Link href="/employee/calendar" className="flex items-center justify-between rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-xs font-medium text-[var(--foreground-primary)] hover:bg-[var(--surface-hover)]">
-                <span className="flex items-center gap-2">
-                  <PortalIcon name="calendar" className="h-4 w-4 text-[var(--accent-primary)]" />
-                  My Calendar
-                </span>
-                <svg className="h-3 w-3 text-[var(--foreground-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-              
-              <Link href="/employee/attendance" className="flex items-center justify-between rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-xs font-medium text-[var(--foreground-primary)] hover:bg-[var(--surface-hover)]">
-                <span className="flex items-center gap-2">
-                  <PortalIcon name="attendance" className="h-4 w-4 text-[var(--accent-primary)]" />
-                  Attendance
-                </span>
-                <svg className="h-3 w-3 text-[var(--foreground-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-
-              <Link href="/employee/payslips" className="flex items-center justify-between rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-xs font-medium text-[var(--foreground-primary)] hover:bg-[var(--surface-hover)]">
-                <span className="flex items-center gap-2">
-                  <PortalIcon name="payslips" className="h-4 w-4 text-[var(--accent-primary)]" />
-                  Latest Payslip
-                </span>
-                <svg className="h-3 w-3 text-[var(--foreground-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-
-              <Link href="/employee/replacement-credit" className="flex items-center justify-between rounded-lg bg-[var(--surface-muted)] px-3 py-2 text-xs font-medium text-[var(--foreground-primary)] hover:bg-[var(--surface-hover)]">
-                <span className="flex items-center gap-2">
-                  <PortalIcon name="replacement-credit" className="h-4 w-4 text-[var(--accent-primary)]" />
-                  Replacement Credit
-                </span>
-                <svg className="h-3 w-3 text-[var(--foreground-muted)]" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                </svg>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

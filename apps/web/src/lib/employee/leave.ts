@@ -1,5 +1,6 @@
 import type { LeaveRequestInput } from "@hrms/validation";
-import { countWorkingDays, hoursToDays, transition } from "@hrms/domain";
+import { hoursToDays, transition } from "@hrms/domain";
+import { leaveRequestDays } from "@/lib/leave/request-days";
 
 import { submitForApproval, resolveUserIdForEmployee } from "@/lib/approvals/service";
 import { logAuditEvent } from "@/lib/audit/log-event";
@@ -262,18 +263,11 @@ export function calculateLeaveDays(
   input: LeaveRequestInput,
   options?: { holidays?: string[] },
 ): number {
-  const start = new Date(`${input.startDate}T00:00:00`);
-  const end = new Date(`${input.endDate}T00:00:00`);
-
-  if (end < start) {
+  if (input.endDate < input.startDate) {
     throw new Error("End date must be on or after start date.");
   }
 
-  return countWorkingDays(start, end, {
-    weekendMode: "sat_sun",
-    halfDay: input.halfDay,
-    holidays: options?.holidays,
-  });
+  return leaveRequestDays(input.startDate, input.endDate, input.halfDay, options?.holidays);
 }
 
 /**

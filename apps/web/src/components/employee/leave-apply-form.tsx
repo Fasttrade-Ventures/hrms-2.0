@@ -1,33 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   AlertCircle,
   Briefcase,
   Building2,
   Calendar,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   FileMinus,
   HeartPulse,
 } from "@/components/portal/product-icons";
 
-import { applyLeave, type EmployeeActionState } from "@/app/(employee)/employee/actions";
-import {
-  HrField,
-  HrFormMessage,
-  HrGhostButton,
-  HrPrimaryButton,
-  HrSelect,
-  HrTextInput,
-} from "@/components/hr/employees/form-fields";
-import { countWorkingDays, daysToHours, hoursToDays } from "@hrms/domain";
+import { applyLeave } from "@/app/(employee)/employee/actions";
+import { ReviewedRequest } from "./time-leave";
+import { workDateLabel } from "@/lib/employee/time-display";
+import { daysToHours, hoursToDays } from "@hrms/domain";
+import { leaveRequestDays } from "@/lib/leave/request-days";
 import { findOverlappingLeave, type LeaveDateSpan } from "@/lib/leave/overlap-utils";
 import type { LeaveBalanceRow, LeaveTypeOption } from "@/lib/employee/leave";
 import type { LeaveUnits } from "@/lib/leave/units";
-
-const initialState: EmployeeActionState = {};
 
 const DEFAULT_UNITS: LeaveUnits = { country: "MY", standardDayHours: 8 };
 
@@ -37,6 +32,17 @@ function formatHours(hours: number): string {
 }
 
 type DurationMode = "full" | "half_am" | "half_pm";
+
+const modes = { full: "Full day", half_am: "Morning", half_pm: "Afternoon" } as const;
+
+function DurationIcon({ mode }: { mode: DurationMode }) {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      {mode === "full" ? <><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" /></> :
+        <><path d="M2 20h20M2 16h2m16 0h2M7 16a5 5 0 0 1 10 0M5 9l1 1m12 0 1-1M12 2v6" /><path d={mode === "half_am" ? "m9 5 3-3 3 3" : "m9 5 3 3 3-3"} /></>}
+    </svg>
+  );
+}
 
 function formatLeaveLabel(name: string): string {
   const lower = name.toLowerCase();
@@ -70,8 +76,8 @@ function getLeaveTypePriority(name: string): number {
   if (lower.includes("annual")) return 1;
   if (lower.includes("medical") || lower.includes("mc")) return 2;
   if (lower.includes("hospital")) return 3;
-  if (lower.includes("replacement")) return 4;
-  if (lower.includes("emergency")) return 5;
+  if (lower.includes("emergency")) return 4;
+  if (lower.includes("replacement")) return 5;
   if (lower.includes("unpaid")) return 99;
   return 50;
 }
@@ -84,6 +90,10 @@ export function LeaveApplyForm({
   existingRequests = [],
   holidays = [],
   units = DEFAULT_UNITS,
+  holidayNames,
+  today,
+  children,
+  calendarEnabled,
 }: {
   leaveTypes: LeaveTypeOption[];
   balances: LeaveBalanceRow[];
@@ -92,21 +102,21 @@ export function LeaveApplyForm({
   existingRequests?: LeaveDateSpan[];
   holidays?: string[];
   units?: LeaveUnits;
+  holidayNames: Record<string, string>;
+  today: string;
+  children: ReactNode;
+  calendarEnabled: boolean;
 }) {
   const isAu = units.country === "AU";
   const standardDayHours = units.standardDayHours;
   const [hoursInput, setHoursInput] = useState<string | null>(null);
-  const [state, formAction, pending] = useActionState(applyLeave, initialState);
-  const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState("");
+  const types = [...leaveTypes].sort((a, b) => getLeaveTypePriority(a.name) - getLeaveTypePriority(b.name));
+  const [selectedLeaveTypeId, setSelectedLeaveTypeId] = useState(types[0]?.id ?? "");
   const [durationMode, setDurationMode] = useState<DurationMode>("full");
   const [startDate, setStartDate] = useState(defaultStartDate);
   const [endDate, setEndDate] = useState(defaultEndDate);
-  const [todayStr, setTodayStr] = useState("");
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setTodayStr(new Date().toLocaleDateString("en-CA"));
-  }, []);
+  const [month, setMonth] = useState(defaultStartDate.slice(0, 7));
+  const [choosingEnd, setChoosingEnd] = useState(false);
 
   const selectedType = leaveTypes.find((t) => t.id === selectedLeaveTypeId);
   const requiresAttachment = selectedType?.requiresAttachment ?? false;
@@ -114,21 +124,9 @@ export function LeaveApplyForm({
   // Check if selected dates overlap with any active leave request
   const overlappingRequest = findOverlappingLeave(startDate, endDate, existingRequests);
 
-  // Calculates working days excluding Saturday & Sunday, and observed public holidays
-  const calculateWorkingDays = (start: string, end: string, isHalfDay: boolean) => {
-    if (!start || !end) return 0;
-    const sDate = new Date(`${start}T00:00:00`);
-    const eDate = new Date(`${end}T00:00:00`);
-    if (sDate > eDate) return 0;
-
-    return countWorkingDays(sDate, eDate, {
-      weekendMode: "sat_sun",
-      halfDay: isHalfDay,
-      holidays,
-    });
-  };
-
-  const workingDays = calculateWorkingDays(startDate, endDate, durationMode !== "full");
+  const half = durationMode !== "full";
+  const workingDays = startDate && endDate && startDate <= endDate
+    ? leaveRequestDays(startDate, endDate, half, holidays) : 0;
   const selectedBalance = balances.find((b) => b.leaveTypeId === selectedLeaveTypeId);
 
   // Australia enters hours. The field follows the selected dates until the employee edits it.
@@ -150,327 +148,147 @@ export function LeaveApplyForm({
     selectedBalance != null &&
     requestedDays > selectedBalance.remainingDays;
 
-  const entitlementBalances = useMemo(() => {
-    return balances
-      .filter((b) => {
-        const matchingType = leaveTypes.find((t) => t.id === b.leaveTypeId);
-        return !matchingType?.isUnpaid && !b.leaveTypeName.toLowerCase().includes("unpaid");
-      })
-      .sort(
-        (a, b) => getLeaveTypePriority(a.leaveTypeName) - getLeaveTypePriority(b.leaveTypeName),
-      );
-  }, [balances, leaveTypes]);
-
-  const gridColsClass =
-    entitlementBalances.length <= 2
-      ? "grid-cols-1 sm:grid-cols-2"
-      : entitlementBalances.length === 3
-      ? "grid-cols-1 sm:grid-cols-3"
-      : entitlementBalances.length === 4
-      ? "grid-cols-2 md:grid-cols-4"
-      : entitlementBalances.length === 5
-      ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
-      : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6";
+  const amount = (days: number) => {
+    const value = isAu ? daysToHours(days, standardDayHours) : days;
+    return `${formatHours(value)} ${isAu ? "hour" : "day"}${value === 1 ? "" : "s"}`;
+  };
+  const remaining = selectedBalance && !selectedType?.isUnpaid ? selectedBalance.remainingDays - requestedDays : null;
+  const first = new Date(`${month}-01T00:00:00Z`);
+  const offset = (first.getUTCDay() + 6) % 7;
+  const monthDate = (delta: number, day: number) => {
+    const date = new Date(first);
+    date.setUTCMonth(first.getUTCMonth() + delta, day);
+    return date.toISOString().slice(0, 10);
+  };
+  const monthLength = Number(monthDate(1, 0).slice(8));
+  const monthTitle = workDateLabel(`${month}-01`, { month: "long", year: "numeric" });
+  const monthHolidays = holidays.filter(date => date.startsWith(month)).sort();
+  const setRange = (start: string, end: string) => {
+    setStartDate(start);
+    setEndDate(end);
+    setHoursInput(null);
+    setChoosingEnd(false);
+  };
+  const warning = !selectedType ? "No leave types available. Contact HR."
+    : !startDate || !endDate ? "Select both dates."
+    : startDate > endDate ? "The end date must be on or after the start date."
+    : overlappingRequest ? "These dates overlap an existing request."
+    : !workingDays ? "Choose a range that includes a working day."
+    : isAu && !hoursValid ? `Enter up to ${formatHours(maxHours)} hours.`
+    : overBalance ? "Not enough leave remaining for these dates." : null;
 
   return (
-    <div className="space-y-6">
-      {/* Balance Chips Row */}
-      <div className={`grid ${gridColsClass} gap-3`}>
-        {entitlementBalances.map((balance, idx) => {
-          const isSelected = selectedLeaveTypeId === balance.leaveTypeId;
-          const label = formatLeaveLabel(balance.leaveTypeName);
-          const Icon = getLeaveIcon(balance.leaveTypeName);
-          const isLastAndOdd =
-            idx === entitlementBalances.length - 1 && entitlementBalances.length % 2 !== 0;
-
-          return (
-            <button
-              key={balance.leaveTypeId}
-              type="button"
-              onClick={() => setSelectedLeaveTypeId(isSelected ? "" : balance.leaveTypeId)}
-              aria-pressed={isSelected}
-              className={`group relative flex flex-col justify-between rounded-[var(--radius-xl)] p-3.5 text-left transition-all duration-200 cursor-pointer border ${
-                isSelected
-                  ? "bg-gradient-to-br from-[#1b3a28] via-[#234a2e] to-[#2d5e3a] border-transparent text-white shadow-md shadow-[#1b3a28]/20 ring-2 ring-[var(--accent-primary)] ring-offset-2 ring-offset-[var(--surface-primary)]"
-                  : "bg-[var(--surface-card)] border-[var(--border-primary)] text-[var(--foreground-primary)] shadow-[var(--shadow-card)] hover:border-[var(--border-focus)]/50 hover:-translate-y-0.5 hover:shadow-md"
-              } ${isLastAndOdd ? "col-span-2 sm:col-span-1 lg:col-span-1" : ""}`}
-            >
-              {/* Top Row: Category Label & Icon / Check indicator */}
-              <div className="flex items-center justify-between gap-1 w-full">
-                <span
-                  className={`text-[11px] font-bold uppercase tracking-wider truncate ${
-                    isSelected ? "text-emerald-200" : "text-[var(--foreground-secondary)]"
-                  }`}
-                  title={label}
-                >
-                  {label}
-                </span>
-                <div className="flex items-center shrink-0">
-                  {isSelected ? (
-                    <span className="flex items-center justify-center h-4 w-4 rounded-full bg-white/20 text-emerald-100">
-                      <Check className="h-2.5 w-2.5 stroke-[3]" />
-                    </span>
-                  ) : (
-                    <Icon className="h-3.5 w-3.5 text-[var(--foreground-muted)] group-hover:text-[var(--foreground-secondary)] transition-colors" />
-                  )}
-                </div>
-              </div>
-
-              {/* Center: Main numeric value */}
-              <div className="flex items-baseline gap-1.5 mt-2">
-                <span className="text-2xl sm:text-3xl font-bold tracking-tight">
-                  {isAu ? formatHours(daysToHours(balance.remainingDays, standardDayHours)) : balance.remainingDays}
-                </span>
-                <span
-                  className={`text-xs font-medium ${
-                    isSelected ? "text-emerald-200/90" : "text-[var(--foreground-muted)]"
-                  }`}
-                >
-                  {isAu ? "hours" : "days"}
-                </span>
-              </div>
-
-              {/* Bottom: Context info */}
-              <div className="mt-1 flex items-center justify-between text-[10px] w-full">
-                {balance.pendingDays > 0 ? (
-                  <span className={isSelected ? "text-amber-300 font-medium" : "text-amber-600 font-medium"}>
-                    {isAu ? formatHours(daysToHours(balance.pendingDays, standardDayHours)) : balance.pendingDays} pending
-                  </span>
-                ) : balance.entitlementDays > 0 ? (
-                  <span className={isSelected ? "text-emerald-200/70" : "text-[var(--foreground-muted)]"}>
-                    of {isAu ? formatHours(daysToHours(balance.entitlementDays, standardDayHours)) : balance.entitlementDays} total
-                  </span>
-                ) : (
-                  <span className={isSelected ? "text-emerald-200/70" : "text-[var(--foreground-muted)]"}>
-                    Earned credit
-                  </span>
-                )}
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* New Application Form */}
-      <form
-        action={formAction}
-        className="space-y-5 rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] p-5 shadow-[var(--shadow-card)]"
-      >
-        <div>
-          <h2 className="text-base font-semibold text-[var(--foreground-primary)]">New Application</h2>
+    <>
+      <ReviewedRequest action={applyLeave} title="leave" disabled={Boolean(warning)}
+        reasonPrefix={half ? `[${modes[durationMode]} half-day]` : ""}
+        summary={<p>{selectedType?.name} · {amount(requestedDays)}<br />
+          {startDate && workDateLabel(startDate, { dateStyle: "medium" })}
+          {endDate && endDate !== startDate && ` – ${workDateLabel(endDate, { dateStyle: "medium" })}`}</p>}>
+        <div className="tl-field" role="group" aria-label="Leave type">
+          Leave type
+          <input type="hidden" name="leaveTypeId" value={selectedLeaveTypeId} />
+          <div className="tl-types">
+            {types.map(type => {
+              const Icon = getLeaveIcon(type.name);
+              const selected = type.id === selectedLeaveTypeId;
+              const balance = balances.find(row => row.leaveTypeId === type.id);
+              return (
+                <button key={type.id} type="button" title={type.name} aria-pressed={selected}
+                  onClick={() => setSelectedLeaveTypeId(type.id)}>
+                  <Icon />
+                  <span>{formatLeaveLabel(type.name)}</span>
+                  <small>{type.isUnpaid ? "Unpaid leave" : balance ? `${amount(balance.remainingDays)} left` : "No balance set"}</small>
+                  {selected && <Check className="tl-check" />}
+                </button>
+              );
+            })}
+          </div>
         </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
-          <HrField id="leaveTypeId" label="Leave Type">
-            <HrSelect
-              value={selectedLeaveTypeId}
-              onChange={(e) => setSelectedLeaveTypeId(e.target.value)}
-              id="leaveTypeId"
-              name="leaveTypeId"
-              required
-            >
-              <option disabled value="">
-                Select Leave Type
-              </option>
-              {leaveTypes.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.name}
-                  {type.isUnpaid ? " (Unpaid)" : ""}
-                </option>
+        {!isAu && (
+          <div className="tl-field" role="group" aria-label="Duration">
+            Duration
+            <div className="tl-choice">
+              {(Object.keys(modes) as DurationMode[]).map(mode => (
+                <button key={mode} type="button" aria-pressed={durationMode === mode} onClick={() => {
+                  setDurationMode(mode);
+                  setChoosingEnd(false);
+                  if (mode !== "full") setEndDate(startDate);
+                }}><DurationIcon mode={mode} />{modes[mode]}</button>
               ))}
-            </HrSelect>
-          </HrField>
-
-          {/* Australia: hours. Malaysia: full / half day. */}
-          {isAu ? (
-            <HrField id="hours" label={`Hours (${standardDayHours} hours = 1 day)`}>
-              <HrTextInput
-                id="hours"
-                name="hours"
-                inputMode="decimal"
-                min="0.1"
-                max={maxHours > 0 ? String(maxHours) : undefined}
-                required
-                step="0.1"
-                type="number"
-                value={hoursValue}
-                onChange={(e) => setHoursInput(e.target.value)}
-              />
-              <input type="hidden" name="halfDay" value="false" />
-            </HrField>
-          ) : (
-          <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-semibold text-[var(--foreground-secondary)]">Duration</label>
-            <div className="grid grid-cols-3 gap-2">
-              {(["full", "half_am", "half_pm"] as const).map((mode) => {
-                const label = mode === "full" ? "Full Day" : mode === "half_am" ? "Half AM" : "Half PM";
-                const isSelected = durationMode === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setDurationMode(mode)}
-                    className={`h-9 rounded-lg border text-xs font-semibold flex items-center justify-center transition ${
-                      isSelected
-                        ? "bg-[var(--accent-primary)] border-transparent text-white shadow-sm"
-                        : "bg-[var(--surface-muted)] border-[var(--border-primary)] text-[var(--foreground-secondary)] hover:bg-[var(--surface-hover)]"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
             </div>
-            <input type="hidden" name="halfDay" value={durationMode !== "full" ? "true" : "false"} />
+            {half && <input type="hidden" name="halfDay" value="on" />}
           </div>
-          )}
-
-          <HrField id="startDate" label="From">
-            <HrTextInput
-              value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value);
-                if (durationMode !== "full") {
-                  setEndDate(e.target.value);
-                }
-              }}
-              id="startDate"
-              name="startDate"
-              required
-              type="date"
-            />
-          </HrField>
-
-          <HrField id="endDate" label="To">
-            <HrTextInput
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              id="endDate"
-              name="endDate"
-              required
-              type="date"
-              min={startDate || undefined}
-              disabled={durationMode !== "full"}
-            />
-          </HrField>
+        )}
+        <div className="tl-split">
+          <label className="tl-field">From
+            <input type="date" required name="startDate" id="startDate" value={startDate} onChange={e => {
+              const date = e.target.value;
+              if (date) setMonth(date.slice(0, 7));
+              setRange(date, half || endDate === startDate || date > endDate ? date : endDate);
+            }} />
+          </label>
+          <label className="tl-field">To
+            <input type="date" required name="endDate" id="endDate" value={endDate} min={startDate} disabled={half} onChange={e => {
+              if (e.target.value) setMonth(e.target.value.slice(0, 7));
+              setRange(startDate, e.target.value);
+            }} />
+          </label>
+          {half && <input type="hidden" name="endDate" value={startDate} />}
         </div>
-
-        {todayStr && startDate && startDate < todayStr ? (
-          <p className="text-xs text-muted-foreground">
-            These dates are already past. Submit the leave anyway and your manager can still approve it.
-          </p>
-        ) : null}
-
-        {startDate && endDate && workingDays === 0 && (
-          <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-            Selected dates fall entirely on non-working days (weekends or observed public holidays).
-          </p>
-        )}
-
-        {isAu && workingDays > 0 && hoursValue !== "" && !hoursValid && (
-          <p className="text-xs text-amber-600 dark:text-amber-400 font-medium">
-            Enter hours between 0.1 and {formatHours(maxHours)} for these dates.
-          </p>
-        )}
-
-        {requiresAttachment && (
-          <div className="space-y-1 sm:col-span-2">
-            <HrField id="file" label="Supporting Document (Medical Certificate, etc.)">
-              <input
-                ref={fileInputRef}
-                accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
-                className="block w-full text-xs text-[var(--foreground-muted)] file:mr-3 file:rounded-[var(--radius-md)] file:border-0 file:bg-[var(--accent-primary)] file:px-3 file:py-2 file:text-xs file:font-medium file:text-white hover:file:opacity-90 file:cursor-pointer cursor-pointer rounded-[var(--radius-md)] border border-[var(--border-primary)] bg-[var(--surface-muted)] p-1.5 focus:outline-hidden focus:ring-1 focus:ring-[var(--border-focus)]"
-                id="file"
-                name="file"
-                required
-                type="file"
-              />
-            </HrField>
-            <p className="text-[11px] text-[var(--foreground-muted)] pl-0.5">
-              Upload a clear copy of your MC or supporting document (PDF, PNG, JPG, DOC, DOCX up to 10 MB).
-            </p>
-          </div>
-        )}
-
-        <HrField id="reason" label="Reason">
-          <HrTextInput id="reason" name="reason" placeholder="Optional" />
-        </HrField>
-
-        {startDate && endDate && (
-          <div className="rounded-lg bg-[var(--surface-accent-soft)] p-3 px-3.5 flex justify-between items-center text-xs font-semibold text-[var(--accent-primary)]">
-            {isAu ? (
-              <>
-                <span>Leave Hours</span>
-                <span>{hoursValid ? formatHours(enteredHours) : "0"} Hour{hoursValid && enteredHours === 1 ? "" : "s"}</span>
-              </>
-            ) : (
-              <>
-                <span>Calculated Working Days</span>
-                <span>{workingDays} Day{workingDays === 1 ? "" : "s"}</span>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Overlap Conflict Notice */}
-        {overlappingRequest && (
-          <div className="rounded-[var(--radius-lg)] border border-[var(--border-primary)] bg-[var(--surface-muted)] p-4 text-xs">
-            <div className="space-y-1.5">
-              <p className="font-semibold text-[var(--foreground-primary)]">
-                Leave already requested for these dates
-              </p>
-              <p className="text-[var(--foreground-secondary)] leading-relaxed">
-                You already have a <span className="font-medium capitalize">{overlappingRequest.status}</span> {overlappingRequest.leaveTypeName ?? "leave"} request covering {overlappingRequest.startDate} to {overlappingRequest.endDate}. Cancel that request first to apply for these dates.
-              </p>
-              {overlappingRequest.id && (
-                <div className="pt-1">
-                  <Link
-                    href={`/employee/leave/${overlappingRequest.id}`}
-                    className="font-medium text-[var(--accent-primary)] hover:underline inline-flex items-center"
-                  >
-                    View existing request
-                  </Link>
-                </div>
-              )}
+        {isAu && <label className="tl-field">Leave hours
+          <input name="hours" type="number" step="0.01" min="0.01" max={maxHours} required value={hoursValue} onChange={e => setHoursInput(e.target.value)} />
+        </label>}
+        <div className="tl-calc" aria-live="polite">
+          <Calendar className="text-[var(--green)]" />
+          <span><b>{amount(requestedDays)} requested</b><small>Weekends and public holidays excluded.</small></span>
+          {remaining !== null && !overBalance && <strong>{amount(remaining)} left</strong>}
+        </div>
+        {warning && <p className="tl-error" role="alert">{warning}{" "}
+          {overlappingRequest?.id && <Link className="underline" href={`/employee/leave/${overlappingRequest.id}`}>View request</Link>}
+        </p>}
+        {startDate && startDate < today && <small>This is a backdated leave request.</small>}
+        {requiresAttachment && <label className="tl-field">Supporting document (required)
+          <input type="file" name="file" key={selectedLeaveTypeId} required accept="image/*,.pdf" />
+        </label>}
+      </ReviewedRequest>
+      <aside className="tl-rail">
+        <section className="tl-card tl-calendar">
+          <div className="tl-head">
+            <h2>{calendarEnabled ? <Link href="/employee/calendar" className="hover:underline">{monthTitle}</Link> : monthTitle}</h2>
+            <div className="tl-actions">
+              <button type="button" aria-label="Previous month" onClick={() => setMonth(monthDate(-1, 1).slice(0, 7))}><ChevronLeft /></button>
+              <button type="button" aria-label="Next month" onClick={() => setMonth(monthDate(1, 1).slice(0, 7))}><ChevronRight /></button>
             </div>
           </div>
-        )}
-
-        {overBalance ? (
-          <p className="text-xs font-medium text-destructive">
-            {isAu
-              ? `Insufficient balance. Remaining: ${formatHours(daysToHours(selectedBalance?.remainingDays ?? 0, standardDayHours))} hour(s).`
-              : `Insufficient balance. Remaining: ${selectedBalance?.remainingDays ?? 0} day(s).`}
-          </p>
-        ) : null}
-
-        <HrFormMessage error={state.error} success={state.success} />
-
-        <div className="flex gap-3">
-          <HrPrimaryButton
-            disabled={pending || overBalance || Boolean(overlappingRequest) || (isAu && !hoursValid)}
-            type="submit"
-          >
-            {pending ? "Submitting..." : "Submit Leave Request"}
-          </HrPrimaryButton>
-          <HrGhostButton
-            disabled={pending}
-            type="button"
-            onClick={() => {
-              setSelectedLeaveTypeId("");
-              setDurationMode("full");
-              setHoursInput(null);
-              setStartDate(defaultStartDate);
-              setEndDate(defaultEndDate);
-              if (fileInputRef.current) {
-                fileInputRef.current.value = "";
-              }
-            }}
-          >
-            Clear
-          </HrGhostButton>
-        </div>
-      </form>
-    </div>
+          <div className="tl-month">
+            {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map(label => <small key={label}>{label}</small>)}
+            {Array.from({ length: monthLength }, (_, i) => {
+              const date = monthDate(0, i + 1);
+              const holiday = monthHolidays.includes(date);
+              return (
+                <button key={date} type="button" style={!i ? { gridColumnStart: offset + 1 } : undefined}
+                  aria-pressed={Boolean(startDate && date >= startDate && date <= endDate)}
+                  aria-current={today === date ? "date" : undefined}
+                  aria-label={`${workDateLabel(date, { dateStyle: "full" })}${holiday ? `, ${holidayNames[date] ?? "Public holiday"}` : ""}`}
+                  data-weekend={(offset + i) % 7 >= 5} data-holiday={holiday}
+                  onClick={() => {
+                    if (choosingEnd && date >= startDate) setRange(startDate, date);
+                    else {
+                      setRange(date, date);
+                      setChoosingEnd(!half);
+                    }
+                  }}>{i + 1}</button>
+              );
+            })}
+          </div>
+          {monthHolidays.length > 0 && <div className="mt-4 space-y-1 border-t border-[var(--line)] pt-4">
+            {monthHolidays.map(date => <p className="tl-row text-[13px]" key={date}>
+              <span className="size-2 shrink-0 rounded-full bg-amber-500" />{workDateLabel(date)} · {holidayNames[date] ?? "Public holiday"}
+            </p>)}
+          </div>}
+        </section>
+        {children}
+      </aside>
+    </>
   );
 }

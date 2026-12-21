@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
 import { EmployeeMobileNav } from "@/components/employee/employee-mobile-nav";
+import { EmployeePageSearch } from "@/components/employee/employee-page-search";
+import { ChevronRight } from "@/components/portal/product-icons";
 import { HrMobileNav } from "@/components/hr/hr-mobile-nav";
 import { ManagerMobileNav } from "@/components/manager/manager-mobile-nav";
 import { OrganizationSwitcher, type OrgSwitcherOption } from "@/components/portal/organization-switcher";
@@ -67,6 +69,8 @@ export function PortalShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const employee = portal === "Employee";
+  const headerHasBreadcrumb = employee && /^\/employee\/(dashboard|attendance|schedule|leave|overtime|claims|payslips|documents|announcements(?:\/[^/]+)?|calendar)$/.test(pathname);
   const sections = navSections ?? getPortalNavSections(portal);
   const portalLabel = getPortalLabel(portal);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -78,7 +82,7 @@ export function PortalShell({
   const todayLabel = formatPortalDate(today, country);
 
   return (
-    <div className="portal-theme flex h-dvh overflow-hidden bg-[var(--surface-primary)]">
+    <div className="portal-theme flex h-dvh overflow-hidden bg-[var(--surface-primary)]" data-employee={employee || undefined}>
       <a
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-[var(--surface-card)] focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--foreground-primary)] focus:shadow-[var(--shadow-elevated)]"
         href="#portal-main"
@@ -112,33 +116,42 @@ export function PortalShell({
         </div>
 
         <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-4">
-          {sections.map((section) => (
-            <div className="space-y-0.5" key={section.label ?? section.items[0]?.href}>
-              {section.label ? (
-                <p className="px-3 pb-0.5 pt-3 text-[11px] font-medium text-[var(--foreground-muted)] first:pt-1">
-                  {section.label}
-                </p>
-              ) : null}
-              {section.items.map((item) => (
-                <PortalNavGroup
-                  item={item}
-                  key={item.href}
-                  onNavigate={() => setMobileOpen(false)}
-                  pathname={pathname}
-                />
-              ))}
-            </div>
-          ))}
+          {sections.map((section) => {
+            const links = section.items.map((item) => (
+              <PortalNavGroup item={item} key={item.href} onNavigate={() => setMobileOpen(false)} pathname={pathname} />
+            ));
+            if (employee && section.label === "More") {
+              return (
+                <details key="more" className="group" open={section.items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))}>
+                  <summary className="flex h-11 cursor-pointer list-none items-center gap-3 rounded-lg px-3 text-sm font-medium text-[var(--foreground-secondary)] hover:bg-[var(--surface-muted)]">
+                    <span aria-hidden className="w-[18px] text-center leading-none">•••</span> More
+                    <ChevronRight className="ml-auto size-4 rotate-90 group-open:-rotate-90" />
+                  </summary>
+                  {links}
+                </details>
+              );
+            }
+            return (
+              <div className="space-y-0.5" key={section.label ?? section.items[0]?.href}>
+                {section.label ? (
+                  <p className="px-3 pb-0.5 pt-3 text-[11px] font-medium text-[var(--foreground-muted)] first:pt-1">
+                    {section.label}
+                  </p>
+                ) : null}
+                {links}
+              </div>
+            );
+          })}
         </nav>
 
-        <div className="shrink-0 border-t border-[var(--border-primary)] pt-3">
+        {!employee && <div className="shrink-0 border-t border-[var(--border-primary)] pt-3">
           <PortalSidebarUserBlock
             email={user?.email}
             muted={sidebarUserMuted}
             name={user?.fullName}
             roleHint={roleHint(portal)}
           />
-        </div>
+        </div>}
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -150,7 +163,12 @@ export function PortalShell({
                   <PortalBrand />
                 </div>
                 <div className="hidden lg:block">
-                  <p className="text-lg font-semibold text-[var(--foreground-primary)]">{currentPage}</p>
+                  {employee ? (
+                    <p className="flex items-center gap-3 text-sm text-[var(--foreground-muted)]">
+                      Employee <ChevronRight className="size-4" />
+                      <span className="font-medium text-[var(--foreground-primary)]">{currentPage}</span>
+                    </p>
+                  ) : <p className="text-lg font-semibold text-[var(--foreground-primary)]">{currentPage}</p>}
                   {pageSubtitle ? (
                     <p className="text-xs text-[var(--foreground-muted)]">{pageSubtitle}</p>
                   ) : null}
@@ -175,19 +193,22 @@ export function PortalShell({
               </>
             )}
           </div>
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className={`flex items-center sm:gap-4 ${employee ? "gap-0" : "gap-3"}`}>
             {orgSwitcher ? (
               <OrganizationSwitcher
                 activeOrganizationId={orgSwitcher.activeOrganizationId}
                 options={orgSwitcher.options}
               />
             ) : null}
-            <p className="hidden text-[13px] text-[var(--foreground-muted)] md:block">{todayLabel}</p>
+            {employee ? <EmployeePageSearch sections={sections} /> : (
+              <p className="hidden text-[13px] text-[var(--foreground-muted)] md:block">{todayLabel}</p>
+            )}
             <PortalBellButton href={notificationsHref(portal)} unreadCount={unreadNotificationCount} />
             <PortalAccountMenu
               email={user?.email}
               integrationsHref={integrationsHref}
               name={user?.fullName}
+              subtitle={employee ? "Employee" : undefined}
               profileHref={getPortalProfileHref(portal)}
               settingsHref={getPortalSettingsHref(portal)}
             />
@@ -205,7 +226,7 @@ export function PortalShell({
           tabIndex={-1}
         >
           <div className={portal === "HR Administrator" ? "min-w-0 w-full" : "min-w-0 w-full px-4 py-6 sm:px-6 sm:py-6 lg:px-8"}>
-            {crumbs.length > 0 ? (
+            {!headerHasBreadcrumb && crumbs.length > 0 ? (
               <nav aria-label="Breadcrumb" className="mb-4">
                 <ol className="flex flex-wrap items-center gap-1 text-xs text-[var(--foreground-muted)]">
                   {crumbs.map((crumb, index) => (

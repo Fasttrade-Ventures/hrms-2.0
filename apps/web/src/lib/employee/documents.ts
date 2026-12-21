@@ -18,9 +18,10 @@ export type MyDocumentRow = {
 };
 
 export type MyDocumentComplianceSummary = {
+  total: number;
   missing: number;
   expiring: number;
-  uploadableTypes: Array<{ id: string; name: string; requiresExpiry: boolean }>;
+  uploadableTypes: Array<{ id: string; name: string; requiresExpiry: boolean; status: "missing" | "expired" }>;
 };
 
 export async function listMyDocuments(): Promise<MyDocumentRow[]> {
@@ -116,7 +117,7 @@ export async function getMyDocumentComplianceSummary(): Promise<MyDocumentCompli
 
   let missing = 0;
   let expiring = 0;
-  const uploadableTypes: Array<{ id: string; name: string; requiresExpiry: boolean }> = [];
+  const uploadableTypes: MyDocumentComplianceSummary["uploadableTypes"] = [];
 
   for (const required of requiredResult.data ?? []) {
     const latest = docs.find((doc) => documentTypesMatch(doc.document_type, required.name));
@@ -132,6 +133,7 @@ export async function getMyDocumentComplianceSummary(): Promise<MyDocumentCompli
     if (status === "missing" || status === "expired") {
       missing += 1;
       uploadableTypes.push({
+        status,
         id: required.id,
         name: required.name,
         requiresExpiry: required.requires_expiry,
@@ -141,5 +143,5 @@ export async function getMyDocumentComplianceSummary(): Promise<MyDocumentCompli
     }
   }
 
-  return { missing, expiring, uploadableTypes };
+  return { total: requiredResult.data?.length ?? 0, missing, expiring, uploadableTypes };
 }

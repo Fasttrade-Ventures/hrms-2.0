@@ -10,8 +10,10 @@ import { formatMoney } from "@/lib/money";
 
 export default async function PayslipDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ itemId: string }>;
+  searchParams: Promise<{ hidden?: string }>;
 }) {
   await requireModule("payroll");
   const { itemId } = await params;
@@ -22,18 +24,27 @@ export default async function PayslipDetailPage({
   }
 
   const showStatutory = payslip.country === "MY";
-  const money = (amount: number) => formatMoney(amount, payslip.currency);
+  const hidden = (await searchParams).hidden === "1";
+  const money = (amount: number) => hidden ? "••••••" : formatMoney(amount, payslip.currency);
 
   return (
     <div className="space-y-6">
       <PortalPageHeader
         actions={
-          <Link
-            className="inline-flex h-11 items-center border border-[var(--border-primary)] px-5 text-sm font-medium hover:bg-[var(--surface-muted)]"
-            href="/employee/payslips"
-          >
-            Back to payslips
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              className="inline-flex h-11 items-center px-4 text-sm font-medium text-[var(--accent-primary)]"
+              replace scroll={false} href={`/employee/payslips/${itemId}${hidden ? "" : "?hidden=1"}`}
+            >
+              {hidden ? "Show amounts" : "Hide amounts"}
+            </Link>
+            <Link
+              className="inline-flex h-11 items-center border border-[var(--border-primary)] px-5 text-sm font-medium hover:bg-[var(--surface-muted)]"
+              href={hidden ? "/employee/payslips?hidden=1" : "/employee/payslips"}
+            >
+              Back to payslips
+            </Link>
+          </div>
         }
         description="Payslip summary from locked payroll."
         title={payslip.periodLabel}

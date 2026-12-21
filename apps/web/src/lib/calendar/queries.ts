@@ -274,6 +274,23 @@ export async function getEmployeeBranchContext(employeeId: string): Promise<Empl
   };
 }
 
+/** Display names for the employee's branch and organization-wide holidays only. */
+export async function employeeHolidayNames(
+  organizationId: string,
+  employeeId: string,
+  rangeStart: string,
+  rangeEnd: string,
+): Promise<Record<string, string>> {
+  const { branchId } = await getEmployeeBranchContext(employeeId);
+  const events = await fetchHolidays({ organizationId, branchId, rangeStart, rangeEnd });
+  const names: Record<string, string> = {};
+  for (const event of events) {
+    if (event.branchId && event.branchId !== branchId) continue;
+    names[event.date] = [names[event.date], event.title].filter(Boolean).join(" · ");
+  }
+  return names;
+}
+
 export async function listEmployeeCalendarDays(input: {
   organizationId: string;
   employeeId: string;

@@ -108,6 +108,60 @@
   --ring: var(--accent-primary);
 }
 
+.portal-theme[data-employee] {
+  --surface-primary: #f7f8f5;
+  --surface-muted: #f0f5ee;
+  --surface-accent-soft: #e8f1e8;
+  --foreground-primary: #1b3529;
+  --foreground-secondary: #46564e;
+  --foreground-muted: #56685e;
+  --border-primary: #e3e7e1;
+}
+
+.portal-theme[data-employee] > aside {
+  width: 232px;
+  padding-top: 0;
+}
+
+/* The phone menu replaces the desktop sidebar, including its tab stops. */
+@media (width < 64rem) {
+  .portal-theme[data-employee] > aside {
+    display: none;
+  }
+}
+
+.portal-theme[data-employee] > aside > div:first-child {
+  height: 75px;
+  margin-bottom: 16px;
+  padding-inline: 4px;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.portal-theme[data-employee] > aside nav a {
+  height: 44px;
+  gap: 13px;
+  border-radius: 9px;
+}
+
+.portal-theme[data-employee] > aside nav p {
+  padding-block: 16px 7px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+@media (min-width: 64rem) {
+  .portal-theme[data-employee] > div > header {
+    height: 75px;
+  }
+}
+
+@media (max-width: 23rem) {
+  .portal-theme[data-employee] > div > header {
+    padding-inline: 6px;
+  }
+}
+
 body {
   background: var(--surface-primary);
   color: var(--foreground-primary);

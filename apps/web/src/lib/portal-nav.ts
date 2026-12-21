@@ -204,23 +204,19 @@ export function getPortalNavSectionsForEntitlements(
 
 const employeeNav: PortalNavSection[] = [
   {
-    items: [{ href: "/employee/dashboard", label: "Dashboard", icon: "dashboard" }],
+    items: [{ href: "/employee/dashboard", label: "Home", icon: "dashboard" }],
   },
   {
     label: "Time & leave",
     items: [
-      { href: "/employee/leave", label: "Leave", icon: "leave" },
       { href: "/employee/attendance", label: "Attendance", icon: "attendance" },
-      { href: "/employee/schedule", label: "My Schedule", icon: "timesheet" },
-      { href: "/employee/manual-attendance", label: "Manual Attendance", icon: "manual-attendance" },
-      { href: "/employee/report-late", label: "Report Late", icon: "report-late" },
-      { href: "/employee/timesheet", label: "Timesheet", icon: "timesheet" },
+      { href: "/employee/schedule", label: "My schedule", icon: "calendar" },
+      { href: "/employee/leave", label: "Leave", icon: "leave" },
       { href: "/employee/overtime", label: "Overtime", icon: "overtime" },
-      { href: "/employee/replacement-credit", label: "Replacement Credit", icon: "replacement-credit" },
     ],
   },
   {
-    label: "Pay & claims",
+    label: "Pay & expenses",
     items: [
       { href: "/employee/claims", label: "Claims", icon: "claims" },
       { href: "/employee/payslips", label: "Payslips", icon: "payslips" },
@@ -230,10 +226,19 @@ const employeeNav: PortalNavSection[] = [
     label: "Workplace",
     items: [
       { href: "/employee/documents", label: "Documents", icon: "documents" },
+      { href: "/employee/announcements", label: "Announcements", icon: "announcements" },
+      { href: "/employee/calendar", label: "Calendar", icon: "calendar" },
+    ],
+  },
+  {
+    label: "More",
+    items: [
+      { href: "/employee/manual-attendance", label: "Manual attendance", icon: "manual-attendance" },
+      { href: "/employee/report-late", label: "Report late", icon: "report-late" },
+      { href: "/employee/timesheet", label: "Timesheet", icon: "timesheet" },
+      { href: "/employee/replacement-credit", label: "Replacement credit", icon: "replacement-credit" },
       { href: "/employee/policies", label: "Policies", icon: "documents" },
       { href: "/employee/benefits", label: "Benefits", icon: "documents" },
-      { href: "/employee/calendar", label: "Calendar", icon: "calendar" },
-      { href: "/employee/announcements", label: "Announcements", icon: "announcements" },
       { href: "/employee/assets", label: "My assets", icon: "assets" },
       { href: "/employee/performance", label: "Performance", icon: "performance" },
       { href: "/employee/pulse", label: "Pulse", icon: "performance" },

@@ -9,12 +9,14 @@ import { PortalAvatar } from "@/components/portal/portal-primitives";
 export function PortalAccountMenu({
   name,
   email,
+  subtitle,
   profileHref,
   settingsHref,
   integrationsHref,
 }: {
   name?: string;
   email?: string;
+  subtitle?: string;
   profileHref: string;
   settingsHref: string;
   integrationsHref?: string;
@@ -48,6 +50,7 @@ export function PortalAccountMenu({
   return (
     <div className="relative" ref={rootRef}>
       <button
+        aria-label={`Account menu for ${displayName}`}
         aria-expanded={open}
         aria-haspopup="menu"
         className="flex items-center gap-2 rounded-[var(--radius-md)] px-2 py-1 transition-colors hover:bg-[var(--surface-muted)]"
@@ -56,8 +59,8 @@ export function PortalAccountMenu({
       >
         <PortalAvatar email={email} name={name} />
         <span className="hidden text-left sm:block">
-          <span className="block text-sm font-medium text-[var(--foreground-primary)]">{displayName}</span>
-          {email ? <span className="block text-xs text-[var(--foreground-muted)]">{email}</span> : null}
+          <span className="block max-w-44 truncate text-sm font-medium text-[var(--foreground-primary)]">{displayName}</span>
+          {subtitle || email ? <span className="block text-xs text-[var(--foreground-muted)]">{subtitle ?? email}</span> : null}
         </span>
         <svg
           aria-hidden

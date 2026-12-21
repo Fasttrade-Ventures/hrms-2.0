@@ -1,8 +1,4 @@
-import { EmptyState } from "@hrms/ui";
-
-import { AnnouncementList } from "@/components/announcements/announcement-list";
-import { PortalIcon } from "@/components/portal/portal-icons";
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
+import { EmployeeAnnouncements } from "@/components/employee/employee-announcements";
 import {
   getAnnouncementViewer,
   listVisibleAnnouncements,
@@ -25,23 +21,5 @@ export default async function Page() {
   const items = announcements.map((announcement) =>
     toAnnouncementListItem(announcement, { isRead: readIds.has(announcement.id) }),
   );
-
-  return (
-    <div className="space-y-6">
-      <PortalPageHeader description="Company announcements and updates." title="Announcements" />
-      <p className="text-sm text-muted-foreground">
-        All announcements stay here after you read them. Open one to mark it as read.
-      </p>
-
-      {items.length === 0 ? (
-        <EmptyState
-          description="Announcements from HR will appear here."
-          icon={<PortalIcon name="announcements" className="h-6 w-6" />}
-          title="No announcements yet"
-        />
-      ) : (
-        <AnnouncementList basePath="/employee/announcements" items={items} />
-      )}
-    </div>
-  );
+  return <EmployeeAnnouncements items={items} />;
 }

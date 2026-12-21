@@ -69,8 +69,10 @@ test.describe("Employee Portal E2E Journeys", () => {
     console.log(`Applying leave from ${startStr} to ${endStr}...`);
     await page.locator("input#startDate").fill(startStr);
     await page.locator("input#endDate").fill(endStr);
-    await page.locator("input#reason").fill("Annual break - E2E Test");
+    await page.locator("#reason").fill("Annual break - E2E Test");
 
+    await page.getByRole("button", { name: "Review request" }).click();
+    await expect(page.getByRole("dialog", { name: "Review leave" })).toBeVisible();
     await page.getByRole("button", { name: "Submit Leave Request" }).click();
 
     // ----------------------------------------------------

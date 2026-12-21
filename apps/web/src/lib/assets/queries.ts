@@ -319,7 +319,7 @@ export async function listMyAssets(): Promise<MyAssetRow[]> {
   const { data: assignments, error } = await supabase
     .from("asset_assignments")
     .select(
-      "id, assigned_at, acknowledged_at, assets(id, name, serial_number, asset_categories(name)), asset_requests(id)",
+      "id, assigned_at, acknowledged_at, assets(id, name, serial_number, asset_categories(name)), asset_requests(status)",
     )
     .eq("organization_id", organizationId)
     .eq("employee_id", employeeId)
@@ -344,7 +344,7 @@ export async function listMyAssets(): Promise<MyAssetRow[]> {
       serialNumber: asset?.serial_number ?? null,
       assignedAt: row.assigned_at,
       acknowledgedAt: row.acknowledged_at,
-      hasOpenRequest: requests.length > 0,
+      hasOpenRequest: requests.some(request => request.status === "open"),
     };
   });
 }
@@ -359,7 +359,7 @@ export async function getMyAssetDetail(assetId: string): Promise<MyAssetDetail |
       `id, assigned_at, acknowledged_at, notes,
        assets(id, name, serial_number, condition, warranty_expires_on, custom_values, notes,
               asset_categories(name, field_schema)),
-       asset_requests(id)`,
+       asset_requests(status)`,
     )
     .eq("organization_id", organizationId)
     .eq("employee_id", employeeId)
@@ -383,7 +383,7 @@ export async function getMyAssetDetail(assetId: string): Promise<MyAssetDetail |
     serialNumber: asset.serial_number,
     assignedAt: assignment.assigned_at,
     acknowledgedAt: assignment.acknowledged_at,
-    hasOpenRequest: requests.length > 0,
+    hasOpenRequest: requests.some(request => request.status === "open"),
     condition: asset.condition,
     warrantyExpiresOn: asset.warranty_expires_on,
     customValues: (asset.custom_values ?? {}) as Record<string, unknown>,

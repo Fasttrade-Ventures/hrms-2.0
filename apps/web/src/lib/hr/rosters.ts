@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
+import { orgLocalDateString } from "@/lib/datetime/org-timezone";
 
 
 export type RosterEntryRow = {
@@ -95,11 +96,10 @@ export async function listRosterWeek(input: {
   return { weekStart, weekDates, entries: mapped };
 }
 
-export async function listEmployeeRosterSchedule(days = 14): Promise<RosterEntryRow[]> {
+export async function listEmployeeRosterSchedule(days = 14, start = orgLocalDateString()): Promise<RosterEntryRow[]> {
   const { requireEmployeeContext } = await import("@/lib/employee/leave");
   const { employeeId, organizationId } = await requireEmployeeContext();
   const supabase = await createClient();
-  const start = new Date().toISOString().slice(0, 10);
   const end = addDays(start, days - 1);
 
   const { data, error } = await supabase

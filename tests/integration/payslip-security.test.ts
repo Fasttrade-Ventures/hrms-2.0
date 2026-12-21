@@ -89,6 +89,11 @@ describe("payslip access security", () => {
           id: "item-1",
           gross_pay: 5000,
           net_pay: 4200,
+          epf_employee: 550,
+          socso_employee: 24.75,
+          eis_employee: 9.90,
+          pcb: 190.35,
+          lindung_employee: 5,
           payroll_payruns: {
             period_year: 2026,
             period_month: 7,
@@ -105,6 +110,15 @@ describe("payslip access security", () => {
       expect(result).toHaveLength(1);
       expect(result[0]!.id).toBe("item-1");
       expect(result[0]!.status).toBe("locked");
+      expect(result[0]!.totalDeductions).toBe(800);
+      expect(result[0]!.deductions).toEqual([
+        { label: "Employee EPF", amount: 550 },
+        { label: "SOCSO", amount: 24.75 },
+        { label: "EIS", amount: 9.90 },
+        { label: "PCB (income tax)", amount: 190.35 },
+        { label: "Lindung", amount: 5 },
+        { label: "Other adjustments", amount: 20 },
+      ]);
 
       // Verify DB query constraints (country lookup may add a second query)
       const query = queries.find((entry) => entry.tableName === "payroll_payrun_items");

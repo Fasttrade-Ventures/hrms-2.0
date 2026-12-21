@@ -1,5 +1,4 @@
 import { EmployeeDocumentsView } from "@/components/employee/employee-documents-view";
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { getMyDocumentComplianceSummary, listMyDocuments } from "@/lib/employee/documents";
 import { requireModule } from "@/lib/entitlements";
 
@@ -15,10 +14,5 @@ export default async function Page({ searchParams }: PageProps) {
     getMyDocumentComplianceSummary(),
   ]);
 
-  return (
-    <div className="space-y-6">
-      <PortalPageHeader description="Your HR documents and required uploads." title="Documents" />
-      <EmployeeDocumentsView defaultType={type} documents={documents} summary={summary} />
-    </div>
-  );
+  return <EmployeeDocumentsView key={type} defaultType={type} documents={documents} summary={summary} />;
 }

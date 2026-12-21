@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useState, startTransition } from "react";
-import { Check, Loader2, MapPinOff } from "@/components/portal/product-icons";
+import { Check, Clock, Loader2, MapPinOff } from "@/components/portal/product-icons";
+import type { EmployeeShift } from "@/lib/attendance/shift";
 import { employeeClockIn, employeeClockOut, type EmployeeActionState } from "@/app/(employee)/employee/actions";
 
 import type { GeofenceConfig } from "@/lib/attendance/geofence";
@@ -12,13 +13,24 @@ type LocationState = "idle" | "loading" | "ready" | "denied" | "unsupported";
 
 const initialClockState: EmployeeActionState = {};
 
+function shiftTime(time: string) {
+  const hours = Number(time.slice(0, 2));
+  return `${hours % 12 || 12}:${time.slice(3, 5)} ${hours < 12 ? "AM" : "PM"}`;
+}
+
+const clockButton = "flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-[var(--accent-primary)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[var(--accent-hover)] disabled:opacity-60 sm:min-h-[46px] sm:px-6 sm:text-[15px]";
+
 export function DashboardClockPanel({
   today,
+  timeZone,
+  shift,
   geofence,
   locationModuleEnabled,
   requireSelfie = false,
 }: {
   today: TodayAttendance | null;
+  timeZone: string;
+  shift: EmployeeShift | null;
   geofence: GeofenceConfig | null;
   locationModuleEnabled: boolean;
   requireSelfie?: boolean;
@@ -30,7 +42,6 @@ export function DashboardClockPanel({
   const [processedMessage, setProcessedMessage] = useState<string | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [pendingClockInData, setPendingClockInData] = useState<FormData | null>(null);
-  const [mounted, setMounted] = useState(false);
 
   const [clockInState, clockInAction, clockInPending] = useActionState(
     async (prev: EmployeeActionState, formData: FormData) => {
@@ -67,15 +78,14 @@ export function DashboardClockPanel({
 
   // 1. Live ticking clock
   useEffect(() => {
-    setMounted(true);
+    const formatter = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", minute: "2-digit" });
     const updateTime = () => {
-      const date = new Date();
-      setTimeStr(date.toLocaleTimeString("en-US", { hour12: true }));
+      setTimeStr(formatter.format(new Date()));
     };
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [timeZone]);
 
   // 2. Geolocation tracking
   useEffect(() => {
@@ -178,38 +188,24 @@ export function DashboardClockPanel({
   const canClockIn = !isClockedIn && (!geofenceRequired || locationState === "ready");
   const canClockOut = isClockedIn;
 
-  let statusText = "Not Clocked In Yet";
-  let hintText = "Start Your Shift Today";
-  if (isClockedIn) {
-    statusText = "Active Shift";
-    hintText = mounted && today?.clockInAt
-      ? `Clocked In At ${new Date(today.clockInAt).toLocaleTimeString("en-US", {
-          hour: "numeric",
-          minute: "2-digit",
-        })}`
-      : "Clocked In At ...";
-  } else if (completedSessions.length > 0) {
-    statusText = "Between Sessions";
-    hintText = mounted && lastCompleted?.clockOutAt
-      ? `Last Clocked Out At ${new Date(lastCompleted.clockOutAt).toLocaleTimeString(
-          "en-US",
-          { hour: "numeric", minute: "2-digit" },
-        )}`
-      : "Last Clocked Out At ...";
-  } else if (geofenceRequired) {
+  const [clockTime, period] = timeStr.split(/\s+/);
+  const previousPunch = isClockedIn ? today?.clockInAt : lastCompleted?.clockOutAt;
+  const punchTime = previousPunch && new Date(previousPunch).toLocaleTimeString("en-US", {
+    hour: "numeric", minute: "2-digit", timeZone,
+  });
+  let hintText = "";
+  if (!isClockedIn && geofenceRequired) {
     if (locationState === "loading") {
       hintText = "Verifying GPS location…";
     } else if (locationState === "ready" && coords && geofence) {
-      const meters = Math.round(
-        distanceMeters(coords, {
-          latitude: geofence.latitude,
-          longitude: geofence.longitude,
-        }),
-      );
+      const meters = distanceMeters(coords, {
+        latitude: geofence.latitude,
+        longitude: geofence.longitude,
+      });
       const within = meters <= geofence.radiusMeters;
       hintText = within
-        ? `Location ready · within range (~${meters}m)`
-        : `Outside range (~${meters}m of ${geofence.radiusMeters}m)`;
+        ? "Location verified"
+        : `Outside range (~${Math.round(meters)}m of ${geofence.radiusMeters}m)`;
     } else if (locationState === "denied") {
       hintText = "Location permission denied";
     } else if (locationState === "unsupported") {
@@ -243,44 +239,52 @@ export function DashboardClockPanel({
 
   return (
     <>
-      <div className="flex flex-1 flex-col justify-between rounded-[var(--radius-xl)] bg-gradient-to-br from-emerald-700 to-emerald-900 p-[20px] md:p-[22px] gap-[14px] text-white shadow-[var(--shadow-card)]">
-        {/* Clock Top */}
-        <div className="flex items-start justify-between">
-          <div className="flex flex-col gap-1">
-            <span className="text-[11px] font-bold tracking-wider text-emerald-200">LIVE CLOCK</span>
-            <span className="text-2xl sm:text-3xl font-bold tracking-tight">{timeStr || "--:--:-- --"}</span>
-          </div>
+      <section className="relative isolate flex min-h-[204px] min-w-0 flex-col justify-center overflow-hidden rounded-2xl border border-[#dce9db] bg-[#edf5ea] p-[18px] sm:min-h-[246px] sm:p-6 xl:px-[30px]">
+        <div aria-hidden className="absolute inset-0 -z-10 bg-[url('/employee-skyline.webp')] bg-size-[auto_100%] bg-position-[right_-24px_bottom] bg-no-repeat xl:bg-right-bottom" />
+        <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-[#edf5ea] via-[#edf5ea]/70 via-40% to-transparent to-75% xl:hidden" />
+        <h2 className="flex items-center gap-2 text-sm font-semibold sm:text-[15px]">
+          <Clock className="size-[18px]" /> {isClockedIn ? "Active Shift" : "Today’s attendance"}
+        </h2>
+        <div className="mt-3 mb-1 text-[43px] leading-[1.13] font-semibold tracking-[-0.045em] tabular-nums sm:text-[54px]">
+          {clockTime || "--:--"} <span className="text-[0.41em] font-medium tracking-tight">{period}</span>
         </div>
-
-        {/* Clock Bottom */}
-        <div className="flex items-end justify-between gap-4 mt-auto">
-          <div className="flex flex-col gap-1">
-            <span className="text-sm font-semibold">{statusText}</span>
-            <span className="text-[11px] text-emerald-200 font-medium">{hintText}</span>
-          </div>
-
+        <p className="w-fit rounded-md bg-[#edf5ea]/75 text-[13px] font-medium text-[#435c49] sm:text-sm">
+          {shift ? `Shift · ${shiftTime(shift.startTime)} – ${shiftTime(shift.endTime)}` : "No scheduled shift"}
+        </p>
+        {punchTime && (
+          <p className="mt-1 w-fit rounded-md bg-[#edf5ea]/85 text-[13px]">
+            {isClockedIn ? "Clocked in" : "Last clocked out"} at {punchTime}
+          </p>
+        )}
+        <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-4">
           <div>
             {!isClockedIn ? (
               <form action={clockInAction} onSubmit={handleClockInSubmit}>
                 <input name="latitude" type="hidden" value={coords?.latitude ?? ""} />
                 <input name="longitude" type="hidden" value={coords?.longitude ?? ""} />
                 {requireSelfie ? (
-                  <input accept="image/*" capture="user" className="mb-2 block max-w-[140px] text-[10px]" name="selfie" required type="file" />
+                  <label className="mb-2 block w-fit max-w-full rounded-lg bg-white/90 p-2 text-xs font-medium">
+                    Clock-in selfie (required)
+                    <input accept="image/*" capture="user" className="mt-1 block max-w-[200px] file:mr-2 file:rounded file:bg-[var(--surface-accent-soft)] file:p-1" name="selfie" required type="file" />
+                  </label>
                 ) : null}
                 <button
                   type="submit"
                   disabled={clockInPending || !canClockIn || locationState === "loading"}
-                  className="w-[120px] sm:w-[130px] rounded-lg bg-white px-4 py-2.5 text-center text-xs font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-50 active:bg-emerald-100 disabled:opacity-50 flex items-center justify-center gap-1.5"
+                  className={clockButton}
                 >
                   {clockInPending || locationState === "loading" ? (
                     <>
                       <Loader2 className="size-3 animate-spin" />
                       {locationState === "loading" ? "Locating..." : "Clocking In..."}
                     </>
-                  ) : completedSessions.length > 0 ? (
-                    "Clock In Again"
                   ) : (
-                    "Clock In"
+                    <>
+                      <svg aria-hidden width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5" />
+                      </svg>
+                      {completedSessions.length > 0 ? "Clock In Again" : "Clock In"}
+                    </>
                   )}
                 </button>
               </form>
@@ -289,13 +293,14 @@ export function DashboardClockPanel({
                 <button
                   type="submit"
                   disabled={clockOutPending}
-                  className="w-[120px] sm:w-[130px] rounded-lg bg-white px-4 py-2.5 text-center text-xs font-semibold text-emerald-800 shadow-sm transition hover:bg-emerald-50 active:bg-emerald-100 disabled:opacity-50"
+                  className={clockButton}
                 >
                   {clockOutPending ? "Clocking Out..." : "Clock Out"}
                 </button>
               </form>
             ) : null}
           </div>
+          {hintText && <p role="status" className="rounded-md bg-[#edf5ea]/90 px-1 py-0.5 text-xs font-medium text-[#425e4a] sm:text-[13px]">{hintText}</p>}
         </div>
         
         {/* Display errors if they occur (excluding geofence/location errors shown in modals) */}
@@ -303,11 +308,11 @@ export function DashboardClockPanel({
          !(clockInState.error?.toLowerCase().includes("outside the allowed") || 
            clockInState.error?.toLowerCase().includes("out of range") || 
            clockInState.error?.toLowerCase().includes("location is required")) && (
-          <div className="text-xs text-red-200 mt-1 font-medium">
+          <div role="alert" className="mt-2 w-fit rounded-lg bg-white/95 p-2 text-sm font-medium text-[var(--danger)]">
             {clockInState.error || clockOutState.error}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Geofence Overlay Modal */}
       {activeOverlay && (

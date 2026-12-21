@@ -1,87 +1,43 @@
-import Link from "next/link";
-import { EmptyState, ListCard } from "@hrms/ui";
 import { ClaimSubmissionForm } from "@/components/employee/claim-submission-form";
-import {
-  formatDate,
-  RequestStatusPill,
-} from "@/components/employee/employee-shared";
-import { PortalIcon } from "@/components/portal/portal-icons";
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
+import { ClaimHistory, ClaimSummary } from "@/components/employee/claim-history";
+import { orgLocalDateString, orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
 import { listClaimTypes } from "@/lib/employee/catalog";
 import { listClaims } from "@/lib/employee/requests";
 import { requireModule } from "@/lib/entitlements";
-import { formatMoney } from "@/lib/money";
 import { getOrganizationDisplay } from "@/lib/organization-display";
 
 export default async function Page() {
   await requireModule("claims");
-  const [claimTypes, claims, { currency }] = await Promise.all([
+  const [claimTypes, claims, { currency, country }] = await Promise.all([
     listClaimTypes(),
     listClaims(),
     getOrganizationDisplay(),
   ]);
-  const today = new Date().toISOString().slice(0, 10);
-
+  const zone = orgTimezoneForCountry(country, null);
+  const today = orgLocalDateString(new Date(), zone);
+  const month = today.slice(0, 7);
+  let approved = 0;
+  let pending = 0;
+  for (const claim of claims) {
+    if (!orgLocalDateString(new Date(claim.createdAt), zone).startsWith(month)) continue;
+    if (claim.status === "approved") approved += Math.round(claim.amount * 100);
+    if (claim.status === "pending") pending += Math.round(claim.amount * 100);
+  }
   return (
-    <div className="space-y-8">
-      <PortalPageHeader description="Submit expense claims and mileage travel claims for approval." title="Claims" />
-
-      <ClaimSubmissionForm claimTypes={claimTypes} currency={currency} today={today} />
-
-      <ListCard
-        columns={[
-          { key: "type", label: "Type" },
-          { key: "date", label: "Receipt date", className: "hidden md:block flex-1" },
-          { key: "amount", label: "Amount", className: "w-28" },
-          { key: "status", label: "Status", className: "w-28" },
-        ]}
-        empty={
-          <EmptyState
-            description="Submit your first claim using the form above."
-            icon={<PortalIcon name="claims" className="h-6 w-6" />}
-            title="No claims submitted yet"
-          />
-        }
-        header={
-          <p className="text-sm font-medium text-[var(--foreground-primary)]">
-            My claims ({claims.length})
-          </p>
-        }
-        rows={claims.map((claim) => ({
-          id: claim.id,
-          cells: {
-            type: (
-              <div>
-                <Link
-                  className="font-medium text-[var(--foreground-primary)] hover:text-[var(--accent-primary)]"
-                  href={`/employee/claims/${claim.id}`}
-                >
-                  {claim.claimTypeName}
-                </Link>
-                {claim.isMileage && claim.origin && claim.destination ? (
-                  <p className="text-xs text-[var(--foreground-secondary)]">
-                    {claim.origin} → {claim.destination} ({claim.distanceKm} km)
-                  </p>
-                ) : null}
-                {claim.description ? (
-                  <p className="text-sm text-[var(--foreground-muted)]">{claim.description}</p>
-                ) : null}
-              </div>
-            ),
-            date: formatDate(claim.receiptDate),
-            amount: formatMoney(claim.amount, currency),
-            status: <RequestStatusPill status={claim.status} />,
-          },
-          action: (
-            <Link
-              className="text-sm font-medium text-[var(--accent-primary)]"
-              href={`/employee/claims/${claim.id}`}
-            >
-              View
-            </Link>
-          ),
-        }))}
-      />
+    <div className="time-leave">
+      <div className="tl-intro">
+        <div><h1>Claims</h1><p>Submit expenses and mileage for approval.</p></div>
+        <a className="tl-outline" href="#claim-history">
+          <svg aria-hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 4v6h6M3.5 10a9 9 0 1 1 .7 6M12 7v5l3 2" />
+          </svg>
+          Claim history
+        </a>
+      </div>
+      <ClaimSubmissionForm claimTypes={claimTypes} currency={currency} today={today}>
+        <ClaimSummary today={today} currency={currency} approved={approved / 100} pending={pending / 100} />
+      </ClaimSubmissionForm>
+      <ClaimHistory claims={claims} currency={currency} />
     </div>
   );
 }

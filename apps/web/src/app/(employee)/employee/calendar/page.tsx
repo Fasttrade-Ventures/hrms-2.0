@@ -1,7 +1,7 @@
-import { CalendarShell } from "@/components/calendar/calendar-shell";
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
+import { EmployeeCalendar } from "@/components/employee/employee-calendar";
 import { listEmployeeCalendarDays } from "@/lib/calendar/queries";
 import { parseYearMonth } from "@/lib/calendar/parse-filters";
+import { orgLocalDateString } from "@/lib/datetime/org-timezone";
 import { requireEmployeeContext } from "@/lib/employee/leave";
 import { requireModule } from "@/lib/entitlements";
 
@@ -12,7 +12,11 @@ export default async function Page({
 }) {
   await requireModule("calendar");
   const query = await searchParams;
-  const { year, month } = parseYearMonth(query);
+  const today = orgLocalDateString();
+  const selected = parseYearMonth({ year: today.slice(0, 4), month: today.slice(5, 7), ...query });
+  const year = Number.isInteger(selected.year) && selected.year >= 1000 && selected.year <= 9998
+    ? selected.year : Number(today.slice(0, 4));
+  const month = Math.trunc(selected.month);
   const { organizationId, employeeId } = await requireEmployeeContext();
   const { events, branchContext } = await listEmployeeCalendarDays({
     organizationId,
@@ -20,22 +24,6 @@ export default async function Page({
     year,
     month,
   });
-
-  return (
-    <div className="space-y-6">
-      <PortalPageHeader
-        description="Your approved and pending leave, plus branch public holidays."
-        title="Calendar"
-      />
-      <CalendarShell
-        basePath="/employee/calendar"
-        events={events}
-        mode="employee"
-        month={month}
-        printTitle="My Calendar"
-        weekendMode={branchContext.weekendMode}
-        year={year}
-      />
-    </div>
-  );
+  return <EmployeeCalendar key={`${year}-${month}`} events={events} today={today} year={year} month={month}
+    weekendMode={branchContext.weekendMode} list={query.view === "list"} />;
 }

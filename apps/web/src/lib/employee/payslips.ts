@@ -48,14 +48,19 @@ export async function getPayslipCurrency(): Promise<DisplayCurrency> {
   return currencyOrDefault(data?.currency);
 }
 
-export async function listPayslips(): Promise<PayslipRow[]> {
+export type PayslipSummary = PayslipRow & {
+  deductions: { label: string; amount: number }[];
+  totalDeductions: number;
+};
+
+export async function listPayslips(): Promise<PayslipSummary[]> {
   const { employeeId, organizationId } = await requireEmployeeContext();
   const supabase = await createClient();
 
   const { data, error } = await supabase
     .from("payroll_payrun_items")
     .select(
-      "id, gross_pay, net_pay, payroll_payruns!inner(period_year, period_month, status, locked_at)",
+      "id, gross_pay, net_pay, epf_employee, socso_employee, eis_employee, pcb, lindung_employee, payg_withholding, payroll_payruns!inner(period_year, period_month, status, locked_at)",
     )
     .eq("organization_id", organizationId)
     .eq("employee_id", employeeId)
@@ -84,7 +89,23 @@ export async function listPayslips(): Promise<PayslipRow[]> {
         return null;
       }
 
+      const deductions = country === "MY" ? [
+        { label: "Employee EPF", amount: Number(row.epf_employee ?? 0) },
+        { label: "SOCSO", amount: Number(row.socso_employee ?? 0) },
+        { label: "EIS", amount: Number(row.eis_employee ?? 0) },
+        { label: "PCB (income tax)", amount: Number(row.pcb ?? 0) },
+      ] : [{ label: "PAYG", amount: Number(row.payg_withholding ?? 0) }];
+      if (country === "MY" && Number(row.lindung_employee) > 0) {
+        deductions.push({ label: "Lindung", amount: Number(row.lindung_employee) });
+      }
+      // Reconcile displayed cents against locked amounts, including adjustments such as zakat.
+      const totalCents = Math.round(Number(row.gross_pay) * 100) - Math.round(Number(row.net_pay) * 100);
+      const remaining = totalCents - deductions.reduce((sum, item) => sum + Math.round(item.amount * 100), 0);
+      if (remaining) deductions.push({ label: "Other adjustments", amount: remaining / 100 });
+
       return {
+        deductions,
+        totalDeductions: totalCents / 100,
         id: row.id,
         periodYear: payrun.period_year ?? 0,
         periodMonth: payrun.period_month ?? 0,
@@ -95,7 +116,8 @@ export async function listPayslips(): Promise<PayslipRow[]> {
         lockedAt: payrun.locked_at ?? null,
       };
     })
-    .filter((row): row is PayslipRow => row !== null);
+    .filter((row): row is PayslipSummary => row !== null)
+    .sort((a, b) => b.periodYear - a.periodYear || b.periodMonth - a.periodMonth);
 }
 
 export async function getPayslip(itemId: string): Promise<PayslipDetail | null> {
