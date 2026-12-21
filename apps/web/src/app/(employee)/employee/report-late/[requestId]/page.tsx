@@ -1,15 +1,10 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-
-import { StatCard } from "@hrms/ui";
-
-import { ApprovalTimeline } from "@/components/employee/approval-timeline";
-import {
-  formatDate,
-  formatDateTime,
-  RequestStatusPill,
-} from "@/components/employee/employee-shared";
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
+import { RequestDetail } from "@/components/employee/request-detail";
+import { DetailMetric, Fact } from "@/components/employee/detail";
+import { workplaceDate } from "@/components/employee/workplace";
+import { Clock } from "@/components/portal/product-icons";
+import { shiftTime, arrivalDifference } from "@/lib/employee/time-display";
+import { getEmployeeAttendanceContext } from "@/lib/employee/attendance-context";
 import { getLateReport, getApprovalTimeline } from "@/lib/employee/requests";
 
 export default async function LateReportDetailPage({
@@ -28,42 +23,34 @@ export default async function LateReportDetailPage({
     ? await getApprovalTimeline(request.approvalRequestId).catch(() => [])
     : [];
 
+  const date = workplaceDate(request.requestDate);
+  const { shift } = await getEmployeeAttendanceContext(request.requestDate).catch(() => ({
+    shift: null,
+  }));
+  const arrival = shiftTime(request.actualArrivalTime);
+  const comparison =
+    shift && arrival !== "—"
+      ? arrivalDifference(shift.startTime, shift.endTime, request.actualArrivalTime)
+      : null;
   return (
-    <div className="space-y-6">
-      <PortalPageHeader
-        actions={
-          <Link
-            className="inline-flex h-11 items-center border border-[var(--border-primary)] px-5 text-sm font-medium hover:bg-[var(--surface-muted)]"
-            href="/employee/report-late"
-          >
-            Back to late reports
-          </Link>
-        }
-        description={`Submitted ${formatDateTime(request.createdAt)}`}
-        title="Report Late request"
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <div className="border border-[var(--border-primary)] bg-[var(--surface-card)] p-5">
-          <p className="text-[13px] font-medium text-[var(--foreground-muted)]">Status</p>
-          <div className="mt-2">
-            <RequestStatusPill status={request.status} />
+    <RequestDetail
+      request={request}
+      title="Late arrival report"
+      back={["Back to Report Late", "/employee/report-late"]}
+      timeline={timeline}
+      note={request.reason}
+      summary={
+        <DetailMetric label="Reported arrival" icon={<Clock />} value={arrival}>
+          <div className="tl-head flex-wrap">
+            {date}
+            <span>{comparison}</span>
           </div>
-        </div>
-        <StatCard label="Date" value={formatDate(request.requestDate)} />
-        <StatCard label="Actual arrival time" value={request.actualArrivalTime} />
-      </div>
-
-      <section className="space-y-3 border border-[var(--border-primary)] bg-[var(--surface-card)] p-6">
-        <h2 className="text-base font-semibold text-[var(--foreground-primary)]">Details</h2>
-        <p className="text-sm text-[var(--foreground-primary)]">
-          {request.reason?.trim() || "No reason provided."}
-        </p>
-      </section>
-
-      {timeline.length > 0 && (
-        <ApprovalTimeline steps={timeline} />
-      )}
-    </div>
+        </DetailMetric>
+      }
+    >
+      <Fact label="Work date">{date}</Fact>
+      <Fact label="Arrival">{arrival}</Fact>
+      {shift && <Fact label="Shift start">{shiftTime(shift.startTime)}</Fact>}
+    </RequestDetail>
   );
 }

@@ -11,6 +11,7 @@ export type PortalNavItem = {
 
 export type PortalNavSection = {
   label?: string;
+  initiallyOpen?: boolean;
   items: PortalNavItem[];
 };
 
@@ -207,43 +208,50 @@ const employeeNav: PortalNavSection[] = [
     items: [{ href: "/employee/dashboard", label: "Home", icon: "dashboard" }],
   },
   {
-    label: "Time & leave",
+    label: "Time tracking",
+    initiallyOpen: true,
     items: [
       { href: "/employee/attendance", label: "Attendance", icon: "attendance" },
       { href: "/employee/schedule", label: "My schedule", icon: "calendar" },
-      { href: "/employee/leave", label: "Leave", icon: "leave" },
-      { href: "/employee/overtime", label: "Overtime", icon: "overtime" },
+      { href: "/employee/timesheet", label: "Timesheet", icon: "timesheet" },
+      { href: "/employee/manual-attendance", label: "Manual attendance", icon: "manual-attendance" },
+      { href: "/employee/report-late", label: "Report late", icon: "report-late" },
     ],
   },
   {
-    label: "Pay & expenses",
+    label: "Leave & overtime",
+    initiallyOpen: true,
     items: [
-      { href: "/employee/claims", label: "Claims", icon: "claims" },
+      { href: "/employee/leave", label: "Leave", icon: "leave" },
+      { href: "/employee/overtime", label: "Overtime", icon: "overtime" },
+      { href: "/employee/replacement-credit", label: "Replacement credit", icon: "replacement-credit" },
+    ],
+  },
+  {
+    label: "Pay & benefits",
+    items: [
       { href: "/employee/payslips", label: "Payslips", icon: "payslips" },
+      { href: "/employee/claims", label: "Claims", icon: "claims" },
+      { href: "/employee/benefits", label: "Benefits", icon: "documents" },
     ],
   },
   {
     label: "Workplace",
     items: [
-      { href: "/employee/documents", label: "Documents", icon: "documents" },
       { href: "/employee/announcements", label: "Announcements", icon: "announcements" },
       { href: "/employee/calendar", label: "Calendar", icon: "calendar" },
+      { href: "/employee/documents", label: "Documents", icon: "documents" },
+      { href: "/employee/policies", label: "Policies", icon: "documents" },
+      { href: "/employee/forms", label: "Forms", icon: "documents" },
+      { href: "/employee/assets", label: "My assets", icon: "assets" },
     ],
   },
   {
-    label: "More",
+    label: "Growth & feedback",
     items: [
-      { href: "/employee/manual-attendance", label: "Manual attendance", icon: "manual-attendance" },
-      { href: "/employee/report-late", label: "Report late", icon: "report-late" },
-      { href: "/employee/timesheet", label: "Timesheet", icon: "timesheet" },
-      { href: "/employee/replacement-credit", label: "Replacement credit", icon: "replacement-credit" },
-      { href: "/employee/policies", label: "Policies", icon: "documents" },
-      { href: "/employee/benefits", label: "Benefits", icon: "documents" },
-      { href: "/employee/assets", label: "My assets", icon: "assets" },
       { href: "/employee/performance", label: "Performance", icon: "performance" },
-      { href: "/employee/pulse", label: "Pulse", icon: "performance" },
-      { href: "/employee/forms", label: "Forms", icon: "documents" },
       { href: "/employee/learning", label: "Learning", icon: "documents" },
+      { href: "/employee/pulse", label: "Pulse", icon: "performance" },
     ],
   },
 ];

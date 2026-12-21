@@ -1,17 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-
-import { StatCard } from "@hrms/ui";
-
-import { ApprovalTimeline } from "@/components/employee/approval-timeline";
-import {
-  formatDate,
-  formatDateTime,
-  RequestStatusPill,
-} from "@/components/employee/employee-shared";
-import { LeaveActionControls } from "@/components/employee/leave-action-controls";
-import { PortalIcon } from "@/components/portal/portal-icons";
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
+import { RequestDetail } from "@/components/employee/request-detail";
+import { DetailMetric, Fact, DetailCard } from "@/components/employee/detail";
+import { workplaceDate } from "@/components/employee/workplace";
+import { Calendar } from "@/components/portal/product-icons";
+import { workDateLabel } from "@/lib/employee/time-display";
 import { getLeaveRequest, requireEmployeeContext } from "@/lib/employee/leave";
 import { getApprovalTimeline } from "@/lib/employee/requests";
 import {
@@ -44,118 +36,62 @@ export default async function LeaveDetailPage({
       : Promise.resolve([]),
   ]);
 
+  const { startDate, endDate, days, halfDay } = request;
+  const dates =
+    startDate === endDate
+      ? workplaceDate(startDate)
+      : `${startDate.slice(0, 4) === endDate.slice(0, 4) ? workDateLabel(startDate) : workplaceDate(startDate)} – ${workplaceDate(endDate)}`;
+  const duration = `${days} ${halfDay ? "" : "full "}${Number(days) === 1 ? "day" : "days"}`;
+  const full = (date: string) =>
+    workDateLabel(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   return (
-    <div className="space-y-6">
-      <PortalPageHeader
-        actions={
-          <Link
-            className="inline-flex h-11 items-center border border-[var(--border-primary)] px-5 text-sm font-medium hover:bg-[var(--surface-muted)]"
-            href="/employee/leave"
-          >
-            Back to leave
-          </Link>
-        }
-        description={`Submitted ${formatDateTime(request.createdAt)}`}
-        title={request.leaveTypeName}
-      />
-
-      {query.submitted === "1" ? (
-        <div className="border border-[var(--accent-primary)] bg-[var(--surface-accent-soft)] px-4 py-3 text-sm text-[var(--accent-primary)]">
-          Leave request submitted and pending manager approval.
-        </div>
-      ) : null}
-
-      {request.status === "cancelled" ? (
-        <div className="border border-[var(--border-primary)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--foreground-muted)]">
-          This leave request has been cancelled.
-        </div>
-      ) : null}
-
-      {request.status === "revoked" ? (
-        <div className="border border-[var(--border-primary)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--foreground-muted)]">
-          This approved leave has been revoked and leave days have been restored to your balance.
-        </div>
-      ) : null}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="border border-[var(--border-primary)] bg-[var(--surface-card)] p-5">
-          <p className="text-[13px] font-medium text-[var(--foreground-muted)]">Status</p>
-          <div className="mt-2">
-            <RequestStatusPill status={request.status} />
+    <RequestDetail
+      request={request}
+      title={request.leaveTypeName}
+      kind="leave"
+      identifier={dates}
+      back={["Back to Leave", "/employee/leave"]}
+      timeline={timeline}
+      notice={
+        query.submitted === "1" && request.status === "pending"
+          ? "Leave request submitted and pending manager approval."
+          : undefined
+      }
+      note={request.reason}
+      attachment={{ id: request.attachmentFileId, name: request.attachmentFileName }}
+      summary={
+        <DetailMetric label="Leave period" icon={<Calendar />} value={dates}>
+          <div className="tl-head flex-wrap">
+            <span>{duration}</span>
+            <span>
+              {halfDay
+                ? "Half-day on last date"
+                : workDateLabel(startDate, { weekday: "long" }) +
+                  (startDate === endDate
+                    ? ""
+                    : " – " + workDateLabel(endDate, { weekday: "long" }))}
+            </span>
           </div>
-        </div>
-        <StatCard label="Days" value={request.days} />
-        <StatCard label="Start" value={formatDate(request.startDate)} />
-        <StatCard label="End" value={formatDate(request.endDate)} />
-      </div>
-
-      <section className="space-y-4 border border-[var(--border-primary)] bg-[var(--surface-card)] p-6">
-        <div className="space-y-3">
-          <h2 className="text-base font-semibold text-[var(--foreground-primary)]">Details</h2>
-          <p className="text-sm text-[var(--foreground-secondary)]">
-            {request.halfDay ? "Includes a half-day on the last date." : "Full-day leave."}
-          </p>
-          <p className="text-sm text-[var(--foreground-primary)]">
-            {request.reason?.trim() || "No reason provided."}
-          </p>
-        </div>
-
-        <LeaveActionControls requestId={request.id} status={request.status} />
-      </section>
-
-      {linkedCredits.length > 0 && (
-        <section className="space-y-3 border border-[var(--border-primary)] bg-[var(--surface-card)] p-6">
-          <h2 className="text-base font-semibold text-[var(--foreground-primary)]">
-            Linked Replacement Credits
-          </h2>
-          <div className="space-y-2">
+        </DetailMetric>
+      }
+      extra={
+        linkedCredits.length > 0 && (
+          <DetailCard title="Linked replacement credits">
             {linkedCredits.map((lc) => (
-              <div
+              <Fact
                 key={lc.id}
-                className="flex items-center justify-between rounded-lg bg-[var(--surface-muted)] p-3 text-sm"
+                label={[workplaceDate(lc.workDate), lc.description].filter(Boolean).join(" · ")}
               >
-                <div>
-                  <p className="font-medium text-[var(--foreground-primary)]">
-                    Work Date: {formatDate(lc.workDate)}
-                  </p>
-                  {lc.description ? (
-                    <p className="text-xs text-[var(--foreground-muted)]">{lc.description}</p>
-                  ) : null}
-                </div>
-                <div className="text-right">
-                  <span className="font-semibold text-[var(--foreground-primary)]">
-                    {lc.consumedDays.toFixed(1)} day(s) consumed
-                  </span>
-                  <p className="text-xs text-[var(--foreground-muted)]">
-                    of {lc.creditDays.toFixed(1)} day credit
-                  </p>
-                </div>
-              </div>
+                {lc.consumedDays.toFixed(1)} of {lc.creditDays.toFixed(1)} days used
+              </Fact>
             ))}
-          </div>
-        </section>
-      )}
-
-      {request.attachmentFileId && (
-        <section className="space-y-3 border border-[var(--border-primary)] bg-[var(--surface-card)] p-6">
-          <h2 className="text-base font-semibold text-[var(--foreground-primary)]">Supporting document</h2>
-          <div className="flex items-center gap-2">
-            <Link
-              href={`/api/files/${request.attachmentFileId}/download`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm font-medium text-[var(--accent-primary)] hover:underline"
-            >
-              <PortalIcon name="documents" className="h-4 w-4" />
-              <span>{request.attachmentFileName ?? "Download document"}</span>
-            </Link>
-          </div>
-        </section>
-      )}
-
-      {timeline.length > 0 && (
-        <ApprovalTimeline steps={timeline} />
-      )}
-    </div>
+          </DetailCard>
+        )
+      }
+    >
+      <Fact label="Start date">{full(startDate)}</Fact>
+      <Fact label="End date">{full(endDate)}</Fact>
+      <Fact label="Duration">{duration}</Fact>
+    </RequestDetail>
   );
 }

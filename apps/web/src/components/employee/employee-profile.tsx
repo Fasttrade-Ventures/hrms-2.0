@@ -1,15 +1,41 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { Briefcase, Building2, DollarSign } from "@/components/portal/product-icons";
+import { ShieldCheck } from "./workplace";
+import { DetailPage } from "./detail";
 
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { getOrganizationDisplay } from "@/lib/organization-display";
 
 /** The Payroll tab holds Malaysian tax declarations (zakat, PCB, extra EPF), so Australian staff do not see it. */
-export async function EmployeeProfileTabs({
+export async function ProfilePage({
   active,
+  employee,
+  children,
 }: {
   active: "personal" | "address" | "payroll" | "security";
+  employee: {
+    fullName: string;
+    employeeNumber: string;
+    departmentName: string | null;
+    status: string;
+  };
+  children: ReactNode;
 }) {
   const { country } = await getOrganizationDisplay();
+  const initials = employee.fullName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
+  const icons = {
+    personal: Briefcase,
+    address: Building2,
+    payroll: DollarSign,
+    security: ShieldCheck,
+  };
   const tabs = [
     { id: "personal" as const, label: "Personal", href: "/employee/profile" },
     { id: "address" as const, label: "Address", href: "/employee/profile/address" },
@@ -20,21 +46,40 @@ export async function EmployeeProfileTabs({
   ];
 
   return (
-    <div className="flex flex-wrap gap-2 border-b border-[var(--border-primary)]">
-      {tabs.map((tab) => (
-        <Link
-          className={`px-4 py-3 text-sm font-medium ${
-            active === tab.id
-              ? "border-b-2 border-[var(--accent-primary)] text-[var(--accent-primary)]"
-              : "text-[var(--foreground-secondary)] hover:text-[var(--foreground-primary)]"
-          }`}
-          href={tab.href}
-          key={tab.id}
-        >
-          {tab.label}
-        </Link>
-      ))}
-    </div>
+    <DetailPage title="My profile" subtitle="Manage your personal and employment information.">
+      <section className="tl-card tl-wide ed-profile">
+        <div className="ed-person">
+          <span className="ed-avatar" aria-hidden>
+            {initials}
+          </span>
+          <div>
+            <h2>{employee.fullName}</h2>
+            <p>{[employee.employeeNumber, employee.departmentName].filter(Boolean).join(" · ")}</p>
+          </div>
+          <span
+            className={`tl-status ml-auto capitalize ${employee.status === "active" ? "good" : "waiting"}`}
+          >
+            {employee.status}
+          </span>
+        </div>
+        <nav aria-label="Profile" className="ed-tabs">
+          {tabs.map((tab) => {
+            const Icon = icons[tab.id];
+            return (
+              <Link
+                aria-current={active === tab.id ? "page" : undefined}
+                href={tab.href}
+                key={tab.id}
+              >
+                <Icon />
+                {tab.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </section>
+      {children}
+    </DetailPage>
   );
 }
 

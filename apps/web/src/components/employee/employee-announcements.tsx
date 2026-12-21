@@ -12,14 +12,14 @@ type Item = ReturnType<typeof toAnnouncementListItem>;
 // Only mark a delivered page as read, never a prefetched server render.
 export function AnnouncementRead({ id }: { id: string }) {
   const opened = useRef<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<"saving"|"read"|"failed">("saving");
   useEffect(() => {
     if (opened.current === id) return;
     opened.current = id;
-    setFailed(false);
-    markAnnouncementReadAction(id).catch(() => setFailed(true));
+    setStatus("saving");
+    markAnnouncementReadAction(id).then(() => setStatus("read")).catch(() => setStatus("failed"));
   }, [id]);
-  return failed ? <small role="status">Could not save your read status. Reload to try again.</small> : null;
+  return status === "read" ? <span className="tl-status good">Read</span> : status === "failed" ? <small role="status">Could not save your read status. Reload to try again.</small> : null;
 }
 
 function Attachments({ item }: { item: Item }) {

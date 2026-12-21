@@ -1,11 +1,6 @@
-import { StatusPill } from "@hrms/ui";
-import { redirect } from "next/navigation";
-
+import { ProfilePage } from "@/components/employee/employee-profile";
 import { EmployeePayrollDeclarationsForm } from "@/components/employee/employee-payroll-declarations-form";
-import {
-  EmployeeProfileHeader,
-  EmployeeProfileTabs,
-} from "@/components/employee/employee-profile";
+import { redirect } from "next/navigation";
 import { getEmployeePayrollDeclarations } from "@/lib/employee/payroll-declarations";
 import { getCurrentEmployeeDetail } from "@/lib/employees/self";
 import { getOrganizationDisplay } from "@/lib/organization-display";
@@ -29,26 +24,8 @@ export default async function Page() {
   }
 
   return (
-    <div className="space-y-6">
-      <EmployeeProfileHeader
-        branchName={employee.branchName}
-        departmentName={employee.departmentName}
-        email={employee.email}
-        employeeNumber={employee.employeeNumber}
-        fullName={employee.fullName}
-      />
-
-      <StatusPill label={employee.status} tone={employee.status === "active" ? "success" : "warning"} />
-
-      <EmployeeProfileTabs active="payroll" />
-
-      <div className="space-y-3">
-        <p className="text-sm text-[var(--foreground-secondary)]">
-          Update your tax reliefs, zakat, and optional extra EPF contribution. Contact HR to change
-          salary, marital status, or your statutory EPF rate.
-        </p>
-        <EmployeePayrollDeclarationsForm declarations={declarations} />
-      </div>
-    </div>
+    <ProfilePage employee={employee} active="payroll">
+      <EmployeePayrollDeclarationsForm declarations={declarations} />
+    </ProfilePage>
   );
 }

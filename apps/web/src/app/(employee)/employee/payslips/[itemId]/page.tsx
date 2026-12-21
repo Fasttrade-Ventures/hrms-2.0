@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { StatCard } from "@hrms/ui";
+import { DetailPage, DetailCard, DetailMetric, Fact } from "@/components/employee/detail";
+import { StatementPreview } from "@/components/employee/detail-review";
+import { VisibilityIcon } from "@/components/employee/profile-review";
+import { DollarSign, FileText } from "@/components/portal/product-icons";
+import { workplaceDate } from "@/components/employee/workplace";
+import { getCurrentEmployeeDetail } from "@/lib/employees/self";
 
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { getPayslip } from "@/lib/employee/payslips";
 import { requireModule } from "@/lib/entitlements";
 import { formatMoney } from "@/lib/money";
@@ -17,7 +21,7 @@ export default async function PayslipDetailPage({
 }) {
   await requireModule("payroll");
   const { itemId } = await params;
-  const payslip = await getPayslip(itemId);
+  const [payslip, employee] = await Promise.all([getPayslip(itemId), getCurrentEmployeeDetail()]);
 
   if (!payslip) {
     redirect(`/unauthorized?from=/employee/payslips/${itemId}`);
@@ -25,103 +29,102 @@ export default async function PayslipDetailPage({
 
   const showStatutory = payslip.country === "MY";
   const hidden = (await searchParams).hidden === "1";
-  const money = (amount: number) => hidden ? "••••••" : formatMoney(amount, payslip.currency);
+  const money = (amount: number) => (hidden ? "••••••" : formatMoney(amount, payslip.currency));
 
+  // Older statements may lack component rows. Never add a statutory deduction twice.
+  const deductions = [...payslip.components.deductions];
+  const employer = [...payslip.components.employer];
+  function include(rows: typeof deductions, code: string, name: string, amount: number) {
+    if (!rows.some((row) => row.code === code)) rows.push({ name, code, amount });
+  }
+  if (showStatutory) {
+    include(deductions, "DED_EPF", "EPF", payslip.epfEmployee);
+    include(deductions, "DED_SOCSO", "SOCSO", payslip.socsoEmployee);
+    include(deductions, "DED_EIS", "EIS", payslip.eisEmployee);
+    include(deductions, "DED_PCB", "PCB", payslip.pcb);
+    include(employer, "ER_EPF", "EPF", payslip.epfEmployer);
+    include(employer, "ER_SOCSO", "SOCSO", payslip.socsoEmployer);
+    include(employer, "ER_EIS", "EIS", payslip.eisEmployer);
+  } else {
+    include(deductions, "DED_PAYG", "PAYG", payslip.paygWithholding);
+    include(employer, "ER_SUPER", "Super", payslip.superGuarantee);
+  }
+  const total = (Math.round(payslip.grossPay * 100) - Math.round(payslip.netPay * 100)) / 100;
+  const lines = (rows: typeof deductions) =>
+    rows.map((row, i) => (
+      <Fact key={`${row.code}-${i}`} label={row.name}>
+        {money(row.amount)}
+      </Fact>
+    ));
+  const statement = (
+    <>
+      {employee && (
+        <>
+          <Fact label="Employee">{employee.fullName}</Fact>
+          <Fact label="Employee no.">{employee.employeeNumber}</Fact>
+        </>
+      )}
+      <Fact label="Pay period">{payslip.periodLabel}</Fact>
+      {payslip.lockedAt && <Fact label="Finalized">{workplaceDate(payslip.lockedAt)}</Fact>}
+    </>
+  );
+  const earnings = (
+    <>
+      {lines(payslip.components.earnings)}
+      <Fact label="Gross pay">{money(payslip.grossPay)}</Fact>
+    </>
+  );
+  const costs = (
+    <>
+      {lines(deductions)}
+      <Fact label="Total deductions">{money(total)}</Fact>
+    </>
+  );
   return (
-    <div className="space-y-6">
-      <PortalPageHeader
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              className="inline-flex h-11 items-center px-4 text-sm font-medium text-[var(--accent-primary)]"
-              replace scroll={false} href={`/employee/payslips/${itemId}${hidden ? "" : "?hidden=1"}`}
-            >
-              {hidden ? "Show amounts" : "Hide amounts"}
-            </Link>
-            <Link
-              className="inline-flex h-11 items-center border border-[var(--border-primary)] px-5 text-sm font-medium hover:bg-[var(--surface-muted)]"
-              href={hidden ? "/employee/payslips?hidden=1" : "/employee/payslips"}
-            >
-              Back to payslips
-            </Link>
-          </div>
-        }
-        description="Payslip summary from locked payroll."
-        title={payslip.periodLabel}
-      />
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Gross pay" value={money(payslip.grossPay)} />
-        <StatCard label="Net pay" value={money(payslip.netPay)} />
-        {showStatutory ? (
-          <>
-            <StatCard label="EPF (employee)" value={money(payslip.epfEmployee)} />
-            <StatCard label="PCB" value={money(payslip.pcb)} />
-          </>
-        ) : (
-          <>
-            <StatCard label="PAYG" value={money(payslip.paygWithholding)} />
-            <StatCard label="Super (employer)" value={money(payslip.superGuarantee)} />
-          </>
-        )}
+    <DetailPage
+      back={["Back to Payslips", hidden ? "/employee/payslips?hidden=1" : "/employee/payslips"]}
+      title={payslip.periodLabel}
+      subtitle={["Monthly payslip", employee?.fullName].filter(Boolean).join(" · ")}
+      action={
+        <Link
+          className="tl-outline"
+          scroll={false}
+          replace
+          href={`/employee/payslips/${itemId}${hidden ? "" : "?hidden=1"}`}
+        >
+          <VisibilityIcon hidden={hidden} />
+          {hidden ? "Show amounts" : "Hide amounts"}
+        </Link>
+      }
+    >
+      <div className="tl-rail">
+        <DetailMetric label="Take-home pay" icon={<DollarSign />} value={money(payslip.netPay)}>
+          Gross pay minus employee deductions
+        </DetailMetric>
+        <DetailCard title="Earnings">{earnings}</DetailCard>
+        <DetailCard title="Employee deductions">{costs}</DetailCard>
       </div>
-
-      {showStatutory ? (
-        <section className="grid gap-4 border border-[var(--border-primary)] bg-[var(--surface-card)] p-6 md:grid-cols-2">
-          <div>
-            <p className="text-[13px] text-[var(--foreground-muted)]">SOCSO (employee)</p>
-            <p className="text-sm">{money(payslip.socsoEmployee)}</p>
-          </div>
-          <div>
-            <p className="text-[13px] text-[var(--foreground-muted)]">EIS (employee)</p>
-            <p className="text-sm">{money(payslip.eisEmployee)}</p>
-          </div>
-          <div>
-            <p className="text-[13px] text-[var(--foreground-muted)]">EPF (employer)</p>
-            <p className="text-sm">{money(payslip.epfEmployer)}</p>
-          </div>
-          <div>
-            <p className="text-[13px] text-[var(--foreground-muted)]">SOCSO (employer)</p>
-            <p className="text-sm">{money(payslip.socsoEmployer)}</p>
-          </div>
-        </section>
-      ) : null}
-
-      <section className="grid gap-6 border border-[var(--border-primary)] bg-[var(--surface-card)] p-6 md:grid-cols-3">
-        <div>
-          <h2 className="mb-3 text-sm font-semibold">Earnings</h2>
-          <ul className="space-y-2 text-sm">
-            {payslip.components.earnings.map((row) => (
-              <li key={row.code} className="flex justify-between gap-4">
-                <span>{row.name}</span>
-                <span className="tabular-nums">{money(row.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h2 className="mb-3 text-sm font-semibold">Deductions</h2>
-          <ul className="space-y-2 text-sm">
-            {payslip.components.deductions.map((row) => (
-              <li key={row.code} className="flex justify-between gap-4">
-                <span>{row.name}</span>
-                <span className="tabular-nums">{money(row.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h2 className="mb-3 text-sm font-semibold">Employer contributions</h2>
-          <ul className="space-y-2 text-sm">
-            {payslip.components.employer.map((row) => (
-              <li key={row.code} className="flex justify-between gap-4">
-                <span>{row.name}</span>
-                <span className="tabular-nums">{money(row.amount)}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-    </div>
+      <div className="tl-rail">
+        <DetailCard title="Statement" icon={<FileText />}>
+          {statement}
+          <StatementPreview key={String(hidden)} title={`${payslip.periodLabel} payslip`}>
+            {statement}
+            <h3 className="ed-rule">Earnings</h3>
+            {earnings}
+            <h3 className="ed-rule">Employee deductions</h3>
+            {costs}
+            <Fact label="Take-home pay">{money(payslip.netPay)}</Fact>
+            <h3 className="ed-rule">Employer contributions</h3>
+            {lines(employer)}
+          </StatementPreview>
+        </DetailCard>
+        <DetailCard title="Employer contributions">
+          {lines(employer)}
+          <p className="ed-copy ed-rule">
+            These amounts are paid by your employer, not deducted from your salary.
+          </p>
+        </DetailCard>
+      </div>
+    </DetailPage>
   );
 }

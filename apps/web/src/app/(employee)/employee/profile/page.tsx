@@ -1,10 +1,9 @@
-import { StatusPill } from "@hrms/ui";
-
-import {
-  EmployeeInfoCard,
-  EmployeeProfileHeader,
-  EmployeeProfileTabs,
-} from "@/components/employee/employee-profile";
+import { ProfilePage } from "@/components/employee/employee-profile";
+import Link from "next/link";
+import { DetailCard, Fact } from "@/components/employee/detail";
+import { Building2, Briefcase } from "@/components/portal/product-icons";
+import { workplaceDate, ArrowRight } from "@/components/employee/workplace";
+import { PrivateId } from "@/components/employee/profile-review";
 import { getCurrentEmployeeDetail } from "@/lib/employees/self";
 import { redirect } from "next/navigation";
 
@@ -16,37 +15,34 @@ export default async function Page() {
   }
 
   return (
-    <div className="space-y-6">
-      <EmployeeProfileHeader
-        branchName={employee.branchName}
-        departmentName={employee.departmentName}
-        email={employee.email}
-        employeeNumber={employee.employeeNumber}
-        fullName={employee.fullName}
-      />
-
-      <div className="flex flex-wrap items-center gap-3">
-        <StatusPill
-          label={employee.status}
-          tone={employee.status === "active" ? "success" : "warning"}
-        />
-        {employee.managerName ? (
-          <span className="text-sm text-[var(--foreground-secondary)]">
-            Reports to {employee.managerName}
-          </span>
-        ) : null}
+    <ProfilePage employee={employee} active="personal">
+      <DetailCard title="Personal details" icon={<Briefcase />}>
+        <Fact label="Full name">{employee.fullName}</Fact>
+        <Fact label="Work email">{employee.email}</Fact>
+        <Fact label="Phone">{employee.profile.phone}</Fact>
+        <Fact label="IC / ID number">
+          <PrivateId value={employee.profile.icNumber} />
+        </Fact>
+        <div className="tl-actions ed-buttons">
+          <Link className="tl-outline" href="/employee/profile/address">
+            Update contact details <ArrowRight />
+          </Link>
+        </div>
+      </DetailCard>
+      <div className="tl-rail">
+        <DetailCard title="Employment" icon={<Building2 />}>
+          <Fact label="Employee no.">{employee.employeeNumber}</Fact>
+          <Fact label="Join date">{workplaceDate(employee.joinDate)}</Fact>
+          <Fact label="Branch">{employee.branchName}</Fact>
+          <Fact label="Department">{employee.departmentName}</Fact>
+          {employee.managerName && <Fact label="Reports to">{employee.managerName}</Fact>}
+        </DetailCard>
+        <DetailCard title="Need a correction?">
+          <p className="ed-copy">
+            Contact HR to change your name, identification or employment record.
+          </p>
+        </DetailCard>
       </div>
-
-      <EmployeeProfileTabs active="personal" />
-
-      <div className="grid gap-6 border border-[var(--border-primary)] bg-[var(--surface-card)] p-6 md:grid-cols-2">
-        <EmployeeInfoCard label="Work email" value={employee.email} />
-        <EmployeeInfoCard label="Phone" value={employee.profile.phone} />
-        <EmployeeInfoCard label="IC / ID number" value={employee.profile.icNumber} />
-        <EmployeeInfoCard label="Join date" value={employee.joinDate} />
-        <EmployeeInfoCard label="Branch" value={employee.branchName} />
-        <EmployeeInfoCard label="Department" value={employee.departmentName} />
-      </div>
-    </div>
+    </ProfilePage>
   );
 }

@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 import { requestDay } from "@/app/(employee)/employee/request-day";
 import type { EmployeeActionState } from "@/app/(employee)/employee/actions";
 import { ChevronRight, Clock, FileText } from "@/components/portal/product-icons";
-import { isWorkDate, shiftTime, workDateLabel } from "@/lib/employee/time-display";
+import { arrivalDifference, isWorkDate, shiftTime, workDateLabel } from "@/lib/employee/time-display";
 import { HistoryFilter, ReviewedRequest, Status, TimeDialog } from "./time-leave";
 
 const pages = {
@@ -57,13 +57,6 @@ type Props = {
 };
 function days(n: number) {
   return `${n} ${n === 1 ? "day" : "days"}`;
-}
-function difference(start: string, end: string, arrival: string) {
-  const minutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
-  const delta = minutes(arrival) - minutes(start) + (start > end && arrival <= end ? 1440 : 0);
-  return delta > 0
-    ? `${delta} minute${delta === 1 ? "" : "s"} after shift start`
-    : "At or before shift start";
 }
 function Info({ label, value }: { label: string; value: string }) {
   return (
@@ -274,7 +267,7 @@ export function TimeRequestView({ kind, initial, rows, action, stats }: Props) {
                 <b>
                   {late
                     ? shift && arrival
-                      ? difference(shift.startTime, shift.endTime, arrival)
+                      ? arrivalDifference(shift.startTime, shift.endTime, arrival)
                       : "Arrival comparison"
                     : dateLabel}
                 </b>

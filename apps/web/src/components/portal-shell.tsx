@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { EmployeeMobileNav } from "@/components/employee/employee-mobile-nav";
 import { EmployeePageSearch } from "@/components/employee/employee-page-search";
@@ -74,6 +74,14 @@ export function PortalShell({
   const sections = navSections ?? getPortalNavSections(portal);
   const portalLabel = getPortalLabel(portal);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const sidebar = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!employee) return;
+    const active = sidebar.current?.querySelector<HTMLElement>('a[aria-current="page"]');
+    const group = active?.closest("details");
+    if (group) group.open = true;
+    active?.scrollIntoView({ block: "nearest" });
+  }, [employee, pathname]);
   const currentPage = resolvePortalNavLabel(portal, pathname, sections) ?? portalLabel;
   const crumbs = portalBreadcrumbs(pathname);
   const showMobileNav = portal === "Employee" || portal === "Manager" || portal === "HR Administrator";
@@ -115,17 +123,17 @@ export function PortalShell({
           </button>
         </div>
 
-        <nav className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-4">
+        <nav ref={sidebar} className="min-h-0 flex-1 space-y-2 overflow-y-auto pb-4">
           {sections.map((section) => {
             const links = section.items.map((item) => (
               <PortalNavGroup item={item} key={item.href} onNavigate={() => setMobileOpen(false)} pathname={pathname} />
             ));
-            if (employee && section.label === "More") {
+            if (employee && section.label) {
               return (
-                <details key="more" className="group" open={section.items.some((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))}>
-                  <summary className="flex h-11 cursor-pointer list-none items-center gap-3 rounded-lg px-3 text-sm font-medium text-[var(--foreground-secondary)] hover:bg-[var(--surface-muted)]">
-                    <span aria-hidden className="w-[18px] text-center leading-none">•••</span> More
-                    <ChevronRight className="ml-auto size-4 rotate-90 group-open:-rotate-90" />
+                <details key={section.label} className="group" open={section.initiallyOpen}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 font-semibold text-[var(--foreground-secondary)] hover:bg-[var(--surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]">
+                    {section.label}
+                    <ChevronRight className="size-4 group-open:rotate-90" />
                   </summary>
                   {links}
                 </details>

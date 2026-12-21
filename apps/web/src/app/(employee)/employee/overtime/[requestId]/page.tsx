@@ -1,16 +1,9 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
-
-import { StatCard } from "@hrms/ui";
-
-import { ApprovalTimeline } from "@/components/employee/approval-timeline";
-import { OvertimeActionControls } from "@/components/employee/overtime-action-controls";
-import {
-  formatDate,
-  formatDateTime,
-  RequestStatusPill,
-} from "@/components/employee/employee-shared";
-import { PortalPageHeader } from "@/components/portal/portal-primitives";
+import { RequestDetail } from "@/components/employee/request-detail";
+import { DetailMetric, Fact } from "@/components/employee/detail";
+import { workplaceDate } from "@/components/employee/workplace";
+import { Clock } from "@/components/portal/product-icons";
+import { durationLabel } from "@/lib/employee/time-display";
 import { getOvertimeRequest, getApprovalTimeline } from "@/lib/employee/requests";
 import { requireModule } from "@/lib/entitlements";
 
@@ -31,59 +24,31 @@ export default async function OvertimeDetailPage({
     ? await getApprovalTimeline(request.approvalRequestId).catch(() => [])
     : [];
 
+  const date = workplaceDate(request.workDate);
+  const duration = durationLabel(Math.round(Number(request.hours) * 60) * 60);
   return (
-    <div className="space-y-6">
-      <PortalPageHeader
-        actions={
-          <Link
-            className="inline-flex h-11 items-center border border-[var(--border-primary)] px-5 text-sm font-medium hover:bg-[var(--surface-muted)]"
-            href="/employee/overtime"
-          >
-            Back to overtime
-          </Link>
-        }
-        description={`Submitted ${formatDateTime(request.createdAt)}`}
-        title="Overtime request"
-      />
-
-      {request.status === "cancelled" ? (
-        <div className="border border-[var(--border-primary)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--foreground-muted)]">
-          This overtime request has been cancelled.
-        </div>
-      ) : null}
-
-      {request.status === "revoked" ? (
-        <div className="border border-[var(--border-primary)] bg-[var(--surface-muted)] px-4 py-3 text-sm text-[var(--foreground-muted)]">
-          This approved overtime has been revoked.
-        </div>
-      ) : null}
-
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="border border-[var(--border-primary)] bg-[var(--surface-card)] p-5">
-          <p className="text-[13px] font-medium text-[var(--foreground-muted)]">Status</p>
-          <div className="mt-2">
-            <RequestStatusPill status={request.status} />
+    <RequestDetail
+      request={request}
+      title="Overtime request"
+      kind="overtime"
+      identifier={`${date} · ${duration}`}
+      back={["Back to Overtime", "/employee/overtime"]}
+      timeline={timeline}
+      note={request.reason}
+      summary={
+        <DetailMetric label="Overtime worked" icon={<Clock />} value={duration}>
+          <div className="tl-head">
+            {date}
+            <span>{request.rateType}× rate</span>
           </div>
-        </div>
-        <StatCard label="Work date" value={formatDate(request.workDate)} />
-        <StatCard label="Hours" value={`${request.hours} hours`} />
-        <StatCard label="Rate" value={`${request.rateType}x`} />
-      </div>
-
-      <section className="space-y-4 border border-[var(--border-primary)] bg-[var(--surface-card)] p-6">
-        <div className="space-y-3">
-          <h2 className="text-base font-semibold text-[var(--foreground-primary)]">Details</h2>
-          <p className="text-sm text-[var(--foreground-primary)]">
-            {request.reason?.trim() || "No reason provided."}
-          </p>
-        </div>
-
-        <OvertimeActionControls requestId={request.id} status={request.status} />
-      </section>
-
-      {timeline.length > 0 && (
-        <ApprovalTimeline steps={timeline} />
-      )}
-    </div>
+        </DetailMetric>
+      }
+    >
+      <Fact label="Work date">{date}</Fact>
+      <Fact label="Hours worked">
+        {request.hours} {Number(request.hours) === 1 ? "hour" : "hours"}
+      </Fact>
+      <Fact label="Overtime rate">{request.rateType}×</Fact>
+    </RequestDetail>
   );
 }

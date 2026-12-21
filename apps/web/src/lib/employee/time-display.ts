@@ -1,5 +1,8 @@
 /** Format date-only database values without converting to the device's time zone. */
-export function workDateLabel(iso: string, options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) {
+export function workDateLabel(
+  iso: string,
+  options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" },
+) {
   return new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-GB", { ...options, timeZone: "UTC" });
 }
 
@@ -22,5 +25,20 @@ export function durationLabel(seconds: number) {
 
 export function clockLabel(value: string | number | null, timeZone: string) {
   if (value == null) return "—";
-  return new Date(value).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+  return new Date(value).toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  });
+}
+
+export function arrivalDifference(start: string, end: string, arrival: string) {
+  const minutes = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
+  const delta =
+    minutes(arrival) -
+    minutes(start) +
+    (minutes(start) > minutes(end) && minutes(arrival) <= minutes(end) ? 1440 : 0);
+  return delta > 0
+    ? `${delta} minute${delta === 1 ? "" : "s"} after shift start`
+    : "At or before shift start";
 }

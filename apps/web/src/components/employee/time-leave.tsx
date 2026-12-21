@@ -35,8 +35,8 @@ export function HistoryFilter({ values, value, onChange }: {
   );
 }
 
-export function TimeDialog({ title, close, children }: {
-  title: string; close: () => void; children: ReactNode;
+export function TimeDialog({ title, close, children, busy = false }: {
+  title: string; close: () => void; children: ReactNode; busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const label = useId();
@@ -46,10 +46,10 @@ export function TimeDialog({ title, close, children }: {
     return () => dialog.close();
   }, []);
   return (
-    <dialog ref={ref} className="tl-dialog" aria-labelledby={label} onCancel={close}>
+    <dialog ref={ref} className="tl-dialog" aria-labelledby={label} onCancel={e => busy ? e.preventDefault() : close()}>
       <div className="tl-head">
         <h2 id={label}>{title}</h2>
-        <button type="button" aria-label="Close" onClick={close}><X className="size-5" /></button>
+        <button type="button" aria-label="Close" disabled={busy} onClick={close}><X className="size-5" /></button>
       </div>
       {children}
     </dialog>
