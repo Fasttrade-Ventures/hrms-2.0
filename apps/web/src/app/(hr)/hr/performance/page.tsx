@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { EmptyState, ListCard, StatusPill } from "@hrms/ui";
 
+import { AdminCheckIns } from "@/components/check-ins/admin";
 import { formatDate } from "@/components/employee/employee-shared";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { PerformanceCycleActions } from "@/components/hr/performance/performance-cycle-actions";
@@ -15,6 +16,7 @@ import {
 import { listDepartments } from "@/lib/hr/organization";
 import { requireModule } from "@/lib/entitlements";
 import { requireRole } from "@/lib/auth/session";
+import { loadCheckIns } from "@/lib/performance/check-ins";
 
 type Props = {
   searchParams: Promise<{ tab?: string }>;
@@ -25,6 +27,10 @@ export default async function PerformancePage({ searchParams }: Props) {
   await requireModule("performance");
 
   const { tab = "cycles" } = await searchParams;
+  if (tab === "check-ins" || tab === "completion") {
+    const data = await loadCheckIns("hr");
+    return <AdminCheckIns data={data} completion={tab === "completion"} />;
+  }
 
   let loadError: string | null = null;
   let cycles: Awaited<ReturnType<typeof listReviewCycles>> = [];
@@ -60,6 +66,28 @@ export default async function PerformancePage({ searchParams }: Props) {
         title="Performance Management"
       />
 
+      <nav aria-label="Performance" className="flex gap-4 border-b border-[var(--border-primary)] text-sm font-semibold sm:gap-6">
+        <Link
+          aria-current="page"
+          className="border-b-2 border-[var(--accent-primary)] py-3 text-[var(--accent-primary)]"
+          href="/hr/performance"
+        >
+          Appraisals
+        </Link>
+        <Link
+          className="py-3 text-[var(--foreground-secondary)] hover:text-[var(--accent-primary)]"
+          href="/hr/performance?tab=check-ins"
+        >
+          Check-ins
+        </Link>
+        <Link
+          className="py-3 text-[var(--foreground-secondary)] hover:text-[var(--accent-primary)]"
+          href="/hr/performance?tab=completion"
+        >
+          Completion
+        </Link>
+      </nav>
+
       {loadError ? (
         <div className="rounded-lg border border-red-500/20 bg-red-500/10 p-4 text-xs font-medium text-red-600 dark:text-red-400">
           <strong>Database Error:</strong> {loadError}
@@ -71,7 +99,7 @@ export default async function PerformancePage({ searchParams }: Props) {
         <Link
           href="/hr/performance?tab=cycles"
           className={`px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors ${
-            tab === "cycles"
+            tab !== "templates"
               ? "border-[var(--accent-primary)] text-[var(--foreground-primary)]"
               : "border-transparent text-[var(--foreground-muted)] hover:text-[var(--foreground-primary)]"
           }`}

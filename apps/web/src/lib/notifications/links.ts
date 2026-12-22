@@ -1,10 +1,7 @@
 import type { NotificationPortal } from "@/lib/notifications/placeholders";
 import type { NotificationRow } from "@/lib/notifications/types";
 
-export function employeeRequestDetailHref(
-  requestType: string,
-  sourceId: string,
-): string | null {
+export function employeeRequestDetailHref(requestType: string, sourceId: string): string | null {
   switch (requestType) {
     case "leave":
       return `/employee/leave/${sourceId}`;
@@ -63,6 +60,19 @@ export function resolveNotificationHref(
       return payloadHref;
     }
     return null;
+  }
+  if (row.template.startsWith("checkin.")) {
+    return row.payload.portal === "manager"
+      ? "/manager/team-performance?tab=check-ins"
+      : "/employee/performance?tab=check-ins";
+  }
+  if (row.template.startsWith("learning.")) return "/employee/learning";
+  if (row.template === "recognition.received") {
+    const base = portal === "manager" ? "/manager/recognition" : "/employee/recognition";
+    const id = row.payload.postId;
+    return (
+      base + "?tab=received" + (typeof id === "string" ? "&note=" + encodeURIComponent(id) : "")
+    );
   }
   if (row.template === "announcement.published") {
     const announcementId = extractAnnouncementId(row);

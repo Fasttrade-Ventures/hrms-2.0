@@ -67,7 +67,9 @@ export async function listUserNotifications(
       } else if (tab === "claim") {
         countQuery = countQuery.like("template", "approval.%").eq("payload->>requestType", "claim");
       } else if (tab === "ot") {
-        countQuery = countQuery.like("template", "approval.%").eq("payload->>requestType", "overtime");
+        countQuery = countQuery
+          .like("template", "approval.%")
+          .eq("payload->>requestType", "overtime");
       } else if (tab === "document") {
         countQuery = countQuery.like("template", "document_compliance_%");
       } else if (tab === "announcement") {
@@ -174,4 +176,3 @@ export async function markInAppNotificationsRead(): Promise<void> {
 
   if (error) throw new Error(error.message);
 }
-

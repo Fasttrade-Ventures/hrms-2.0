@@ -2,7 +2,6 @@ import Link from "next/link";
 
 import { DashboardRequests, type ActivityItem } from "@/components/employee/dashboard-requests";
 import { ChevronRight } from "@/components/portal/product-icons";
-import { RecognitionForm } from "@/components/employee/recognition-form";
 import { PortalIcon } from "@/components/portal/portal-icons";
 import { formatDate } from "@/components/employee/employee-shared";
 import { DashboardClockPanel } from "@/components/employee/dashboard-clock-panel";
@@ -106,16 +105,8 @@ export default async function Page() {
     entitlements.hasModule("documents") ? getMyDocumentComplianceSummary().catch(() => null) : null,
     getEmployeeAttendanceContext(todayAttendance?.workDate).catch(() => ({ geofence: null, locationModuleEnabled: false, shift: null })),
     employeeContext
-      ? loadRecognitionHome({
-          organizationId: employeeContext.organizationId,
-          employeeId: employeeContext.employeeId,
-        })
-      : Promise.resolve({
-          notes: [],
-          colleagues: [],
-          notesUnavailable: false,
-          colleaguesUnavailable: false,
-        }),
+      ? loadRecognitionHome(employeeContext.organizationId)
+      : Promise.resolve({ notes: [], notesUnavailable: false }),
   ]);
 
   const announcements = [...announcementFeed.pinned, ...announcementFeed.latest].slice(0, 3);
@@ -287,7 +278,7 @@ export default async function Page() {
       {employeeContext ? (
         <section className={`${card} col-span-full`}>
           <h2 className={heading}>Recognition</h2>
-          <div className="mt-4 grid gap-6 lg:grid-cols-2">
+          <div className="mt-4">
             <div>
               <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
                 Notes for you
@@ -301,10 +292,10 @@ export default async function Page() {
                   {recognitionHome.notes.map((note) => (
                     <article key={note.id} className="py-3 first:pt-0 last:pb-0">
                       <p className="text-sm text-[var(--foreground-primary)]">
-                        <span className="font-semibold">{note.fromName}</span>
+                        <span className="font-semibold">{note.author.name}</span>
                         <span className="text-[var(--foreground-muted)]">
                           {" "}
-                          · {note.kind === "manager" ? "Manager" : "Peer"}
+                          · {note.manager ? "Manager" : "Peer"}
                         </span>
                       </p>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--foreground-primary)]">{note.body}</p>
@@ -317,16 +308,9 @@ export default async function Page() {
                 </div>
               )}
             </div>
-            <div>
-              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[var(--foreground-muted)]">
-                Recognize a colleague
-              </h3>
-              <div className="mt-3">
-                <RecognitionForm
-                  colleagues={recognitionHome.colleagues}
-                  colleaguesUnavailable={recognitionHome.colleaguesUnavailable}
-                />
-              </div>
+            <div className="mt-5 flex flex-wrap items-center gap-4 text-sm font-semibold">
+              <Link href="/employee/recognition?compose=1" className="rounded-lg bg-[#215839] px-4 py-2 text-white hover:bg-[#173e28]">Give recognition</Link>
+              <Link href="/employee/recognition?tab=received" className="hover:underline">View all recognition</Link>
             </div>
           </div>
         </section>

@@ -1,0 +1,342 @@
+.time-leave {
+  & .tl-dialog:has(> :is(.rc-compose, .rc-confirm)) {
+    --rc-pad: 24px;
+    width: min(94vw, 560px);
+    max-width: 94vw;
+    max-height: 92dvh;
+    padding: var(--rc-pad);
+    overflow: auto;
+    background: var(--surface-card);
+    scroll-padding-block: 12px 80px;
+    & h2 {
+      font-size: 21px;
+    }
+  }
+  & .rc-compose > b {
+    display: block;
+    margin-top: 14px;
+    font-weight: 580;
+  }
+  & .rc-chips,
+  & .rc-choices,
+  & .rc-footer {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin: 10px 0;
+  }
+  & .rc-chips button,
+  & .rc-search,
+  & .rc-results button,
+  & .rc-choices button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    min-width: 0;
+  }
+  & .rc-chips button {
+    font-size: 13px;
+    padding: 6px 9px;
+    gap: 6px;
+    border-radius: 8px;
+    background: #eaf3e6;
+    color: var(--green);
+    &:hover {
+      background: #daebd5;
+    }
+    & svg {
+      width: 14px;
+      height: 14px;
+    }
+  }
+  & .rc-search,
+  & .rc-choices button,
+  & .rc-field :is(textarea, input) {
+    border: 1px solid #d7e1d6;
+    border-radius: 10px;
+    padding: 11px;
+  }
+  & .rc-search {
+    padding: 0 12px;
+    height: 44px;
+    gap: 12px;
+    &:focus-within {
+      outline: 2px solid var(--green);
+    }
+    & input {
+      min-width: 0;
+      flex: 1;
+      height: 40px;
+      outline: none;
+      font-size: 16px;
+    }
+  }
+  & .rc-results {
+    margin-top: 5px;
+    max-height: 128px;
+    overflow: auto;
+    overscroll-behavior: contain;
+    & button {
+      width: 100%;
+      padding: 7px 4px;
+    }
+    & button:hover {
+      background: #f6f9f4;
+    }
+    & button:focus-visible {
+      outline-offset: -2px;
+    }
+    & button > :first-child {
+      zoom: 0.75;
+    }
+    & button > svg:last-child {
+      margin-left: auto;
+    }
+  }
+  & .rc-choices button {
+    flex: auto;
+    justify-content: center;
+    min-height: 41px;
+    padding: 9px;
+    font-size: 13px;
+    font-weight: 525;
+    line-height: 1.3;
+    &:hover {
+      border-color: #50875b;
+    }
+    &[aria-pressed="true"] {
+      background: #edf6eb;
+      border-color: #367344;
+      color: #245233;
+      box-shadow: inset 0 0 0 1px #367344;
+    }
+  }
+  & .rc-choices.rc-badges {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 16px;
+    & button {
+      justify-content: flex-start;
+      padding: 7px;
+    }
+    & button > :first-child {
+      zoom: 0.725;
+    }
+  }
+  & .rc-symbols {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  & .rc-field {
+    display: grid;
+    gap: 7px;
+    font-size: 13px;
+    font-weight: 560;
+    color: #354f3d;
+    & :is(input, textarea) {
+      width: 100%;
+      min-width: 0;
+      color: var(--ink);
+      font-weight: 480;
+    }
+    & textarea {
+      min-height: 72px;
+      resize: vertical;
+    }
+  }
+  & .rc-counter {
+    display: block;
+    text-align: right;
+  }
+  & .rc-footer {
+    margin: 12px 0 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+    & button {
+      flex: 1;
+      font-size: 14px;
+      min-height: 43px;
+      padding-inline: 8px;
+    }
+  }
+  & .rc-compose .rc-footer {
+    position: sticky;
+    bottom: calc(-1 * var(--rc-pad));
+    background: var(--surface-card);
+    margin-bottom: calc(-1 * var(--rc-pad));
+    padding-bottom: 16px;
+  }
+  & .rc-info {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #eff6ec;
+    color: var(--green);
+    font-size: 13px;
+  }
+  & .rc-preview {
+    margin-top: 21px;
+    font-size: 15px;
+  }
+  & .rc-who,
+  & .rc-praise,
+  & .rc-tip {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+  }
+  & .rc-who {
+    align-items: center;
+    line-height: 1.45;
+    & small {
+      display: block;
+      margin-top: 4px;
+    }
+  }
+  & .rc-praise {
+    margin-top: 15px;
+    border-radius: 14px;
+    padding: 18px;
+    gap: 14px;
+    color: #2c6441;
+    background: #f1f7ef;
+    &[data-icon="Star"],
+    &[data-icon="Crown"] {
+      color: #8e571b;
+      background: #fff8e9;
+    }
+    &[data-icon="Lightbulb"],
+    &[data-icon="Headset"] {
+      color: #415c98;
+      background: #f3f5fd;
+    }
+    &[data-icon="Rocket"] {
+      color: #984832;
+      background: #fcf4f0;
+    }
+    &[data-icon="HandHeart"] {
+      color: #704598;
+      background: #f8f4fc;
+    }
+    & p {
+      margin-top: 6px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      color: #2f4437;
+    }
+  }
+  & .rc-tabs {
+    display: flex;
+    gap: 24px;
+    border-bottom: 1px solid var(--line);
+    margin-top: -9px;
+    & a {
+      padding: 11px 3px;
+      color: #56685d;
+      font-weight: 520;
+      border-bottom: 3px solid transparent;
+    }
+    & a[aria-current="page"],
+    & a:hover {
+      color: var(--green);
+      border-color: currentColor;
+      font-weight: 600;
+    }
+  }
+  & .rc-wall {
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 20px;
+  }
+  & .rc-switch {
+    flex: none;
+    width: 48px;
+    padding: 4px;
+    border-radius: 24px;
+    background: #818c85;
+    &::before {
+      content: "";
+      display: block;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: white;
+    }
+    &[aria-checked="true"] {
+      background: var(--green);
+    }
+    &[aria-checked="true"]::before {
+      margin-left: auto;
+    }
+    &:hover {
+      filter: brightness(0.9);
+    }
+  }
+  & .wp-task.rc-badge {
+    min-height: 67px;
+    font-weight: 540;
+    gap: 12px;
+  }
+  & .rc-tip > svg {
+    color: var(--green);
+    margin-top: 2px;
+  }
+  & .rc-tip p {
+    margin-top: 4px;
+  }
+  & .rc-report {
+    padding: 12px 0 14px;
+  }
+  & .rc-report + .rc-report {
+    border-top: 1px solid var(--line);
+    padding-top: 24px;
+  }
+}
+
+@media (max-width: 790px) {
+  .time-leave {
+    & .tl-dialog:has(> :is(.rc-compose, .rc-confirm)) {
+      --rc-pad: 17px;
+    }
+    & .rc-tabs {
+      gap: 15px;
+      margin-top: 0;
+      font-size: 13px;
+    }
+    & .rc-results button {
+      font-size: 13px;
+    }
+    & .rc-results small {
+      font-size: 11px;
+    }
+    & .rc-choices button {
+      font-size: 12px;
+      gap: 6px;
+    }
+    & .rc-choices.rc-badges button > :first-child {
+      zoom: 0.65;
+    }
+    & .rc-field input {
+      font-size: 16px;
+    }
+    & .rc-preview {
+      font-size: 14px;
+    }
+    & .rc-praise {
+      gap: 9px;
+      padding: 13px;
+    }
+    & .rc-praise > :first-child:not(div:only-child) {
+      zoom: 0.75;
+    }
+    & .rc-symbols button {
+      padding: 5px;
+    }
+  }
+}
+@media (max-width: 365px) {
+  .time-leave .rc-choices.rc-badges button {
+    flex-direction: column;
+    text-align: center;
+  }
+}

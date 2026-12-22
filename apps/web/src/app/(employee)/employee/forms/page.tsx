@@ -1,14 +1,17 @@
-import { EmployeeForms } from "@/components/employee/employee-forms";
-import { listEmployeeForms, listMyFormSubmissions } from "@/lib/forms/custom-forms";
+import { EmployeeForms } from "@/components/forms/employee";
+import { loadEmployeeForms } from "@/lib/forms/load";
+
 export default async function EmployeeFormsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ form?: string }>;
+  searchParams: Promise<{ tab?: string; form?: string }>;
 }) {
-  const [{ form }, forms, submissions] = await Promise.all([
-    searchParams,
-    listEmployeeForms(),
-    listMyFormSubmissions(),
-  ]);
-  return <EmployeeForms requestedId={form} forms={forms} submissions={submissions} />;
+  const [params, data] = await Promise.all([searchParams, loadEmployeeForms()]);
+  return (
+    <EmployeeForms
+      data={data}
+      tab={params.tab === "mine" ? "mine" : "available"}
+      formId={params.form}
+    />
+  );
 }

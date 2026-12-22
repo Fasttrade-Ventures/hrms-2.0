@@ -29,7 +29,8 @@ export async function GET(
   const isRequestAttachment =
     file?.category === "leave-attachments" ||
     file?.category === "claims" ||
-    file?.category === "claim-attachments";
+    file?.category === "claim-attachments" ||
+    file?.category === "form-attachments";
   const moduleKey =
     file?.category === "announcement-attachments"
       ? "announcements"

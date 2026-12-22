@@ -25,6 +25,8 @@ const moreItems: Array<{ href: string; label: string; icon: PortalIconName }> = 
   { href: "/manager/team-documents", label: "Team Docs", icon: "documents" },
   { href: "/manager/team-calendar", label: "Team Calendar", icon: "team-calendar" },
   { href: "/manager/team-performance", label: "Team Perf.", icon: "team-performance" },
+  { href: "/manager/team-learning", label: "Team Learning", icon: "documents" },
+  { href: "/manager/recognition", label: "Recognition", icon: "recognition" },
   { href: "/manager/profile", label: "Profile", icon: "profile" },
 ];
 
@@ -76,7 +78,9 @@ export function ManagerMobileNav({ enabledModules }: { enabledModules?: ModuleKe
                 >
                   <PortalIcon name={item.icon} className="h-5 w-5" />
                   <span>{item.label}</span>
-                  {active && <div className="h-[4px] w-[4px] rounded-full bg-[var(--accent-primary)]" />}
+                  {active && (
+                    <div className="h-[4px] w-[4px] rounded-full bg-[var(--accent-primary)]" />
+                  )}
                 </Link>
               </li>
             );
@@ -92,7 +96,9 @@ export function ManagerMobileNav({ enabledModules }: { enabledModules?: ModuleKe
             >
               <MenuIcon className="h-5 w-5" />
               <span>More</span>
-              {isMoreActive && <div className="h-[4px] w-[4px] rounded-full bg-[var(--accent-primary)]" />}
+              {isMoreActive && (
+                <div className="h-[4px] w-[4px] rounded-full bg-[var(--accent-primary)]" />
+              )}
             </button>
           </li>
         </ul>

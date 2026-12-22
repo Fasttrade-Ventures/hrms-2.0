@@ -306,6 +306,7 @@ export type PortalIconName =
   | "announcements"
   | "notifications"
   | "assets"
+  | "recognition"
   | "performance"
   | "profile"
   | "security"
@@ -342,6 +343,14 @@ const iconMap = {
   announcements: MegaphoneIcon,
   notifications: BellIcon,
   assets: BoxIcon,
+  recognition: (props) => (
+    <IconBase {...props}>
+      <g stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round">
+        <circle cx="9" cy="6.5" r="5" />
+        <path d="M6 11l-1 5 4-2 4 2-1-5M7 6.5l1.5 1.4L11 5" />
+      </g>
+    </IconBase>
+  ),
   performance: ChartIcon,
   profile: UserIcon,
   security: ShieldIcon,

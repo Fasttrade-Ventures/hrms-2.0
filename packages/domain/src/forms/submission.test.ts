@@ -10,7 +10,9 @@ const fields: FormField[] = [
 
 describe("validateFormSubmission", () => {
   it("keeps a complete submission and drops unknown keys", () => {
-    expect(validateFormSubmission(fields, { reason: "Tools", amount: "12.50", extra: "no" })).toEqual({
+    expect(
+      validateFormSubmission(fields, { reason: "Tools", amount: "12.50", extra: "no" }),
+    ).toEqual({
       ok: true,
       values: { reason: "Tools", amount: "12.50" },
     });
@@ -25,7 +27,9 @@ describe("validateFormSubmission", () => {
       ok: false,
       error: "Amount must be a number.",
     });
-    expect(validateFormSubmission(fields, { reason: "Tools", amount: "1", when: "tomorrow" })).toEqual({
+    expect(
+      validateFormSubmission(fields, { reason: "Tools", amount: "1", when: "tomorrow" }),
+    ).toEqual({
       ok: false,
       error: "When must be a date.",
     });
@@ -47,6 +51,48 @@ describe("validateFormSubmission", () => {
     expect(validateFormSubmission(fields, { reason: "Tools", amount: "Infinity" })).toEqual({
       ok: false,
       error: "Amount must be a number.",
+    });
+  });
+
+  it("checks choices against the options and skips file fields", () => {
+    const choice: FormField[] = [
+      {
+        key: "item",
+        label: "Item",
+        fieldType: "select",
+        required: true,
+        options: ["Laptop", "Monitor"],
+      },
+      {
+        key: "topics",
+        label: "Topics",
+        fieldType: "multi",
+        required: false,
+        options: ["A", "B", "C"],
+      },
+      { key: "quote", label: "Quote", fieldType: "file", required: true },
+    ];
+    expect(
+      validateFormSubmission(choice, { item: "Laptop", topics: ["B", "A", "B"], quote: "x" }),
+    ).toEqual({
+      ok: true,
+      values: { item: "Laptop", topics: ["B", "A"] },
+    });
+    expect(validateFormSubmission(choice, { item: "Phone" })).toEqual({
+      ok: false,
+      error: "Choose Item from the list.",
+    });
+    expect(validateFormSubmission(choice, { item: "Laptop", topics: ["Z"] })).toEqual({
+      ok: false,
+      error: "Choose Topics from the list.",
+    });
+  });
+
+  it("limits answer length", () => {
+    const long: FormField[] = [{ key: "note", label: "Note", fieldType: "text", required: false }];
+    expect(validateFormSubmission(long, { note: "x".repeat(501) })).toEqual({
+      ok: false,
+      error: "Note must be 500 characters or fewer.",
     });
   });
 });

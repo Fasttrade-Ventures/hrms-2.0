@@ -170,6 +170,39 @@ export async function canDownloadFile(input: {
     return false;
   }
 
+  if (file.category === "form-attachments") {
+    if (input.roles.includes("hr_administrator") || input.roles.includes("organization_owner")) {
+      return true;
+    }
+    if (!input.employeeId) return false;
+    const { data: link } = await admin
+      .from("form_submission_files")
+      .select("form_submissions(employee_id, approval_request_id, employees(manager_employee_id))")
+      .eq("organization_id", input.organizationId)
+      .eq("file_id", input.fileId)
+      .maybeSingle();
+    const raw = link?.form_submissions as unknown;
+    const submission = (Array.isArray(raw) ? raw[0] : raw) as {
+      employee_id: string;
+      approval_request_id: string | null;
+      employees: { manager_employee_id: string | null } | { manager_employee_id: string | null }[] | null;
+    } | null;
+    if (!submission) return false;
+    if (submission.employee_id === input.employeeId) return true;
+    const requester = Array.isArray(submission.employees) ? submission.employees[0] : submission.employees;
+    if (input.roles.includes("manager") && requester?.manager_employee_id === input.employeeId) return true;
+    if (!submission.approval_request_id) return false;
+    const { data: step } = await admin
+      .from("approval_steps")
+      .select("id")
+      .eq("organization_id", input.organizationId)
+      .eq("approval_request_id", submission.approval_request_id)
+      .eq("approver_employee_id", input.employeeId)
+      .limit(1)
+      .maybeSingle();
+    return Boolean(step);
+  }
+
   if (file.category === "claims" || file.category === "claim-attachments") {
     if (
       input.roles.includes("hr_administrator") ||

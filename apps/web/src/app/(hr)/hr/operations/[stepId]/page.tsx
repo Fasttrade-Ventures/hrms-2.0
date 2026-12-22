@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { StatusPill } from "@hrms/ui";
 
 import { HrApprovalActions } from "@/components/hr/operations/hr-approval-actions";
+import { FormAnswers, formAnswerRows } from "@/components/approvals/form-answers";
 import { PortalIcon } from "@/components/portal/portal-icons";
 import { PortalSectionCard } from "@/components/portal/portal-section";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
@@ -105,7 +106,7 @@ export default async function HrOperationDetailPage({
       >
         <dl className="mt-2 grid gap-4 text-sm sm:grid-cols-2">
           {Object.entries(detail.payload)
-            .filter(([key]) => !["sourceTable", "sourceId", "attachmentFileId", "attachmentFileName"].includes(key))
+            .filter(([key]) => !["sourceTable", "sourceId", "attachmentFileId", "attachmentFileName", "answers"].includes(key))
             .map(([key, value]) => (
               <div className="rounded-[var(--radius-md)] bg-[var(--surface-muted)] px-3 py-2.5" key={key}>
                 <dt className="text-xs text-[var(--foreground-muted)]">{formatFieldLabel(key)}</dt>
@@ -114,6 +115,7 @@ export default async function HrOperationDetailPage({
                 </dd>
               </div>
             ))}
+          {formAnswerRows(detail.payload) && <FormAnswers rows={formAnswerRows(detail.payload)!} />}
         </dl>
 
         {attachmentFileId && (

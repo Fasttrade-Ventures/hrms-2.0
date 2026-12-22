@@ -32,7 +32,9 @@ function getStorageAdapter(): R2StorageAdapter {
     }
     throw err instanceof Error
       ? err
-      : new Error("R2 storage is not configured. Set R2_* env vars or ALLOW_R2_STUB=1 for local only.");
+      : new Error(
+          "R2 storage is not configured. Set R2_* env vars or ALLOW_R2_STUB=1 for local only.",
+        );
   }
 }
 
@@ -110,7 +112,8 @@ export async function processNotificationOutbox(
       if (payload.itemId) {
         const { data: item } = await admin
           .from("payroll_payrun_items")
-          .select(`
+          .select(
+            `
             id,
             gross_pay,
             net_pay,
@@ -128,7 +131,8 @@ export async function processNotificationOutbox(
               full_name,
               employee_number
             )
-          `)
+          `,
+          )
           .eq("id", payload.itemId)
           .maybeSingle();
 
@@ -184,7 +188,9 @@ export async function processNotificationOutbox(
               body: pdfBuffer,
             });
 
-            secureLink = await adapter.getSignedDownloadUrl(ref, { expiresInSeconds: 7 * 24 * 60 * 60 });
+            secureLink = await adapter.getSignedDownloadUrl(ref, {
+              expiresInSeconds: 7 * 24 * 60 * 60,
+            });
           } catch (storageErr) {
             console.error("Failed to upload/sign payslip PDF:", storageErr);
           }
@@ -242,7 +248,9 @@ export async function processNotificationOutbox(
         to: email,
         recipientName: String(payload.recipientName ?? "Approver"),
         requesterName: String(payload.requesterName ?? "Employee"),
-        requesterEmployeeNumber: payload.requesterEmployeeNumber ? String(payload.requesterEmployeeNumber) : null,
+        requesterEmployeeNumber: payload.requesterEmployeeNumber
+          ? String(payload.requesterEmployeeNumber)
+          : null,
         requestTypeLabel: String(payload.requestTypeLabel ?? "Request"),
         requestSummary: String(payload.requestSummary ?? "Pending request"),
         details,

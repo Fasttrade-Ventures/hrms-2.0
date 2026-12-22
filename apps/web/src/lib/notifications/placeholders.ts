@@ -141,7 +141,5 @@ export const notificationTypeDescriptions: Record<NotificationPortal, string[]> 
     "Approval requests routed to HR",
     "Organization-wide announcements",
   ],
-  account: [
-    "Updates sent to this login",
-  ],
+  account: ["Updates sent to this login"],
 };

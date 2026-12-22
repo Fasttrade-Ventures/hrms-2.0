@@ -1,16 +1,19 @@
-import { EmployeeLearning } from "@/components/employee/employee-learning";
-import { listLearningForEmployee } from "@/lib/learning/service";
+import { EmployeeLearning } from "@/components/learning/employee";
+import { loadLearning } from "@/lib/learning/load";
+
 export default async function EmployeeLearningPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ tab?: string; course?: string; lesson?: string }>;
 }) {
-  const [{ error }, courses] = await Promise.all([searchParams, listLearningForEmployee()]);
+  const [params, data] = await Promise.all([searchParams, loadLearning("employee")]);
   return (
     <EmployeeLearning
-      key={JSON.stringify([error, courses.map((c) => c.lessons.filter((l) => l.completed).length)])}
-      courses={courses}
-      error={error}
+      key={params.course ?? params.tab ?? "mine"}
+      data={data}
+      tab={params.tab === "catalogue" ? "catalogue" : "mine"}
+      courseId={params.course}
+      lessonId={params.lesson}
     />
   );
 }

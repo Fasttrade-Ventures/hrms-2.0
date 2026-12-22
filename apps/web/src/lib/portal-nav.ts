@@ -57,16 +57,11 @@ const NAV_MODULE_RULES = [
   { prefix: "/manager/team-performance", module: "performance" },
 ] as const satisfies ReadonlyArray<{ prefix: string; module: ModuleKey }>;
 
-const PRO_ONLY_NAV_PREFIXES = [
-  "/hr/organization/leave-blackouts",
-  "/hr/organization/rosters",
-];
+const PRO_ONLY_NAV_PREFIXES = ["/hr/organization/leave-blackouts", "/hr/organization/rosters"];
 
 export function moduleForNavHref(href: string): ModuleKey | null {
   const sorted = [...NAV_MODULE_RULES].sort((a, b) => b.prefix.length - a.prefix.length);
-  const rule = sorted.find(
-    (entry) => href === entry.prefix || href.startsWith(`${entry.prefix}/`),
-  );
+  const rule = sorted.find((entry) => href === entry.prefix || href.startsWith(`${entry.prefix}/`));
   return rule?.module ?? null;
 }
 
@@ -168,7 +163,10 @@ export function filterNavForCountry(
   const prune = (item: PortalNavItem): PortalNavItem | null => {
     if (MALAYSIA_ONLY_NAV_HREFS.includes(item.href)) return null;
     if (!item.children) return item;
-    return { ...item, children: item.children.map(prune).filter((c): c is PortalNavItem => c !== null) };
+    return {
+      ...item,
+      children: item.children.map(prune).filter((c): c is PortalNavItem => c !== null),
+    };
   };
   return sections
     .map((section) => ({
@@ -214,7 +212,11 @@ const employeeNav: PortalNavSection[] = [
       { href: "/employee/attendance", label: "Attendance", icon: "attendance" },
       { href: "/employee/schedule", label: "My schedule", icon: "calendar" },
       { href: "/employee/timesheet", label: "Timesheet", icon: "timesheet" },
-      { href: "/employee/manual-attendance", label: "Manual attendance", icon: "manual-attendance" },
+      {
+        href: "/employee/manual-attendance",
+        label: "Manual attendance",
+        icon: "manual-attendance",
+      },
       { href: "/employee/report-late", label: "Report late", icon: "report-late" },
     ],
   },
@@ -224,7 +226,11 @@ const employeeNav: PortalNavSection[] = [
     items: [
       { href: "/employee/leave", label: "Leave", icon: "leave" },
       { href: "/employee/overtime", label: "Overtime", icon: "overtime" },
-      { href: "/employee/replacement-credit", label: "Replacement credit", icon: "replacement-credit" },
+      {
+        href: "/employee/replacement-credit",
+        label: "Replacement credit",
+        icon: "replacement-credit",
+      },
     ],
   },
   {
@@ -239,6 +245,7 @@ const employeeNav: PortalNavSection[] = [
     label: "Workplace",
     items: [
       { href: "/employee/announcements", label: "Announcements", icon: "announcements" },
+      { href: "/employee/recognition", label: "Recognition", icon: "recognition" },
       { href: "/employee/calendar", label: "Calendar", icon: "calendar" },
       { href: "/employee/documents", label: "Documents", icon: "documents" },
       { href: "/employee/policies", label: "Policies", icon: "documents" },
@@ -266,9 +273,7 @@ const managerNav: PortalNavSection[] = [
   },
   {
     label: "Workplace",
-    items: [
-      { href: "/manager/announcements", label: "Announcements", icon: "announcements" },
-    ],
+    items: [{ href: "/manager/announcements", label: "Announcements", icon: "announcements" }],
   },
   {
     label: "My team",
@@ -278,6 +283,8 @@ const managerNav: PortalNavSection[] = [
       { href: "/manager/team-documents", label: "Team Documents", icon: "documents" },
       { href: "/manager/team-calendar", label: "Team Calendar", icon: "team-calendar" },
       { href: "/manager/team-performance", label: "Team Performance", icon: "team-performance" },
+      { href: "/manager/team-learning", label: "Team Learning", icon: "documents" },
+      { href: "/manager/recognition", label: "Recognition", icon: "recognition" },
     ],
   },
 ];
@@ -367,6 +374,7 @@ const hrNav: PortalNavSection[] = [
         ],
       },
       { href: "/hr/benefits", label: "Benefits", icon: "documents" },
+      { href: "/hr/recognition", label: "Recognition", icon: "recognition" },
     ],
   },
   {

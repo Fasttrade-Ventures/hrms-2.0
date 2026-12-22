@@ -108,6 +108,14 @@ export function extractApprovalEmailDetails(
     if (payload.reason) details.push({ label: "Reason", value: String(payload.reason) });
   } else if (requestType === "custom_form") {
     if (payload.formName) details.push({ label: "Form", value: String(payload.formName) });
+    if (Array.isArray(payload.answers)) {
+      for (const answer of payload.answers as Array<{ label?: unknown; value?: unknown }>) {
+        if (typeof answer?.label === "string" && answer.value != null && answer.value !== "") {
+          details.push({ label: answer.label, value: String(answer.value) });
+        }
+      }
+      return details;
+    }
     for (const [key, value] of Object.entries(payload)) {
       if (key === "formName" || key === "sourceTable" || key === "sourceId") continue;
       if (value == null || value === "") continue;

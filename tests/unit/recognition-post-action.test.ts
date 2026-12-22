@@ -1,124 +1,110 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: vi.fn(),
-}));
-
-vi.mock("@/lib/employee/leave", () => ({
-  requireEmployeeContext: vi.fn(),
-}));
-
 import { revalidatePath } from "next/cache";
-import { requireEmployeeContext } from "@/lib/employee/leave";
-import { createClient } from "@/lib/supabase/server";
-import { postRecognitionAction } from "@/app/(employee)/employee/dashboard/actions";
+import { recognitionAction } from "@/lib/recognition/actions";
+import { resolveNotificationHref } from "@/lib/notifications/links";
+import type { RecognitionCommand } from "@/lib/recognition/types";
 
-const authorId = "11111111-1111-4111-8111-111111111111";
-const peerId = "22222222-2222-4222-8222-222222222222";
-const reportId = "33333333-3333-4333-8333-333333333333";
-const orgId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const { rpc, requireRole, organization } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  requireRole: vi.fn(),
+  organization: vi.fn(),
+}));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ rpc }) }));
+vi.mock("@/lib/auth/session", () => ({ requireRole }));
+vi.mock("@/lib/auth/organization-context", () => ({ requireOrganizationIdForWrite: organization }));
 
-function form(fields: Record<string, string>) {
-  const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) data.set(key, value);
-  return data;
-}
+const sender = "11111111-1111-4111-8111-111111111111";
+const peer = "22222222-2222-4222-8222-222222222222";
+const report = "33333333-3333-4333-8333-333333333333";
+const org = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const note = {
+  type: "send",
+  to: [peer, report],
+  badgeId: org,
+  body: " Covered the close. ",
+  isPublic: false,
+} as const;
+const send = { ...note, to: [...note.to] };
 
-describe("postRecognitionAction", () => {
-  const inserted: Array<Record<string, string>> = [];
-
+describe("recognitionAction", () => {
   beforeEach(() => {
-    inserted.length = 0;
-    vi.clearAllMocks();
-    vi.mocked(requireEmployeeContext).mockResolvedValue({
-      session: { user: { id: "user-1" } } as never,
-      employeeId: authorId,
-      organizationId: orgId,
+    vi.resetAllMocks();
+    requireRole.mockResolvedValue({
+      user: { id: "user-1" },
+      membership: { organizationId: org, employeeId: sender },
     });
+    organization.mockResolvedValue(org);
+    rpc.mockResolvedValue({ error: null });
   });
 
-  function mockRecipient(
-    recipient: { id: string; manager_employee_id: string | null; status: string } | null,
-  ) {
-    vi.mocked(createClient).mockResolvedValue({
-      from: (table: string) => {
-        if (table === "employees") {
-          const builder = {
-            select: () => builder,
-            eq: () => builder,
-            maybeSingle: async () => ({ data: recipient, error: null }),
-          };
-          return builder;
-        }
-        if (table === "recognitions") {
-          return {
-            insert: async (row: Record<string, string>) => {
-              inserted.push(row);
-              return { error: null };
-            },
-          };
-        }
-        throw new Error(`unexpected table ${table}`);
-      },
-    } as never);
-  }
-
-  it("stores a peer note and a manager note from the signed-in employee", async () => {
-    mockRecipient({ id: peerId, manager_employee_id: reportId, status: "active" });
-    const peer = await postRecognitionAction(
-      {},
-      form({
-        toEmployeeId: peerId,
-        body: "  Covered the close.  ",
-      }),
-    );
-    expect(peer).toEqual({ success: "Sent. It is on their home now." });
-    expect(inserted[0]).toMatchObject({
-      organization_id: orgId,
-      from_employee_id: authorId,
-      to_employee_id: peerId,
-      kind: "peer",
-      body: "Covered the close.",
-    });
-
-    mockRecipient({ id: reportId, manager_employee_id: authorId, status: "active" });
-    const manager = await postRecognitionAction(
-      {},
-      form({
-        toEmployeeId: reportId,
-        body: "Shipped the roster.",
-      }),
-    );
-    expect(manager.success).toBe("Sent. It is on their home now.");
-    expect(inserted[1]).toMatchObject({
-      from_employee_id: authorId,
-      to_employee_id: reportId,
-      kind: "manager",
-      body: "Shipped the roster.",
+  it("uses the signed-in user for one atomic group send; the database determines manager status", async () => {
+    expect((await recognitionAction(send)).success).toBeTruthy();
+    expect(requireRole).toHaveBeenCalledWith("employee", "manager");
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("send_recognition", {
+      p_org: org,
+      p_user: "user-1",
+      p_to: [peer, report],
+      p_body: "Covered the close.",
+      p_public: false,
+      p_badge: org,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/employee/dashboard");
   });
 
-  it("rejects a self note, a blank note, and someone outside the organisation", async () => {
-    mockRecipient({ id: authorId, manager_employee_id: null, status: "active" });
-    const self = await postRecognitionAction({}, form({ toEmployeeId: authorId, body: "Thanks" }));
-    expect(self.error).toBe("You cannot recognize yourself.");
+  it("rejects invalid recipients, notes, visibility and badges before writing", async () => {
+    for (const overrides of [
+      { to: [] },
+      { to: [sender] },
+      { to: [peer, peer] },
+      { to: Array(21).fill(peer) },
+      { body: " " },
+      { body: "x".repeat(501) },
+      { isPublic: "false" },
+      { badgeId: "" },
+    ]) {
+      expect(
+        (await recognitionAction({ ...send, ...overrides } as RecognitionCommand)).error,
+      ).toBeTruthy();
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
 
-    mockRecipient({ id: peerId, manager_employee_id: null, status: "active" });
-    const blank = await postRecognitionAction({}, form({ toEmployeeId: peerId, body: " " }));
-    expect(blank.error).toBe("Recognition note is required.");
+  it("rejects mismatched organisations and does not disclose database errors", async () => {
+    organization.mockResolvedValueOnce("another");
+    expect((await recognitionAction(send)).error).toBeTruthy();
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValueOnce({ error: { message: "internal details" } });
+    expect((await recognitionAction(send)).error).toMatch(/Could not send/);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
 
-    mockRecipient(null);
-    const missing = await postRecognitionAction(
-      {},
-      form({ toEmployeeId: peerId, body: "Nice work" }),
+  it("requires HR privileges to moderate and rejects unknown report reasons", async () => {
+    expect(
+      (await recognitionAction({ type: "report", id: peer, reason: "other" })).error,
+    ).toBeTruthy();
+    expect(rpc).not.toHaveBeenCalled();
+    await recognitionAction({ type: "moderate", id: peer, remove: true });
+    expect(requireRole).toHaveBeenLastCalledWith("organization_owner", "hr_administrator");
+    expect(rpc).toHaveBeenCalledWith(
+      "act_on_recognition",
+      expect.objectContaining({ p_action: "remove", p_post: peer }),
     );
-    expect(missing.error).toBe("Choose someone in your organisation.");
+  });
 
-    mockRecipient({ id: peerId, manager_employee_id: null, status: "terminated" });
-    const gone = await postRecognitionAction({}, form({ toEmployeeId: peerId, body: "Nice work" }));
-    expect(gone.error).toBe("Choose someone in your organisation.");
-
-    expect(inserted).toHaveLength(0);
+  it("opens a received note in the recipient's portal", () => {
+    for (const portal of ["employee", "manager"] as const) {
+      expect(
+        resolveNotificationHref(
+          {
+            id: peer,
+            createdAt: "",
+            status: "pending",
+            template: "recognition.received",
+            payload: { postId: report },
+          },
+          portal,
+        ),
+      ).toBe(`/${portal}/recognition?tab=received&note=${report}`);
+    }
   });
 });

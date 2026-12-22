@@ -11,6 +11,18 @@ import type { NotificationRow } from "@/lib/notifications/types";
 import { REQUEST_TYPE_LABELS } from "@/lib/approvals/types";
 import { formatNotificationMessage } from "@/lib/notifications/types";
 export function getNotificationText(row: NotificationRow): { title: string; message: string } {
+  if (row.template.startsWith("checkin.")) {
+    return { title: "Performance check-in", message: formatNotificationMessage(row) };
+  }
+  if (row.template === "recognition.received") {
+    return { title: "New recognition", message: formatNotificationMessage(row) };
+  }
+  if (row.template.startsWith("learning.")) {
+    return {
+      title: row.template === "learning.reminder" ? "Learning reminder" : "New course",
+      message: formatNotificationMessage(row),
+    };
+  }
   if (row.template === "approval.pending") {
     const requestType = String(row.payload.requestType ?? "");
     const label = REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";

@@ -9,10 +9,25 @@ export type NotificationRow = {
 };
 
 export function formatNotificationMessage(row: NotificationRow): string {
+  switch (row.template) {
+    case "checkin.submitted":
+      return "A team member submitted a check-in for your review.";
+    case "checkin.completed":
+      return "Your manager shared feedback on your check-in.";
+    case "checkin.reminder":
+      return "Your check-in is ready. Share your update with your manager.";
+    case "checkin.task":
+      return "You have a new check-in action item.";
+    case "learning.assigned":
+      return "You have a new course to complete.";
+    case "learning.reminder":
+      return "Your manager sent a reminder about a course.";
+  }
+  if (row.template === "recognition.received")
+    return "You received recognition. Open your note to read it.";
   if (row.template === "approval.pending") {
     const requestType = String(row.payload.requestType ?? "");
-    const label =
-      REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
+    const label = REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
     const requesterName = row.payload.requesterName ? String(row.payload.requesterName) : null;
     const summary = row.payload.requestSummary ? String(row.payload.requestSummary) : null;
     if (requesterName && summary) {
@@ -25,8 +40,7 @@ export function formatNotificationMessage(row: NotificationRow): string {
   }
   if (row.template === "approval.approve") {
     const requestType = String(row.payload.requestType ?? "");
-    const label =
-      REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
+    const label = REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
     const summary = row.payload.requestSummary ? String(row.payload.requestSummary) : null;
     return summary
       ? `Your ${label.toLowerCase()} request (${summary}) was approved.`
@@ -34,8 +48,7 @@ export function formatNotificationMessage(row: NotificationRow): string {
   }
   if (row.template === "approval.reject") {
     const requestType = String(row.payload.requestType ?? "");
-    const label =
-      REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
+    const label = REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
     const summary = row.payload.requestSummary ? String(row.payload.requestSummary) : null;
     return summary
       ? `Your ${label.toLowerCase()} request (${summary}) was rejected.`
@@ -43,8 +56,7 @@ export function formatNotificationMessage(row: NotificationRow): string {
   }
   if (row.template === "approval.cancel") {
     const requestType = String(row.payload.requestType ?? "");
-    const label =
-      REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
+    const label = REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
     const actorName = row.payload.actorName ? String(row.payload.actorName) : null;
     return actorName
       ? `${actorName} cancelled their ${label.toLowerCase()} request.`
@@ -52,14 +64,14 @@ export function formatNotificationMessage(row: NotificationRow): string {
   }
   if (row.template === "approval.revoke") {
     const requestType = String(row.payload.requestType ?? "");
-    const label =
-      REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
+    const label = REQUEST_TYPE_LABELS[requestType as keyof typeof REQUEST_TYPE_LABELS] ?? "Request";
     const actorName = row.payload.actorName ? String(row.payload.actorName) : null;
     return actorName
       ? `${actorName} revoked their approved ${label.toLowerCase()} request.`
       : `Your ${label.toLowerCase()} request was revoked.`;
   }
-  if (row.template === "announcement.published") return String(row.payload.title ?? "New announcement");
+  if (row.template === "announcement.published")
+    return String(row.payload.title ?? "New announcement");
   if (row.template === "document_compliance_employee") {
     const documentType = String(row.payload.documentType ?? "document");
     const status = String(row.payload.status ?? "missing");

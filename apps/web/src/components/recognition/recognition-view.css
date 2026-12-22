@@ -1,0 +1,403 @@
+.recognition-view > .time-leave.emp-detail {
+  max-width: 1370px;
+  grid-template-columns: minmax(0, 1.7fr) minmax(318px, 1fr);
+  gap: 20px;
+
+  & .rv-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    margin-top: -9px;
+    border-bottom: 1px solid var(--line);
+  }
+  & .rv-tabs a {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 0 3px;
+    border-bottom: 3px solid transparent;
+    color: #56685d;
+    font-weight: 520;
+  }
+  & .rv-tabs a:is([aria-current], :hover) {
+    color: var(--green);
+    border-color: currentColor;
+    font-weight: 600;
+  }
+  & .rv-main > .tl-card > p,
+  & .rv-summary p {
+    line-height: 1.55;
+    color: #42594b;
+  }
+  & .rv-notice {
+    padding: 13px 16px;
+    background: #e6f0e3;
+    border-radius: 10px;
+    color: #204b30;
+  }
+  & .rv-feedhead {
+    padding-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  & .rv-feedhead .tl-filter {
+    max-width: 48%;
+  }
+  & .rv-feedhead select {
+    min-width: 0;
+    max-width: 150px;
+    padding: 10px 28px 10px 35px;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+  & .rv-feedhead select:disabled {
+    opacity: 0.6;
+    cursor: wait;
+  }
+  & .rv-empty,
+  & .rv-pages {
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+  & .rv-pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+  & .rv-post {
+    padding: 21px 0 18px;
+    border-top: 1px solid var(--line);
+  }
+  & .rv-post:last-child {
+    padding-bottom: 0;
+  }
+  & :is(.rv-who, .rv-member, .rv-badge, .rv-react) {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  & :is(.rv-who, .rv-member) > div,
+  & .rv-badge > span:nth-child(2) {
+    flex: 1;
+    min-width: 0;
+  }
+  & .rv-who {
+    font-size: 15px;
+    line-height: 1.45;
+  }
+  & :is(.rv-who, .rv-praise, .rv-member) b {
+    font-weight: 620;
+    letter-spacing: -0.015em;
+  }
+  & .rv-who > div > span,
+  & .rv-who button {
+    color: #5d7163;
+  }
+  & :is(.rv-who, .rv-member) small {
+    display: block;
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+  & .rv-who button {
+    padding: 9px;
+    border-radius: 8px;
+  }
+  & .rv-who button:hover {
+    background: #eff5ec;
+  }
+
+  & .rv-praise {
+    --rv-bg: #f1f7ef;
+    --rv-fg: #2c6441;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    padding: 18px;
+    margin-top: 15px;
+    border-radius: 14px;
+    background: var(--rv-bg);
+  }
+  & .rv-praise:is([data-icon="Star"], [data-icon="Crown"]) {
+    --rv-bg: #fff8e9;
+    --rv-fg: #8e571b;
+  }
+  & .rv-praise:is([data-icon="Lightbulb"], [data-icon="Headset"]) {
+    --rv-bg: #f3f5fd;
+    --rv-fg: #415c98;
+  }
+  & .rv-praise[data-icon="Rocket"] {
+    --rv-bg: #fcf4f0;
+    --rv-fg: #984832;
+  }
+  & .rv-praise[data-icon="HandHeart"] {
+    --rv-bg: #f8f4fc;
+    --rv-fg: #704598;
+  }
+  & .rv-praise:not([data-icon]) {
+    --rv-bg: var(--surface-muted);
+  }
+  & .rv-praise > div {
+    min-width: 0;
+  }
+  & .rv-praise b {
+    color: var(--rv-fg);
+    font-size: 15px;
+  }
+  & .rv-praise p {
+    color: #2f4437;
+    font-size: 15px;
+    line-height: 1.6;
+    white-space: pre-wrap;
+  }
+  & .rv-praise b + p {
+    margin-top: 6px;
+  }
+  & .rv-react {
+    gap: 7px;
+    margin: 10px 0 -4px -6px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 560;
+    color: #586e60;
+  }
+  & .rv-react span {
+    font-weight: 450;
+  }
+  & .rv-react:is(:hover, [aria-pressed="true"]) {
+    background: #fff4f2;
+    color: #993e44;
+  }
+  & .rv-react[aria-pressed="true"] svg {
+    fill: #bd5257;
+    color: #bd5257;
+  }
+  & .rv-post [role="status"] {
+    color: var(--green);
+    margin-top: 10px;
+    font-size: 13px;
+  }
+  & .rv-reason {
+    display: grid;
+    gap: 7px;
+    font-weight: 550;
+  }
+  & .rv-reason select {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 11px 12px;
+    min-width: 0;
+    font-weight: 450;
+  }
+
+  & .rv-summary .ed-focus {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(115deg, #eef6e7, #dfeddc);
+  }
+  & .rv-summary .ed-focus h2 {
+    font-size: clamp(20px, 1.8vw, 26px);
+  }
+  & .rv-overview {
+    width: 66%;
+    margin-bottom: 10px;
+  }
+  & .rv-overview small {
+    display: block;
+    margin-top: 6px;
+  }
+  & .rv-medal {
+    position: absolute;
+    right: 14px;
+    top: 14px;
+    width: 34%;
+    max-width: 146px;
+    transform: rotate(5deg);
+  }
+  & .rv-counts {
+    display: flex;
+    gap: 18px;
+    color: #425c48;
+    font-size: 13px;
+  }
+  & .rv-counts > div + div {
+    padding-left: 18px;
+    border-left: 1px solid #c5d9c5;
+  }
+  & .rv-counts strong {
+    display: block;
+    margin-bottom: 4px;
+    font-size: 31px;
+    font-weight: 625;
+    letter-spacing: -0.04em;
+    color: #21402a;
+  }
+  & .rv-badge,
+  & .rv-member {
+    width: 100%;
+    padding: 13px 0;
+  }
+  & .rv-badge {
+    font-weight: 540;
+  }
+  & .rv-badge > svg {
+    width: 16px;
+    height: 16px;
+    color: #728674;
+  }
+  & .rv-badge + .rv-badge,
+  & .rv-member + .rv-member {
+    border-top: 1px solid var(--line);
+  }
+  & .rv-badge:hover,
+  & .rv-member button:hover {
+    background: #f6f9f4;
+  }
+  & .rv-member button {
+    padding: 8px 12px;
+  }
+  & .rv-tip {
+    display: flex;
+    gap: 12px;
+  }
+  & .rv-tip svg {
+    margin-top: 2px;
+    color: var(--green);
+  }
+  & .rv-tip p {
+    margin-top: 4px;
+  }
+
+  @media (max-width: 1100px) {
+    grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr);
+    gap: 14px;
+    & .rv-medal {
+      right: 4px;
+      width: 30%;
+    }
+    & .rv-feedhead h2 {
+      font-size: 16px;
+    }
+    & .rv-who,
+    & .rv-praise p {
+      font-size: 14px;
+    }
+    & .rv-counts {
+      gap: 12px;
+    }
+    & .rv-counts > div + div {
+      padding-left: 12px;
+    }
+  }
+  @media (max-width: 790px) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 25px;
+    & .ed-heading > button {
+      width: 100%;
+      min-height: 44px;
+    }
+    & .rv-main,
+    & .rv-summary {
+      gap: 14px;
+    }
+    & .rv-tabs {
+      column-gap: 15px;
+      margin-top: 0;
+    }
+    & .rv-tabs a {
+      font-size: 13px;
+      padding: 0;
+      min-height: 41px;
+    }
+    & .rv-who {
+      gap: 9px;
+    }
+    & :is(.rv-who, .rv-member) small {
+      font-size: 12px;
+    }
+    & :is(.rv-who, .rv-member) > :first-child {
+      width: 34px;
+      height: 34px;
+      font-size: 12px;
+    }
+    & .rv-post {
+      padding: 16px 0;
+    }
+    & .rv-who button {
+      padding: 7px;
+    }
+    & .rv-praise {
+      padding: 13px;
+      display: block;
+    }
+    & .rv-praise[data-icon] > :first-child {
+      float: left;
+      width: 27px;
+      height: 27px;
+      border-radius: 8px;
+      margin-right: 8px;
+    }
+    & .rv-praise svg {
+      width: 17px;
+      height: 17px;
+    }
+    & .rv-praise b {
+      line-height: 27px;
+      font-size: 14px;
+    }
+    & .rv-praise b + p {
+      clear: both;
+      margin-top: 9px;
+    }
+    & .rv-feedhead {
+      gap: 6px;
+      padding-bottom: 13px;
+    }
+    & .rv-feedhead .tl-filter {
+      max-width: 43%;
+    }
+    & .rv-feedhead select {
+      font-size: 12px;
+      padding: 9px 22px 9px 10px;
+      max-width: 116px;
+    }
+    & .rv-feedhead svg:first-child,
+    & .rv-member button svg {
+      display: none;
+    }
+    & .rv-feedhead svg:last-child {
+      right: 5px;
+    }
+    & .rv-member {
+      gap: 8px;
+    }
+    & .rv-member button {
+      font-size: 12px;
+      padding: 8px;
+    }
+    & .rv-medal {
+      width: 34%;
+      right: 12px;
+    }
+    & .rv-reason select {
+      font-size: 16px;
+    }
+  }
+  @media (max-width: 365px) {
+    & .rv-tabs {
+      column-gap: 9px;
+    }
+    & .rv-tabs a {
+      font-size: 12px;
+    }
+    & .rv-feedhead h2 {
+      font-size: 14px;
+    }
+    & .rv-feedhead select {
+      max-width: 96px;
+    }
+    & .rv-member > :first-child {
+      display: none;
+    }
+  }
+}
