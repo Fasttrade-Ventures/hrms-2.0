@@ -76,7 +76,7 @@ async function requireModule(organizationId: string, module: ModuleKey): Promise
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("organizations")
-    .select("product_tier, module_flags")
+    .select("product_tier, module_flags, legacy_modules")
     .eq("id", organizationId)
     .maybeSingle();
   if (error || !data) throw new Error(error?.message ?? "Organization not found.");
@@ -84,6 +84,7 @@ async function requireModule(organizationId: string, module: ModuleKey): Promise
   const entitlements = createDbEntitlementProvider({
     tier: tier === "professional" || tier === "enterprise" ? tier : "core",
     modules: (data.module_flags ?? {}) as Partial<Record<ModuleKey, boolean>>,
+    legacyModules: (data.legacy_modules ?? []) as ModuleKey[],
   });
   if (!entitlements.hasModule(module)) {
     throw new Error(`${module} is not enabled for this organization.`);

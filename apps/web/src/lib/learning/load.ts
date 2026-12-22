@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/entitlements";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -15,6 +16,7 @@ type Loaded = {
 };
 
 export async function loadLearning<P extends LearningPortal>(portal: P): Promise<Loaded[P]> {
+  await requireModule("learning");
   const session = await requireRole(portal === "hr" ? "hr_administrator" : portal);
   const org = await requireOrganizationId();
   if (org !== session.membership.organizationId) throw new Error("Select your own organisation.");

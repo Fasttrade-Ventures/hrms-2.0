@@ -2,7 +2,11 @@ import type { ProductTier } from "@hrms/platform";
 import { isSaasMode } from "@hrms/platform";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { calculateSubscriptionAmount, type InvoiceType } from "@/lib/billing/calculate-invoice";
+import {
+  calculateSubscriptionAmount,
+  pricingFromPlanRow,
+  type InvoiceType,
+} from "@/lib/billing/calculate-invoice";
 import { type BillingInterval } from "@/lib/billing/plans";
 import { createStripeCheckoutSession } from "@/lib/billing/stripe";
 import { syncEntitlementsFromSubscription } from "@/lib/billing/sync-entitlements";
@@ -36,6 +40,25 @@ export type OrganizationSubscriptionRow = {
   billplz_email: string;
   billing_plans: BillingPlanRow;
 };
+
+export type SubscriptionPriceSnapshot = {
+  price_base_monthly_sen: number;
+  price_base_yearly_sen: number;
+  price_overage_sen: number;
+};
+
+/** Replaces the plan's prices with the ones this subscription signed up at. */
+export function withSubscriptionPrices(
+  plan: BillingPlanRow,
+  snapshot: SubscriptionPriceSnapshot,
+): BillingPlanRow {
+  return {
+    ...plan,
+    base_amount_sen_monthly: snapshot.price_base_monthly_sen,
+    base_amount_sen_yearly: snapshot.price_base_yearly_sen,
+    overage_amount_sen: snapshot.price_overage_sen,
+  };
+}
 
 function billingEnabled(): boolean {
   return isSaasMode() && process.env.BILLING_ENABLED === "true";
@@ -133,6 +156,9 @@ export async function createSubscriptionOnRegister(input: {
   const { error } = await admin.from("organization_billing_subscriptions").insert({
     organization_id: input.organizationId,
     plan_id: plan.id,
+    price_base_monthly_sen: plan.base_amount_sen_monthly,
+    price_base_yearly_sen: plan.base_amount_sen_yearly,
+    price_overage_sen: plan.overage_amount_sen,
     billing_interval: input.billingInterval,
     status: "trialing",
     current_period_start: now.toISOString(),
@@ -158,13 +184,15 @@ export async function getOrganizationSubscription(
   const { data, error } = await admin
     .from("organization_billing_subscriptions")
     .select(
-      "id, organization_id, plan_id, billing_interval, status, current_period_start, current_period_end, trial_ends_at, cancel_at_period_end, billplz_email, billing_plans(id, tier, name, base_amount_sen_monthly, base_amount_sen_yearly, overage_amount_sen, included_headcount, billplz_collection_id, trial_days)",
+      "id, organization_id, plan_id, billing_interval, status, current_period_start, current_period_end, trial_ends_at, cancel_at_period_end, billplz_email, price_base_monthly_sen, price_base_yearly_sen, price_overage_sen, billing_plans(id, tier, name, base_amount_sen_monthly, base_amount_sen_yearly, overage_amount_sen, included_headcount, billplz_collection_id, trial_days)",
     )
     .eq("organization_id", organizationId)
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  return (data as OrganizationSubscriptionRow | null) ?? null;
+  if (!data) return null;
+  const row = data as unknown as OrganizationSubscriptionRow & SubscriptionPriceSnapshot;
+  return { ...row, billing_plans: withSubscriptionPrices(row.billing_plans, row) };
 }
 
 function unwrapPlan(value: unknown): BillingPlanRow {
@@ -191,6 +219,7 @@ export async function createSubscriptionInvoice(input: {
     interval: input.billingInterval,
     activeEmployees: input.activeEmployees,
     invoiceType,
+    pricing: pricingFromPlanRow(input.plan),
   });
 
   const { data, error } = await admin
@@ -321,7 +350,10 @@ export async function reuseMatchingOpenInvoice(input: {
       reusable = row.id as string;
       continue;
     }
-    await admin.from("subscription_invoices").update({ status: "void" }).eq("id", row.id as string);
+    await admin
+      .from("subscription_invoices")
+      .update({ status: "void" })
+      .eq("id", row.id as string);
   }
 
   return reusable;
@@ -395,7 +427,9 @@ export async function markInvoicePaid(
   return true;
 }
 
-export async function markInvoicePaidFromCallback(payload: Record<string, string>): Promise<boolean> {
+export async function markInvoicePaidFromCallback(
+  payload: Record<string, string>,
+): Promise<boolean> {
   const admin = createAdminClient();
   const billplzBillId = payload.id;
   if (!billplzBillId) return false;
@@ -412,7 +446,9 @@ export async function markInvoicePaidFromCallback(payload: Record<string, string
   const invoiceId = payload.reference_1 ?? billRow?.invoice_id;
   if (!invoiceId) return false;
 
-  const paidAt = payload.paid_at ? new Date(payload.paid_at).toISOString() : new Date().toISOString();
+  const paidAt = payload.paid_at
+    ? new Date(payload.paid_at).toISOString()
+    : new Date().toISOString();
   await admin
     .from("billplz_bills")
     .update({
@@ -432,7 +468,9 @@ export function isBillingRequired(): boolean {
 /** @deprecated Prefer importing from `@/lib/billing/subscription-gate` — kept for callers. */
 export { requireActiveSubscription } from "@/lib/billing/subscription-gate";
 
-export async function createCheckoutInvoiceForOrganization(organizationId: string): Promise<string> {
+export async function createCheckoutInvoiceForOrganization(
+  organizationId: string,
+): Promise<string> {
   const admin = createAdminClient();
   const subscription = await getOrganizationSubscription(admin, organizationId);
   if (!subscription) {

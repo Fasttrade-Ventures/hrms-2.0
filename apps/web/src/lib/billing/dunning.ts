@@ -1,12 +1,13 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { relationOne } from "@/lib/supabase/relation-one";
-import { calculateSubscriptionAmount } from "@/lib/billing/calculate-invoice";
+import { calculateSubscriptionAmount, pricingFromPlanRow } from "@/lib/billing/calculate-invoice";
 import { syncEntitlementsFromSubscription } from "@/lib/billing/sync-entitlements";
 import {
   countActiveEmployees,
   createBillForInvoice,
   createSubscriptionInvoice,
   reuseMatchingOpenInvoice,
+  withSubscriptionPrices,
   type BillingPlanRow,
 } from "@/lib/billing/subscriptions";
 
@@ -41,7 +42,7 @@ export async function processBillingRenewals(): Promise<{ renewed: number; dunne
   const { data: dueSubs, error } = await admin
     .from("organization_billing_subscriptions")
     .select(
-      "id, organization_id, billing_interval, status, current_period_end, trial_ends_at, billing_plans(id, tier, name, base_amount_sen_monthly, base_amount_sen_yearly, overage_amount_sen, included_headcount, billplz_collection_id, trial_days)",
+      "id, organization_id, billing_interval, status, current_period_end, trial_ends_at, price_base_monthly_sen, price_base_yearly_sen, price_overage_sen, billing_plans(id, tier, name, base_amount_sen_monthly, base_amount_sen_yearly, overage_amount_sen, included_headcount, billplz_collection_id, trial_days)",
     )
     .in("status", ["active", "trialing"])
     .lte("current_period_end", now.toISOString());
@@ -49,8 +50,13 @@ export async function processBillingRenewals(): Promise<{ renewed: number; dunne
   if (error) throw new Error(error.message);
 
   for (const row of dueSubs ?? []) {
-    const plan = relationOne(row.billing_plans as BillingPlanRow | BillingPlanRow[] | null);
-    if (!plan) continue;
+    const listedPlan = relationOne(row.billing_plans as BillingPlanRow | BillingPlanRow[] | null);
+    if (!listedPlan) continue;
+    const plan = withSubscriptionPrices(listedPlan, {
+      price_base_monthly_sen: row.price_base_monthly_sen as number,
+      price_base_yearly_sen: row.price_base_yearly_sen as number,
+      price_overage_sen: row.price_overage_sen as number,
+    });
 
     const subscription = {
       id: row.id as string,
@@ -75,6 +81,7 @@ export async function processBillingRenewals(): Promise<{ renewed: number; dunne
       tier: subscription.billing_plans.tier,
       interval: subscription.billing_interval,
       activeEmployees,
+      pricing: pricingFromPlanRow(subscription.billing_plans),
     });
     const openInvoiceId = await reuseMatchingOpenInvoice({
       organizationId: subscription.organization_id,

@@ -21,7 +21,7 @@ export const getEntitlements = cache(async (): Promise<EntitlementProvider> => {
   const supabase = impersonating ? createAdminClient() : await createClient();
   const { data, error } = await supabase
     .from("organizations")
-    .select("product_tier, module_flags")
+    .select("product_tier, module_flags, legacy_modules")
     .eq("id", organizationId)
     .maybeSingle();
 
@@ -32,6 +32,7 @@ export const getEntitlements = cache(async (): Promise<EntitlementProvider> => {
   return createDbEntitlementProvider({
     tier: data.product_tier,
     modules: (data.module_flags ?? {}) as Partial<Record<ModuleKey, boolean>>,
+    legacyModules: (data.legacy_modules ?? []) as ModuleKey[],
   });
 });
 

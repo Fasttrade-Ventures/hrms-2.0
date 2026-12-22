@@ -1,3 +1,4 @@
+import { requireModule } from "@/lib/entitlements";
 import { requireRole } from "@/lib/auth/session";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { createClient } from "@/lib/supabase/server";
@@ -41,6 +42,7 @@ export async function loadRecognition(
   portal: RecognitionData["portal"],
   params: RecognitionQuery,
 ): Promise<RecognitionData> {
+  await requireModule("recognition");
   const hr = portal === "hr";
   const session = hr
     ? await requireRole("hr_administrator", "organization_owner")

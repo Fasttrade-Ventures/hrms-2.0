@@ -15,7 +15,6 @@ import { seedOrgCatalogs } from "@/lib/platform/seed-org-catalogs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-
 export type OwnerModuleSetting = {
   key: ModuleKey;
   label: string;
@@ -42,6 +41,10 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   analytics: "Analytics",
   recruitment: "Recruitment",
   integrations: "Integrations",
+  recognition: "Recognition wall",
+  forms: "Custom forms",
+  learning: "Learning",
+  multi_level_approvals: "Multi-level approvals",
 };
 
 async function saveOrganizationSettings(
@@ -77,17 +80,18 @@ export async function getOwnerEntitlementSettings(): Promise<{
 
   const { data, error } = await supabase
     .from("organizations")
-    .select("product_tier, module_flags, payroll_duty_segregation")
+    .select("product_tier, module_flags, legacy_modules, payroll_duty_segregation")
     .eq("id", organizationId)
     .maybeSingle();
 
   if (error || !data) throw new Error(error?.message ?? "Organization not found.");
 
   const flags = (data.module_flags ?? {}) as Partial<Record<ModuleKey, boolean>>;
+  const legacy = (data.legacy_modules ?? []) as ModuleKey[];
   const allModules = [...CORE_MODULES, ...PROFESSIONAL_MODULES, ...ENTERPRISE_MODULES];
 
   const modules = allModules.map((key) => {
-    const included = tierIncludesModule(data.product_tier, key);
+    const included = tierIncludesModule(data.product_tier, key) || legacy.includes(key);
     const explicit = flags[key];
     return {
       key,
@@ -276,7 +280,10 @@ export async function updateOwnerCompanySettings(
 
   const [headOffice, ...others] = branches ?? [];
   const updates: { id: string; state: string | null }[] = [];
-  if (headOffice && (settings.state || !isStateValidForCountry(settings.country, headOffice.state))) {
+  if (
+    headOffice &&
+    (settings.state || !isStateValidForCountry(settings.country, headOffice.state))
+  ) {
     updates.push({ id: headOffice.id, state: settings.state });
   }
   for (const branch of others) {

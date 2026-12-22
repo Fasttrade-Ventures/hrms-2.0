@@ -12,7 +12,7 @@ import {
 import { requireRole } from "@/lib/auth/session";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { calculateSubscriptionAmount } from "@/lib/billing/calculate-invoice";
+import { calculateSubscriptionAmount, pricingFromPlanRow } from "@/lib/billing/calculate-invoice";
 import { formatRinggitFromSen } from "@/lib/billing/plans";
 
 export type BillingActionState = {
@@ -44,6 +44,7 @@ export async function getOwnerBillingSummary(organizationId: string) {
     tier: subscription.billing_plans.tier,
     interval: subscription.billing_interval,
     activeEmployees,
+    pricing: pricingFromPlanRow(subscription.billing_plans),
   });
 
   const { data: invoices } = await admin

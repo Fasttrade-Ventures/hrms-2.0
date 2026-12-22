@@ -43,9 +43,13 @@ Shared hosting. The customer signs up online and pays with Stripe. 14-day trial.
 
 | Plan | Monthly | Each extra employee / month | Yearly |
 |---|---|---|---|
-| Core | RM 69 | RM 6 | RM 690 |
-| Professional | RM 249 | RM 18 | RM 2,490 |
-| Enterprise | RM 449 | RM 29 | RM 4,490 |
+| Core | RM 39 | RM 3 | RM 390 |
+| Professional | RM 99 | RM 6 | RM 990 |
+| Enterprise | RM 179 | RM 10 | RM 1,790 |
+
+Existing subscribers keep the prices they signed up at (stored on each subscription). The new prices apply to new sign-ups only.
+
+Plan gates: Core includes Recognition. Professional adds Custom forms, Check-ins (under Performance) and Malaysian payroll. Enterprise adds Learning and multi-level approvals. Organisations that already existed before the change keep Learning, Forms and multi-level approvals.
 
 Monthly total before SST:
 
@@ -57,7 +61,7 @@ Examples before SST:
 
 | Staff | Core | Professional | Enterprise |
 |---|---|---|---|
-| 10 | RM 69 | RM 249 | RM 449 |
+| 10 | RM 39 | RM 99 | RM 179 |
 | 20 | RM 129 | RM 429 | RM 739 |
 | 50 | RM 309 | RM 969 | RM 1,609 |
 

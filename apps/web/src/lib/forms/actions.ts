@@ -7,6 +7,7 @@ import { submitSourceRecordForApproval } from "@/lib/approvals/service";
 import { logAuditEvent } from "@/lib/audit/log-event";
 import { requireOrganizationIdForWrite } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
+import { hasModule } from "@/lib/entitlements";
 import { hardDeleteOrganizationFile, uploadOrganizationFile } from "@/lib/files/storage";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -62,7 +63,10 @@ function refresh() {
   revalidatePath("/manager/approvals");
 }
 
+const NOT_IN_PLAN = { error: "Custom forms are not included in your plan." };
+
 export async function saveForm(input: unknown): Promise<FormResult> {
+  if (!(await hasModule("forms"))) return NOT_IN_PLAN;
   try {
     const { session, org, admin } = await context(HR);
     const requestedId = (input as { id?: unknown } | null)?.id;
@@ -194,6 +198,7 @@ type SubmitField = {
 };
 
 export async function submitForm(formData: FormData): Promise<FormResult> {
+  if (!(await hasModule("forms"))) return NOT_IN_PLAN;
   const formId = formData.get("formId");
   if (!isId(formId)) return { error: "Choose a form." };
   const uploaded: string[] = [];

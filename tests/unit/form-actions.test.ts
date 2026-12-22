@@ -19,6 +19,7 @@ vi.mock("@/lib/files/storage", () => ({
   hardDeleteOrganizationFile: vi.fn(),
 }));
 vi.mock("@/lib/audit/log-event", () => ({ logAuditEvent: audit }));
+vi.mock("@/lib/entitlements", () => ({ hasModule: async () => true, requireModule: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const org = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

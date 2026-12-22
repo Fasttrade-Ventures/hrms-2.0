@@ -1,5 +1,6 @@
 import type { FormFieldType } from "@hrms/domain";
 
+import { requireModule } from "@/lib/entitlements";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -58,6 +59,7 @@ async function context(...roles: string[]) {
 }
 
 export async function loadEmployeeForms(): Promise<EmployeeFormsData> {
+  await requireModule("forms");
   const { session, org, admin } = await context("employee");
   const employeeId = session.membership.employeeId;
   if (!employeeId) throw new Error("No employee record linked to this account.");
@@ -140,6 +142,7 @@ export async function loadEmployeeForms(): Promise<EmployeeFormsData> {
 }
 
 export async function loadHrForms(requestedFormId?: string): Promise<HrFormsData> {
+  await requireModule("forms");
   const { org, admin } = await context("hr_administrator", "organization_owner");
 
   const [forms, counts, departments] = await Promise.all([

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 
 import { requireRole } from "@/lib/auth/session";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
+import { hasModule } from "@/lib/entitlements";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type ApprovalWorkflowActionState = {
@@ -39,7 +40,8 @@ export async function saveApprovalWorkflowAction(
     approverType: "manager" | "department_head" | "specific_employee" | "hr_admin";
     specificEmployeeId?: string | null;
     timeoutDays: number;
-    escalationAction: "none" | "escalate_to_manager_of_manager" | "escalate_to_hr" | "escalate_to_employee";
+    escalationAction:
+      "none" | "escalate_to_manager_of_manager" | "escalate_to_hr" | "escalate_to_employee";
     escalationEmployeeId?: string | null;
   }> = [];
 
@@ -51,6 +53,9 @@ export async function saveApprovalWorkflowAction(
 
   if (!parsedSteps || parsedSteps.length === 0) {
     return { error: "At least one approval stage is required." };
+  }
+  if (parsedSteps.length > 1 && !(await hasModule("multi_level_approvals"))) {
+    return { error: "Multi-stage approvals are included in the Enterprise plan." };
   }
 
   let targetWorkflowId = workflowId;
@@ -114,7 +119,9 @@ export async function saveApprovalWorkflowAction(
     step_label: step.stepLabel?.trim() || `Stage ${idx + 1}`,
     approver_type: step.approverType,
     specific_employee_id:
-      step.approverType === "specific_employee" && step.specificEmployeeId ? step.specificEmployeeId : null,
+      step.approverType === "specific_employee" && step.specificEmployeeId
+        ? step.specificEmployeeId
+        : null,
     timeout_days: Number(step.timeoutDays) || 3,
     escalation_action: step.escalationAction || "none",
     escalation_employee_id:
@@ -136,7 +143,9 @@ export async function saveApprovalWorkflowAction(
   redirect("/hr/organization/approval-workflows");
 }
 
-export async function deleteApprovalWorkflowAction(workflowId: string): Promise<{ error?: string; success?: boolean }> {
+export async function deleteApprovalWorkflowAction(
+  workflowId: string,
+): Promise<{ error?: string; success?: boolean }> {
   await requireRole("hr_administrator");
   const organizationId = await requireOrganizationId();
   const supabase = createAdminClient();

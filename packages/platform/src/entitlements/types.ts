@@ -17,7 +17,11 @@ export type ModuleKey =
   | "api"
   | "analytics"
   | "recruitment"
-  | "integrations";
+  | "integrations"
+  | "recognition"
+  | "forms"
+  | "learning"
+  | "multi_level_approvals";
 
 export type EntitlementProvider = {
   tier: ProductTier;
@@ -25,11 +29,7 @@ export type EntitlementProvider = {
   hasCapability(capability: string): boolean;
 };
 
-export const CORE_MODULES: ModuleKey[] = [
-  "announcements",
-  "calendar",
-  "documents",
-];
+export const CORE_MODULES: ModuleKey[] = ["announcements", "calendar", "documents", "recognition"];
 
 export const PROFESSIONAL_MODULES: ModuleKey[] = [
   "assets",
@@ -40,6 +40,7 @@ export const PROFESSIONAL_MODULES: ModuleKey[] = [
   "replacement",
   "location",
   "import",
+  "forms",
 ];
 
 export const ENTERPRISE_MODULES: ModuleKey[] = [
@@ -49,12 +50,15 @@ export const ENTERPRISE_MODULES: ModuleKey[] = [
   "analytics",
   "recruitment",
   "integrations",
+  "learning",
+  "multi_level_approvals",
 ];
 
 /** Lower = Core, middle = Professional, high = Enterprise. Higher packages include every feature below them. */
 export function tierIncludesModule(tier: ProductTier, module: ModuleKey): boolean {
   if (CORE_MODULES.includes(module)) return true;
-  if (PROFESSIONAL_MODULES.includes(module)) return tier === "professional" || tier === "enterprise";
+  if (PROFESSIONAL_MODULES.includes(module))
+    return tier === "professional" || tier === "enterprise";
   if (ENTERPRISE_MODULES.includes(module)) return tier === "enterprise";
   return false;
 }

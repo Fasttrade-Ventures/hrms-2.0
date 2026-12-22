@@ -55,6 +55,14 @@ const NAV_MODULE_RULES = [
   { prefix: "/manager/team-calendar", module: "calendar" },
   { prefix: "/manager/team-documents", module: "documents" },
   { prefix: "/manager/team-performance", module: "performance" },
+  { prefix: "/employee/learning", module: "learning" },
+  { prefix: "/manager/team-learning", module: "learning" },
+  { prefix: "/hr/learning", module: "learning" },
+  { prefix: "/employee/forms", module: "forms" },
+  { prefix: "/hr/forms", module: "forms" },
+  { prefix: "/employee/recognition", module: "recognition" },
+  { prefix: "/manager/recognition", module: "recognition" },
+  { prefix: "/hr/recognition", module: "recognition" },
 ] as const satisfies ReadonlyArray<{ prefix: string; module: ModuleKey }>;
 
 const PRO_ONLY_NAV_PREFIXES = ["/hr/organization/leave-blackouts", "/hr/organization/rosters"];

@@ -15,6 +15,7 @@ vi.mock("@/lib/auth/organization-context", () => ({
   requireOrganizationId: readOrg,
   requireOrganizationIdForWrite: writeOrg,
 }));
+vi.mock("@/lib/entitlements", () => ({ hasModule: async () => true, requireModule: async () => undefined }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const org = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

@@ -6,6 +6,7 @@ import {
   requireOrganizationIdForWrite,
 } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
+import { hasModule } from "@/lib/entitlements";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isId, type LearningCommand, type LearningResult } from "./types";
 
@@ -59,6 +60,7 @@ export async function learningAction(command: LearningCommand): Promise<Learning
     return { error: "Invalid learning action." };
   }
   if (!validIds(command)) return { error: "Invalid learning action." };
+  if (!(await hasModule("learning"))) return { error: "Learning is not included in your plan." };
   const session = await requireRole(roles[command.type]);
   // A knowledge check records nothing, so it stays available while billing is paused.
   const org =
