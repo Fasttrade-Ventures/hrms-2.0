@@ -75,6 +75,10 @@
     {
       "path": "/api/cron/celebrations",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/letter-signatures",
+      "schedule": "30 1 * * *"
     }
   ]
 }

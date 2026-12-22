@@ -1,4 +1,5 @@
 import { loadPublicCareerBoard } from "@/lib/recruitment/public-jobs";
+import { publicCareerUrl } from "@/lib/recruitment/job-posting";
 
 export const dynamic = "force-dynamic";
 
@@ -8,5 +9,9 @@ export async function GET(_request: Request, context: { params: Promise<{ orgSlu
   if (!board) {
     return Response.json({ error: "Not found" }, { status: 404 });
   }
-  return Response.json({ jobs: board.jobs });
+  const jobs = board.jobs.map((job) => ({
+    ...job,
+    url: publicCareerUrl(board.orgSlug, job.id),
+  }));
+  return Response.json({ jobs });
 }

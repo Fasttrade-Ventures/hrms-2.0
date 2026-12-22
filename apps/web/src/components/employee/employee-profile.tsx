@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Briefcase, Building2, DollarSign } from "@/components/portal/product-icons";
+import { Briefcase, Building2, DollarSign, FileText, HeartPulse } from "@/components/portal/product-icons";
 import { ShieldCheck } from "./workplace";
 import { DetailPage } from "./detail";
 
@@ -13,7 +13,7 @@ export async function ProfilePage({
   employee,
   children,
 }: {
-  active: "personal" | "address" | "payroll" | "security";
+  active: "personal" | "address" | "payroll" | "family" | "corrections" | "security";
   employee: {
     fullName: string;
     employeeNumber: string;
@@ -34,6 +34,8 @@ export async function ProfilePage({
     personal: Briefcase,
     address: Building2,
     payroll: DollarSign,
+    family: HeartPulse,
+    corrections: FileText,
     security: ShieldCheck,
   };
   const tabs = [
@@ -42,6 +44,8 @@ export async function ProfilePage({
     ...(country === "AU"
       ? []
       : [{ id: "payroll" as const, label: "Payroll", href: "/employee/profile/payroll" }]),
+    { id: "family" as const, label: "Family", href: "/employee/profile/family" },
+    { id: "corrections" as const, label: "Corrections", href: "/employee/profile/corrections" },
     { id: "security" as const, label: "Security", href: "/employee/profile/security" },
   ];
 

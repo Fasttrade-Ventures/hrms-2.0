@@ -161,3 +161,67 @@ export async function submitPublicApplication(input: PublicJobApplicationInput):
     throw new Error("We could not submit your application. Try again.");
   }
 }
+
+export type PublicJobDetail = {
+  organizationName: string;
+  orgSlug: string;
+  job: PublicJob;
+  createdAt: string;
+  branchName: string | null;
+};
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** One open, published role for its own page. Anything else returns null. */
+export async function loadPublicJob(
+  orgSlug: string,
+  requisitionId: string,
+): Promise<PublicJobDetail | null> {
+  const slug = orgSlug.trim();
+  if (!slug || !UUID_PATTERN.test(requisitionId)) return null;
+
+  const admin = createAdminClient();
+  const { data: org, error } = await admin
+    .from("organizations")
+    .select("id, name, slug, currency")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!org) return null;
+
+  const { data: row, error: jobError } = await admin
+    .from("job_requisitions")
+    .select(
+      "id, title, description, employment_type, status, published, salary_min, salary_max, created_at, branches(name)",
+    )
+    .eq("id", requisitionId)
+    .eq("organization_id", org.id)
+    .eq("published", true)
+    .eq("status", "open")
+    .maybeSingle();
+  if (jobError) throw new Error(jobError.message);
+  if (!row) return null;
+
+  const job = toPublicJob({
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    employmentType: row.employment_type,
+    status: row.status,
+    published: row.published === true,
+    salaryMin: moneyOrNull(row.salary_min),
+    salaryMax: moneyOrNull(row.salary_max),
+    currency: org.currency,
+  });
+  if (!job) return null;
+
+  const branch = row.branches as unknown as { name: string } | null;
+
+  return {
+    organizationName: org.name,
+    orgSlug: org.slug,
+    job,
+    createdAt: row.created_at,
+    branchName: branch?.name ?? null,
+  };
+}

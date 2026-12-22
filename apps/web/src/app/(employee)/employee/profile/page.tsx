@@ -37,10 +37,23 @@ export default async function Page() {
           <Fact label="Department">{employee.departmentName}</Fact>
           {employee.managerName && <Fact label="Reports to">{employee.managerName}</Fact>}
         </DetailCard>
+        <DetailCard title="Family and emergency">
+          <p className="ed-copy">Keep your emergency contacts and dependents up to date.</p>
+          <div className="tl-actions ed-buttons">
+            <Link className="tl-outline" href="/employee/profile/family">
+              Manage family <ArrowRight />
+            </Link>
+          </div>
+        </DetailCard>
         <DetailCard title="Need a correction?">
           <p className="ed-copy">
-            Contact HR to change your name, identification or employment record.
+            Ask HR to fix your name or IC number. HR reviews every request.
           </p>
+          <div className="tl-actions ed-buttons">
+            <Link className="tl-outline" href="/employee/profile/corrections">
+              Request a correction <ArrowRight />
+            </Link>
+          </div>
         </DetailCard>
       </div>
     </ProfilePage>

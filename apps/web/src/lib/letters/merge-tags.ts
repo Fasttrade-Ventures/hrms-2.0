@@ -13,6 +13,10 @@ export const LETTER_MERGE_TAGS = [
   "work_location",
   "company_email",
   "company_phone",
+  "employee_name",
+  "employee_number",
+  "letter_date",
+  "details",
 ] as const;
 
 export type LetterMergeTag = (typeof LETTER_MERGE_TAGS)[number];

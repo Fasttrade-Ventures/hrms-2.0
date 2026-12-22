@@ -28,6 +28,7 @@ const initialState: LetterActionState = {};
 export const LETTER_TYPE_LABELS: Record<LetterTemplateRow["type"], string> = {
   offer: "Offer letter",
   employment_agreement: "Employment agreement",
+  general: "General letter",
 };
 
 const DEFAULT_BODIES: Record<LetterTemplateRow["type"], string> = {
@@ -56,6 +57,19 @@ const DEFAULT_BODIES: Record<LetterTemplateRow["type"], string> = {
       "Signed: ______________________    Date: ______________",
     ].join("\n"),
   ),
+  general: plainTextToHtml(
+    [
+      "LETTER",
+      "",
+      "Dear {{employee_name}} ({{employee_number}}),",
+      "",
+      "{{details}}",
+      "",
+      "Yours sincerely,",
+      "{{organization_name}}",
+      "Date: {{letter_date}}",
+    ].join("\n"),
+  ),
 };
 
 function toEditorHtml(body: string): string {
@@ -67,7 +81,7 @@ function MergeTagHints() {
     <div className="rounded-lg border border-dashed p-3 text-sm">
       <p className="font-medium">Merge tags</p>
       <p className="mt-1 text-muted-foreground">
-        Type these in the editor. They are replaced when an offer or agreement is generated. Unknown tags stay as
+        Type these in the editor. They are replaced when an offer, agreement or letter is generated or sent for signature. Unknown tags stay as
         typed.
       </p>
       <ul className="mt-2 flex flex-wrap gap-2">
@@ -132,6 +146,7 @@ export function LetterTemplateForm({ template }: { template?: LetterTemplateRow 
             >
               <option value="offer">{LETTER_TYPE_LABELS.offer}</option>
               <option value="employment_agreement">{LETTER_TYPE_LABELS.employment_agreement}</option>
+              <option value="general">{LETTER_TYPE_LABELS.general}</option>
             </HrSelect>
           </HrField>
           <HrField id="letter-body" label="Body">

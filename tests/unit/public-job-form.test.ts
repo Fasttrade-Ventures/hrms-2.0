@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { CareersBoard } from "@/components/careers/careers-board";
+import { CareersRole } from "@/components/careers/careers-role";
 import { createRequisitionSchema, publicJobApplicationSchema } from "@hrms/validation";
 
 const jobId = "11111111-1111-4111-8111-111111111111";
@@ -58,7 +59,7 @@ describe("requisition publish fields", () => {
 });
 
 describe("careers board", () => {
-  it("lists a Malaysian role with the apply form and hides nothing that was not passed in", () => {
+  it("lists a Malaysian role with a link to its page and hides nothing that was not passed in", () => {
     const html = renderToStaticMarkup(
       createElement(CareersBoard, {
         organizationName: "Northwind",
@@ -83,11 +84,36 @@ describe("careers board", () => {
     expect(html).toContain("Full-time");
     expect(html).toContain("RM 60,000.00");
     expect(html).toContain("RM 80,000.00");
-    expect(html).toContain('name="full_name"');
-    expect(html).toContain('name="email"');
-    expect(html).toContain('name="phone"');
+    expect(html).toContain(`/careers/northwind/${jobId}`);
+    expect(html).toContain("View role");
+    expect(html).not.toContain('name="full_name"');
     expect(html).toContain("/careers/northwind/feed.json");
     expect(html).not.toContain("Fair Work");
+  });
+
+  it("shows the apply form and copy link on the role page", () => {
+    const html = renderToStaticMarkup(
+      createElement(CareersRole, {
+        organizationName: "Northwind",
+        orgSlug: "northwind",
+        job: {
+          id: jobId,
+          title: "Accountant",
+          description: "Month-end close",
+          employmentType: "full_time",
+          salaryMin: 60000,
+          salaryMax: 80000,
+          currency: "MYR",
+        },
+      }),
+    );
+
+    expect(html).toContain("Accountant");
+    expect(html).toContain("Apply for this role");
+    expect(html).toContain('name="full_name"');
+    expect(html).toContain('name="email"');
+    expect(html).toContain("Copy link");
+    expect(html).toContain("/careers/northwind");
   });
 
   it("formats an Australian salary with A$", () => {

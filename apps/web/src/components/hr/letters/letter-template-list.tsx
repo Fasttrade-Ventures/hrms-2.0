@@ -24,6 +24,7 @@ export function LetterTemplateList({
       href: "/hr/letters?type=employment_agreement",
       active: typeFilter === "employment_agreement",
     },
+    { label: "General", href: "/hr/letters?type=general", active: typeFilter === "general" },
   ];
 
   return (

@@ -16,4 +16,5 @@ export * from "./mail/announcement";
 export * from "./mail/approval";
 export * from "./mail/pulse-survey";
 export * from "./mail/offer-sent";
+export * from "./mail/letter-signature";
 export * from "./mail/resend";

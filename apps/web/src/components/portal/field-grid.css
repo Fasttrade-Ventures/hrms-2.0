@@ -1,0 +1,75 @@
+.field-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.field-grid > .field-wide {
+  grid-column: 1 / -1;
+}
+
+.field-label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink, inherit);
+}
+
+.field-label small {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.field-label input,
+.field-label select,
+.field-label textarea {
+  width: 100%;
+  font: inherit;
+  font-weight: 400;
+}
+
+.field-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.field-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--green);
+}
+
+.field-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-inline input[type="date"] {
+  min-height: 39px;
+}
+
+@media (max-width: 640px) {
+  .field-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.field-hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.field-error {
+  color: #a04222;
+  font-size: 14px;
+}
+
+.field-success {
+  color: #236338;
+  font-size: 14px;
+}

@@ -8,6 +8,11 @@ import {
 import { buildDocumentComplianceEmail } from "./document-compliance";
 import { buildEmployeeActivationEmail } from "./employee-activation";
 import { buildPayslipAvailableEmail } from "./payslip-available";
+import {
+  buildLetterSignatureExpiredEmail,
+  buildLetterSignatureReminderEmail,
+  buildLetterSignatureRequestEmail,
+} from "./letter-signature";
 import { buildAgreementToSignEmail, buildOfferSentEmail } from "./offer-sent";
 import { buildPulseSurveyOpenedEmail } from "./pulse-survey";
 import { buildScheduledReportEmail } from "./scheduled-report";
@@ -356,3 +361,66 @@ export async function sendApprovalDecisionEmail(input: {
   return sendResendEmail({ to: input.to, subject, html, text });
 }
 
+export async function sendLetterSignatureRequestEmail(input: {
+  to: string;
+  employeeName: string;
+  organizationName: string;
+  letterTitle: string;
+  signPath?: string;
+  portalPath: string;
+  expiresInDays: number;
+  appOrigin?: string;
+}): Promise<SendResult> {
+  const origin = (
+    input.appOrigin ??
+    process.env.NEXT_PUBLIC_APP_URL ??
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    ""
+  ).replace(/\/$/, "");
+  const withOrigin = (path: string) => (origin ? `${origin}${path}` : path);
+  const { subject, html, text } = buildLetterSignatureRequestEmail({
+    employeeName: input.employeeName,
+    organizationName: input.organizationName,
+    letterTitle: input.letterTitle,
+    signUrl: input.signPath ? withOrigin(input.signPath) : undefined,
+    portalUrl: withOrigin(input.portalPath),
+    expiresInDays: input.expiresInDays,
+  });
+  return sendResendEmail({ to: input.to, subject, html, text });
+}
+
+export async function sendLetterSignatureReminderEmail(input: {
+  to: string;
+  employeeName: string;
+  organizationName: string;
+  letterTitle: string;
+  portalPath: string;
+  expiresOn: string;
+  appOrigin?: string;
+}): Promise<SendResult> {
+  const origin = (
+    input.appOrigin ??
+    process.env.NEXT_PUBLIC_APP_URL ??
+    process.env.NEXT_PUBLIC_SITE_URL ??
+    ""
+  ).replace(/\/$/, "");
+  const { subject, html, text } = buildLetterSignatureReminderEmail({
+    employeeName: input.employeeName,
+    organizationName: input.organizationName,
+    letterTitle: input.letterTitle,
+    portalUrl: origin ? `${origin}${input.portalPath}` : input.portalPath,
+    expiresOn: input.expiresOn,
+  });
+  return sendResendEmail({ to: input.to, subject, html, text });
+}
+
+export async function sendLetterSignatureExpiredEmail(input: {
+  to: string;
+  recipientName: string;
+  employeeName: string;
+  letterTitle: string;
+  organizationName: string;
+}): Promise<SendResult> {
+  const { subject, html, text } = buildLetterSignatureExpiredEmail(input);
+  return sendResendEmail({ to: input.to, subject, html, text });
+}

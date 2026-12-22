@@ -49,7 +49,7 @@ Shared hosting. The customer signs up online and pays with Stripe. 14-day trial.
 
 Existing subscribers keep the prices they signed up at (stored on each subscription). The new prices apply to new sign-ups only.
 
-Plan gates: Core includes Recognition. Professional adds Custom forms, Check-ins (under Performance) and Malaysian payroll. Enterprise adds Learning and multi-level approvals. Organisations that already existed before the change keep Learning, Forms and multi-level approvals.
+Plan gates: Core includes Recognition and Employee benefits (company perks plus benefit plans that HR assigns staff to). Professional adds Custom forms, Check-ins (under Performance), Malaysian payroll and Letter e-signature (HR letters sent for signature; offer and policy signing stay on every plan). Enterprise adds Learning and multi-level approvals. Organisations that already existed before the change keep Learning, Forms and multi-level approvals.
 
 Monthly total before SST:
 

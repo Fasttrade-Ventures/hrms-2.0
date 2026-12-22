@@ -45,6 +45,8 @@ const MODULE_LABELS: Record<ModuleKey, string> = {
   forms: "Custom forms",
   learning: "Learning",
   multi_level_approvals: "Multi-level approvals",
+  letter_signatures: "Letter e-signatures",
+  benefits: "Employee benefits",
 };
 
 async function saveOrganizationSettings(

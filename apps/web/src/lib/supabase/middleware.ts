@@ -39,6 +39,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/offer/respond/") ||
     pathname.startsWith("/offer/sign/") ||
     pathname.startsWith("/offer/start/") ||
+    pathname.startsWith("/letter/sign/") ||
     pathname.startsWith("/careers/")
   ) {
     return true;

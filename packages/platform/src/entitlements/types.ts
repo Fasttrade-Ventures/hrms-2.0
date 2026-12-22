@@ -21,7 +21,9 @@ export type ModuleKey =
   | "recognition"
   | "forms"
   | "learning"
-  | "multi_level_approvals";
+  | "multi_level_approvals"
+  | "letter_signatures"
+  | "benefits";
 
 export type EntitlementProvider = {
   tier: ProductTier;
@@ -29,7 +31,13 @@ export type EntitlementProvider = {
   hasCapability(capability: string): boolean;
 };
 
-export const CORE_MODULES: ModuleKey[] = ["announcements", "calendar", "documents", "recognition"];
+export const CORE_MODULES: ModuleKey[] = [
+  "announcements",
+  "calendar",
+  "documents",
+  "recognition",
+  "benefits",
+];
 
 export const PROFESSIONAL_MODULES: ModuleKey[] = [
   "assets",
@@ -41,6 +49,7 @@ export const PROFESSIONAL_MODULES: ModuleKey[] = [
   "location",
   "import",
   "forms",
+  "letter_signatures",
 ];
 
 export const ENTERPRISE_MODULES: ModuleKey[] = [

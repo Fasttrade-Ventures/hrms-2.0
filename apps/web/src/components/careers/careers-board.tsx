@@ -1,9 +1,11 @@
+import Link from "next/link";
+
 import type { PublicJob } from "@hrms/domain";
 
-import { CareersApplyForm } from "@/components/careers/careers-apply-form";
 import { OfferPublicShell } from "@/components/offer/offer-public-shell";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatEmploymentType } from "@/lib/employees/display-labels";
+import { plainDescription } from "@/lib/recruitment/job-posting";
 import { formatJobSalaryRange } from "@/lib/recruitment/public-salary";
 
 export function CareersBoard({
@@ -20,7 +22,7 @@ export function CareersBoard({
   return (
     <OfferPublicShell heading={`${organizationName} careers`}>
       <p className="text-sm text-muted-foreground">
-        Open roles. Apply with your name, email, and phone.
+        Open roles. Select a role to read more and apply.
       </p>
       {jobs.length === 0 ? (
         <Card className="py-0">
@@ -43,11 +45,16 @@ export function CareersBoard({
                   <CardTitle>{job.title}</CardTitle>
                   {meta ? <CardDescription>{meta}</CardDescription> : null}
                 </CardHeader>
-                <CardContent className="space-y-4 px-5 pb-5">
-                  {job.description ? (
-                    <p className="whitespace-pre-wrap text-sm text-foreground">{job.description}</p>
-                  ) : null}
-                  <CareersApplyForm orgSlug={orgSlug} requisitionId={job.id} />
+                <CardContent className="flex items-center justify-between gap-3 px-5 pb-5">
+                  <p className="line-clamp-2 text-sm text-muted-foreground">
+                    {plainDescription(job.description, 140)}
+                  </p>
+                  <Link
+                    className="shrink-0 text-sm font-medium text-primary underline"
+                    href={`/careers/${encodeURIComponent(orgSlug)}/${job.id}`}
+                  >
+                    View role
+                  </Link>
                 </CardContent>
               </Card>
             );

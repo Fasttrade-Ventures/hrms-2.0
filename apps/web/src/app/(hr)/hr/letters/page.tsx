@@ -1,3 +1,4 @@
+import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { OrganizationLetterContactsSection } from "@/components/hr/letters/organization-letter-contacts-section";
 import { OrganizationLetterheadSection } from "@/components/hr/letters/organization-letterhead-section";
 import { LetterTemplateList } from "@/components/hr/letters/letter-template-list";
@@ -15,7 +16,8 @@ export default async function Page({
 }) {
   await requireRole("hr_administrator", "organization_owner");
   const { type } = await searchParams;
-  const typeFilter = type === "offer" || type === "employment_agreement" ? type : undefined;
+  const typeFilter =
+    type === "offer" || type === "employment_agreement" || type === "general" ? type : undefined;
   const organizationId = await requireOrganizationId();
   const [templates, letterheadFileId, contacts] = await Promise.all([
     listLetterTemplates({ type: typeFilter }),
@@ -26,7 +28,12 @@ export default async function Page({
   return (
     <div className="space-y-8">
       <PortalPageHeader
-        description="Offer and employment agreement templates used by recruitment."
+        actions={
+          <HrLinkButton href="/hr/letters/signatures" size="sm" variant="outline">
+            E-signatures
+          </HrLinkButton>
+        }
+        description="Offer, employment agreement and general letter templates. General letters can be sent for e-signature."
         title="Letters"
       />
       <OrganizationLetterheadSection letterheadFileId={letterheadFileId} />
