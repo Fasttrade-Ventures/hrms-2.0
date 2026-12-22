@@ -5,6 +5,8 @@ import { isSaasMode } from "@hrms/platform";
 
 import { LoginForm } from "./login-form";
 
+export const dynamic = "force-dynamic";
+
 const standaloneBrand = {
   headline: "People operations,\nbuilt for work.",
   subhead:

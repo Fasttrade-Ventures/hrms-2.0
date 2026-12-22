@@ -7,6 +7,8 @@ import { isSaasMode } from "@hrms/platform";
 
 import { RegisterForm } from "./register-form";
 
+export const dynamic = "force-dynamic";
+
 const saasBrand = {
   headline: "Create your\norganization.",
   subhead:
