@@ -42,7 +42,7 @@ describe("medium severity fixes", () => {
     const standalone = login.slice(login.indexOf("standaloneBrand"), login.indexOf("saasBrand"));
 
     expect(standalone).not.toContain("Malaysia payroll");
-    expect(standalone).toContain("Payroll");
+    expect(standalone).toContain("Australia");
   });
 
   it("greets the owner by name and points at settings that exist", () => {

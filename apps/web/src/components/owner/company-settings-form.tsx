@@ -19,7 +19,7 @@ const initialState: CompanySettingsState = {};
 
 export function CompanySettingsForm({ settings }: { settings: OwnerCompanySettings }) {
   const [state, formAction, pending] = useActionState(updateCompanySettingsAction, initialState);
-  const [country] = useState<"MY" | "AU">("MY");
+  const [country, setCountry] = useState<"MY" | "AU">(settings.country);
   const isMy = isMalaysia(country);
   const stateOptions: readonly string[] = isMy ? MALAYSIAN_STATE_OPTIONS : AUSTRALIAN_STATE_VALUES;
 
@@ -28,8 +28,9 @@ export function CompanySettingsForm({ settings }: { settings: OwnerCompanySettin
       <CardHeader>
         <CardTitle>Company</CardTitle>
         <CardDescription>
-          Country decides the currency, the state list and Malaysian statutory (EPF, SOCSO,
-          EIS, PCB, HRDF). Timezone follows the state.
+          Country decides the currency, the state list and whether Malaysian statutory (EPF, SOCSO,
+          EIS, PCB, HRDF) applies. Australian companies use AUD and a 7.6 hour standard day.
+          Timezone follows the state.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -39,12 +40,12 @@ export function CompanySettingsForm({ settings }: { settings: OwnerCompanySettin
               <HrSelect
                 id="country"
                 name="country"
+                onChange={(event) => setCountry(event.target.value === "AU" ? "AU" : "MY")}
                 value={country}
-                disabled
               >
                 <option value="MY">Malaysia (MYR)</option>
+                <option value="AU">Australia (AUD)</option>
               </HrSelect>
-              <input name="country" type="hidden" value="MY" />
             </HrField>
             <HrField
               hint={
