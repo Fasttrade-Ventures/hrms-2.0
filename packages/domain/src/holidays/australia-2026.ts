@@ -38,8 +38,15 @@ const NATIONAL_2026: readonly AustralianHoliday[] = [
   { holidayDate: "2026-04-06", name: "Easter Monday" },
   { holidayDate: "2026-04-25", name: "Anzac Day" },
   { holidayDate: "2026-12-25", name: "Christmas Day" },
+];
+
+/** Boxing Day falls on Saturday 26 December 2026. Tasmania moves it to Monday 28 December. */
+const BOXING_DAY_2026: readonly AustralianHoliday[] = [
   { holidayDate: "2026-12-26", name: "Boxing Day" },
   { holidayDate: "2026-12-28", name: "Boxing Day holiday" },
+];
+const BOXING_DAY_TAS_2026: readonly AustralianHoliday[] = [
+  { holidayDate: "2026-12-28", name: "Boxing Day" },
 ];
 
 /**
@@ -55,6 +62,10 @@ const ANZAC_DAY_HOLIDAY_STATES: readonly AustralianState[] = ["NSW", "WA", "ACT"
 /** Easter Saturday (2026-04-04). WA and TAS do not observe it. */
 const EASTER_SATURDAY_2026: AustralianHoliday = { holidayDate: "2026-04-04", name: "Easter Saturday" };
 const EASTER_SATURDAY_STATES: readonly AustralianState[] = ["NSW", "VIC", "QLD", "SA", "NT", "ACT"];
+
+/** Easter Sunday (2026-04-05). TAS does not observe it. */
+const EASTER_SUNDAY_2026: AustralianHoliday = { holidayDate: "2026-04-05", name: "Easter Sunday" };
+const EASTER_SUNDAY_STATES: readonly AustralianState[] = ["NSW", "VIC", "QLD", "SA", "WA", "NT", "ACT"];
 
 const STATE_DAYS_2026: Record<AustralianState, readonly AustralianHoliday[]> = {
   NSW: [
@@ -119,9 +130,14 @@ export function normalizeAustralianState(value: string | null | undefined): Aust
 
 /** National plus state or territory public holidays for 2026, sorted by date. */
 export function australianHolidays2026(state: AustralianState): AustralianHoliday[] {
-  const rows: AustralianHoliday[] = [...NATIONAL_2026, ...STATE_DAYS_2026[state]];
+  const rows: AustralianHoliday[] = [
+    ...NATIONAL_2026,
+    ...(state === "TAS" ? BOXING_DAY_TAS_2026 : BOXING_DAY_2026),
+    ...STATE_DAYS_2026[state],
+  ];
   if (ANZAC_DAY_HOLIDAY_STATES.includes(state)) rows.push(ANZAC_DAY_HOLIDAY_2026);
   if (EASTER_SATURDAY_STATES.includes(state)) rows.push(EASTER_SATURDAY_2026);
+  if (EASTER_SUNDAY_STATES.includes(state)) rows.push(EASTER_SUNDAY_2026);
   return rows
     .map((row) => ({ ...row }))
     .sort((a, b) => a.holidayDate.localeCompare(b.holidayDate));

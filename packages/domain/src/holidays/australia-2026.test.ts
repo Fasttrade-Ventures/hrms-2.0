@@ -11,6 +11,7 @@ const NSW_REQUIRED = [
   "2026-01-01",
   "2026-01-26",
   "2026-04-03",
+  "2026-04-05",
   "2026-04-06",
   "2026-04-25",
   "2026-04-27",
@@ -92,6 +93,21 @@ describe("australianHolidays2026", () => {
     for (const state of ["WA", "TAS"] as const) {
       expect(australianHolidays2026(state).map((h) => h.holidayDate)).not.toContain("2026-04-04");
     }
+  });
+
+  it("adds Easter Sunday everywhere except Tasmania", () => {
+    for (const state of AUSTRALIAN_STATES) {
+      const dates = australianHolidays2026(state).map((h) => h.holidayDate);
+      if (state === "TAS") expect(dates).not.toContain("2026-04-05");
+      else expect(dates).toContain("2026-04-05");
+    }
+  });
+
+  it("moves Boxing Day to Monday 28 December in Tasmania", () => {
+    const tas = australianHolidays2026("TAS");
+    expect(tas.map((h) => h.holidayDate)).not.toContain("2026-12-26");
+    expect(tas.find((h) => h.name === "Boxing Day")?.holidayDate).toBe("2026-12-28");
+    expect(australianHolidays2026("NSW").map((h) => h.holidayDate)).toContain("2026-12-26");
   });
 
   it("has no duplicate date and name inside one state's list", () => {
