@@ -1,3 +1,4 @@
+import { splitPayslipComponents } from "@/lib/payroll/payslip-lines";
 import { requireEmployeeContext } from "@/lib/employee/leave";
 import { formatPortalMonth } from "@/lib/locale";
 import { currencyOrDefault, type DisplayCurrency } from "@/lib/money";
@@ -214,10 +215,6 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
     pcb: Number(data.pcb),
     paygWithholding: Number(data.payg_withholding ?? 0),
     superGuarantee: Number(data.super_guarantee ?? 0),
-    components: {
-      earnings: components.filter((row) => row.componentType === "earning"),
-      deductions: components.filter((row) => row.componentType === "deduction"),
-      employer: components.filter((row) => row.componentType === "employer"),
-    },
+    components: splitPayslipComponents(components),
   };
 }

@@ -78,6 +78,7 @@ function readBranchForm(formData: FormData) {
     lindungEnabled: readCheckbox(formData, "lindungEnabled"),
     epfEmployerNumber: String(formData.get("epfEmployerNumber") ?? "").trim(),
     socsoEmployerCode: String(formData.get("socsoEmployerCode") ?? "").trim(),
+    lhdnEmployerNumber: String(formData.get("lhdnEmployerNumber") ?? "").trim(),
     epfWageRounding: String(formData.get("epfWageRounding") ?? "none").trim(),
     lindungEmployerRatePercent: String(formData.get("lindungEmployerRatePercent") ?? "").trim() || undefined,
     geofenceEnabled: readCheckbox(formData, "geofenceEnabled"),
@@ -99,6 +100,7 @@ function branchPayload(parsed: {
   lindungEnabled: boolean;
   epfEmployerNumber: string | null;
   socsoEmployerCode: string | null;
+  lhdnEmployerNumber: string | null;
   epfWageRounding: string;
   lindungEmployerRatePercent?: number;
   geofenceEnabled: boolean;
@@ -118,6 +120,7 @@ function branchPayload(parsed: {
     lindung_enabled: parsed.lindungEnabled,
     epf_employer_number: parsed.epfEmployerNumber,
     socso_employer_code: parsed.socsoEmployerCode,
+    lhdn_employer_number: parsed.lhdnEmployerNumber,
     epf_wage_rounding: parsed.epfWageRounding,
     lindung_employer_rate:
       parsed.lindungEmployerRatePercent != null ? parsed.lindungEmployerRatePercent / 100 : 0,

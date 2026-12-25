@@ -101,6 +101,8 @@ export type EmployeeDetail = {
     citizenship: "citizen" | "pr" | "foreign" | null;
     taxResident: boolean;
     isDisabled: boolean;
+    passportNumber: string | null;
+    passportCountry: string | null;
     voluntaryEpfExtraRate: number;
     profilePhotoPath: string | null;
     profilePhotoUrl: string | null;
@@ -385,6 +387,8 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         citizenship,
         tax_resident,
         is_disabled,
+        passport_number,
+        passport_country,
         profile_photo_path,
         employment_basis,
         hourly_rate,
@@ -575,6 +579,8 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         ((profile as { citizenship?: "citizen" | "pr" | "foreign" | null } | null)?.citizenship ?? null),
       taxResident: (profile as { tax_resident?: boolean } | null)?.tax_resident ?? true,
       isDisabled: (profile as { is_disabled?: boolean } | null)?.is_disabled ?? false,
+      passportNumber: (profile as { passport_number?: string | null } | null)?.passport_number ?? null,
+      passportCountry: (profile as { passport_country?: string | null } | null)?.passport_country ?? null,
       voluntaryEpfExtraRate: Number(compensation?.voluntary_epf_extra_rate ?? 0),
       profilePhotoPath: profile?.profile_photo_path ?? null,
       profilePhotoUrl: getEmployeeProfilePhotoUrl(profile?.profile_photo_path ?? null),

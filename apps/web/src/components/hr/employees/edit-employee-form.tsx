@@ -715,6 +715,8 @@ export function EditEmployeeForm({
                     citizenship: employee.profile.citizenship,
                     taxResident: employee.profile.taxResident,
                     isDisabled: employee.profile.isDisabled,
+                    passportNumber: employee.profile.passportNumber,
+                    passportCountry: employee.profile.passportCountry,
                     lastWorkingDate: employee.lastWorkingDate,
                   }}
                 />

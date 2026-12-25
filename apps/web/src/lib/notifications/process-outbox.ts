@@ -15,6 +15,7 @@ import {
 } from "@hrms/platform";
 
 import { generatePayslipPdf } from "@/lib/payroll/pdf";
+import { PDF_FIXED_DEDUCTION_CODES, splitPayslipComponents } from "@/lib/payroll/payslip-lines";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 function allowR2Stub(): boolean {
@@ -127,7 +128,7 @@ export async function processNotificationOutbox(
             payg_withholding,
             super_guarantee,
             organization_id,
-            payruns (
+            payroll_payruns (
               pay_date
             ),
             employees (
@@ -141,7 +142,7 @@ export async function processNotificationOutbox(
 
         if (item) {
           const employee = Array.isArray(item.employees) ? item.employees[0] : item.employees;
-          const payrun = Array.isArray(item.payruns) ? item.payruns[0] : item.payruns;
+          const payrun = Array.isArray(item.payroll_payruns) ? item.payroll_payruns[0] : item.payroll_payruns;
           const employeeName = employee?.full_name ?? "Employee";
           const employeeNumber = employee?.employee_number ?? "";
 
@@ -158,25 +159,31 @@ export async function processNotificationOutbox(
               : Promise.resolve({ data: null }),
             admin
               .from("payroll_item_components")
-              .select("amount, payroll_components(name, component_type)")
+              .select("amount, payroll_components(code, name, component_type)")
               .eq("payrun_item_id", item.id)
               .order("created_at"),
           ]);
 
-          const earnings: Array<{ label: string; amount: number }> = [];
-          const deductions: Array<{ label: string; amount: number }> = [];
-          for (const row of itemComponents ?? []) {
-            const comp = Array.isArray(row.payroll_components)
-              ? row.payroll_components[0]
-              : row.payroll_components;
-            if (!comp?.name) continue;
-            const amount = Number(row.amount ?? 0);
-            if (comp.component_type === "deduction") {
-              deductions.push({ label: comp.name, amount: Math.abs(amount) });
-            } else {
-              earnings.push({ label: comp.name, amount });
-            }
-          }
+          const split = splitPayslipComponents(
+            (itemComponents ?? []).flatMap((row) => {
+              const comp = Array.isArray(row.payroll_components)
+                ? row.payroll_components[0]
+                : row.payroll_components;
+              if (!comp?.name) return [];
+              return [
+                {
+                  code: String(comp.code ?? ""),
+                  name: comp.name,
+                  componentType: String(comp.component_type ?? ""),
+                  amount: Number(row.amount ?? 0),
+                },
+              ];
+            }),
+          );
+          const earnings = split.earnings.map((row) => ({ label: row.name, amount: row.amount }));
+          const deductions = split.deductions
+            .filter((row) => !PDF_FIXED_DEDUCTION_CODES.has(row.code))
+            .map((row) => ({ label: row.name, amount: row.amount }));
 
           const pdfBuffer = generatePayslipPdf({
             companyName: itemOrganization?.name ?? undefined,

@@ -5,7 +5,8 @@ import { remainingPeriodsInYear, type PayFrequency } from "./ytd";
 
 /**
  * Monthly Tax Deduction (PCB/MTD) by LHDN's computerised calculation method:
- * "Specification for Monthly Tax Deduction (MTD) Calculations Using Computerised Calculation for 2026".
+ * "Specification for Monthly Tax Deduction (MTD) Calculations Using Computerised Calculation" for 2026
+ * and 2027 (Budget 2027: new bands and RM12,000 individual relief from YA2027).
  *
  * MTD = [(P - M) x R + B - (Z + X)] / (n + 1)
  * P   = sum(Y - K) + (Y1 - K1) + (Y2 - K2) x n + (Yt - Kt) - (D + S + QC + sum(LP) + LP1)
@@ -68,13 +69,14 @@ export type PcbMtdBreakdown = {
   total: Money;
 };
 
-const INDIVIDUAL_RELIEF = 9000;
 const EPF_RELIEF_CAP = 4000;
 const SOCSO_EIS_RELIEF_CAP = 350;
 const MINIMUM_MTD = 10;
 
-/** LHDN Table 1 (YA2026): [M, R, B for categories 1 & 3, B for category 2]. */
-const TABLE_1: Array<[number, number, number, number]> = [
+type TaxTable = Array<[number, number, number, number]>;
+
+/** LHDN Table 1: [M, R, B for categories 1 & 3, B for category 2]. */
+const TABLE_1_YA2026: TaxTable = [
   [5000, 0.01, -400, -800],
   [20000, 0.03, -250, -650],
   [35000, 0.06, 600, 600],
@@ -86,15 +88,35 @@ const TABLE_1: Array<[number, number, number, number]> = [
   [2000000, 0.3, 528400, 528400],
 ];
 
+const TABLE_1_YA2027: TaxTable = [
+  [5000, 0.01, -400, -800],
+  [20000, 0.03, -250, -650],
+  [35000, 0.06, 600, 600],
+  [50000, 0.11, 1500, 1500],
+  [70000, 0.18, 3700, 3700],
+  [100000, 0.24, 9100, 9100],
+  [150000, 0.25, 21100, 21100],
+  [400000, 0.26, 83600, 83600],
+  [600000, 0.28, 135600, 135600],
+  [1000000, 0.3, 247600, 247600],
+];
+
+/** Year of assessment parameters: tax table and individual relief D. */
+export function pcbYearParameters(asOf: string): { table: TaxTable; individualRelief: number } {
+  return Number(asOf.slice(0, 4)) >= 2027
+    ? { table: TABLE_1_YA2027, individualRelief: 12000 }
+    : { table: TABLE_1_YA2026, individualRelief: 9000 };
+}
+
 const trunc2 = (value: Money) => value.toDecimalPlaces(2, Decimal.ROUND_DOWN);
 const ceil5 = (value: Money) => value.mul(20).ceil().div(20);
 const max0 = (value: Money) => (value.lt(0) ? money(0) : value);
 const min = (a: Money, b: Money) => (a.lt(b) ? a : b);
 
-function taxOnChargeable(P: Money, category: PcbCategory): Money {
+function taxOnChargeable(P: Money, category: PcbCategory, table: TaxTable): Money {
   if (P.lte(5000)) return money(0);
-  let row = TABLE_1[0]!;
-  for (const candidate of TABLE_1) if (P.gt(candidate[0])) row = candidate;
+  let row = table[0]!;
+  for (const candidate of table) if (P.gt(candidate[0])) row = candidate;
   const [M, R, B13, B2] = row;
   return P.sub(M).mul(R).add(category === 2 ? B2 : B13);
 }
@@ -110,6 +132,7 @@ export function pcbMtdBreakdown(input: PcbMtdInput): PcbMtdBreakdown {
   }
 
   const category = input.category ?? 1;
+  const { table, individualRelief } = pcbYearParameters(input.asOf);
   const n = Math.max(0, remainingPeriodsInYear(input.frequency, input.asOf) - 1);
   const capRemaining = (used: Money) => max0(money(EPF_RELIEF_CAP).sub(used));
 
@@ -125,14 +148,14 @@ export function pcbMtdBreakdown(input: PcbMtdInput): PcbMtdBreakdown {
   const socsoEisRelief = min(socsoEisYtd.add(socsoEisCurrent), money(SOCSO_EIS_RELIEF_CAP));
   const children = category === 1 ? money(0) : input.tp1.children;
   const spouse = category === 2 ? input.tp1.spouse : money(0);
-  const reliefs = money(INDIVIDUAL_RELIEF).add(spouse).add(children).add(input.tp1.other).add(socsoEisRelief);
+  const reliefs = money(individualRelief).add(spouse).add(children).add(input.tp1.other).add(socsoEisRelief);
 
   const priorNet = input.ytd.gross.sub(K);
   const X = input.ytd.pcb;
   const Z = (input.ytd.zakat ?? money(0)).add(input.tp1.zakatAnnual);
 
   const pNormal = trunc2(priorNet.add(Y1.sub(K1)).add(Y1.sub(K2(money(0))).mul(n)).sub(reliefs));
-  const mtdNormalRaw = max0(trunc2(taxOnChargeable(max0(pNormal), category).sub(Z.add(X)).div(n + 1)));
+  const mtdNormalRaw = max0(trunc2(taxOnChargeable(max0(pNormal), category, table).sub(Z.add(X)).div(n + 1)));
   let normalBeforeZakat = roundUp(mtdNormalRaw);
   if (normalBeforeZakat.lt(MINIMUM_MTD)) normalBeforeZakat = money(0);
   const normal = max0(normalBeforeZakat.sub(input.zakatCurrent ?? money(0)));
@@ -142,7 +165,7 @@ export function pcbMtdBreakdown(input: PcbMtdInput): PcbMtdBreakdown {
   const pFull = trunc2(
     priorNet.add(Y1.sub(K1)).add(Y1.sub(K2(Kt)).mul(n)).add(Yt.sub(Kt)).sub(reliefs),
   );
-  const totalTax = trunc2(taxOnChargeable(max0(pFull), category));
+  const totalTax = trunc2(taxOnChargeable(max0(pFull), category, table));
   const mtdForYear = X.add(normalBeforeZakat.mul(n + 1));
   let additional = roundUp(max0(totalTax.sub(mtdForYear.add(Z))));
   if (additional.lt(MINIMUM_MTD)) additional = money(0);

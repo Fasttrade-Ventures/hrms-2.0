@@ -1,5 +1,5 @@
 {
-  "format": "perkeso-assist-v2",
+  "format": "perkeso-pekeliling-1-2026",
   "employerCode": "A12345678",
   "month": "072026",
   "row": {
@@ -9,7 +9,8 @@
     "socsoEmployer": 69.15,
     "socsoEmployee": 19.75,
     "eisEmployer": 7.9,
-    "eisEmployee": 7.9
+    "eisEmployee": 7.9,
+    "lindungEmployee": 30.35
   },
   "recordLength": 278,
   "fields": {
@@ -22,6 +23,7 @@
     "socsoEmployerCents": { "start": 215, "end": 220 },
     "socsoEmployeeCents": { "start": 221, "end": 226 },
     "eisEmployerCents": { "start": 227, "end": 232 },
-    "eisEmployeeCents": { "start": 233, "end": 238 }
+    "eisEmployeeCents": { "start": 233, "end": 238 },
+    "skbbkEmployeeCents": { "start": 239, "end": 244 }
   }
 }

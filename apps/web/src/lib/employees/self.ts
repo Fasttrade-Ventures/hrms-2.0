@@ -260,6 +260,8 @@ export async function getCurrentEmployeeDetail(): Promise<EmployeeDetail | null>
       citizenship: null,
       taxResident: true,
       isDisabled: false,
+      passportNumber: null,
+      passportCountry: null,
       voluntaryEpfExtraRate: Number(compensation?.voluntary_epf_extra_rate ?? 0),
       profilePhotoPath: profile?.profile_photo_path ?? null,
       profilePhotoUrl: getEmployeeProfilePhotoUrl(profile?.profile_photo_path ?? null),

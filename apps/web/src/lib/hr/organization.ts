@@ -78,6 +78,7 @@ export type BranchRow = {
   lindungEnabled: boolean;
   epfEmployerNumber: string | null;
   socsoEmployerCode: string | null;
+  lhdnEmployerNumber: string | null;
   epfWageRounding: "none" | "ceil_rm50";
   lindungEmployerRate: number;
   geofenceEnabled: boolean;
@@ -369,7 +370,7 @@ export async function listBranches(): Promise<BranchRow[]> {
     supabase
       .from("branches")
       .select(
-        "id, name, state, weekend_mode, payroll_cutoff_day, hrdf_enabled, hrdf_registration_number, hrdf_rate, lindung_enabled, epf_employer_number, socso_employer_code, epf_wage_rounding, lindung_employer_rate, geofence_enabled, latitude, longitude, geofence_radius_m, geofence_outside_action, created_at",
+        "id, name, state, weekend_mode, payroll_cutoff_day, hrdf_enabled, hrdf_registration_number, hrdf_rate, lindung_enabled, epf_employer_number, socso_employer_code, lhdn_employer_number, epf_wage_rounding, lindung_employer_rate, geofence_enabled, latitude, longitude, geofence_radius_m, geofence_outside_action, created_at",
       )
       .eq("organization_id", organizationId)
       .order("name"),
@@ -397,6 +398,7 @@ export async function listBranches(): Promise<BranchRow[]> {
     lindungEnabled: row.lindung_enabled,
     epfEmployerNumber: row.epf_employer_number ?? null,
     socsoEmployerCode: row.socso_employer_code ?? null,
+    lhdnEmployerNumber: row.lhdn_employer_number ?? null,
     epfWageRounding: row.epf_wage_rounding === "ceil_rm50" ? "ceil_rm50" : "none",
     lindungEmployerRate: Number(row.lindung_employer_rate ?? 0),
     geofenceEnabled: row.geofence_enabled ?? false,

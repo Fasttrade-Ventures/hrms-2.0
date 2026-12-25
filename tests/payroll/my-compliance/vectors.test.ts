@@ -293,3 +293,26 @@ describe("LHDN 2026 specification worked example (KA3, 3 children, RM5,500/month
     expect(pcb.toNumber()).toBe(e.expected);
   });
 });
+
+describe("LHDN 2027 specification worked example (Budget 2027 bands, RM12,000 individual relief)", () => {
+  const examples = [
+    { id: "L27-01", month: 1, ytd: [0, 0, 0], lp: 0, expected: 95.0 },
+    { id: "L27-02", month: 2, ytd: [5500, 605, 95], lp: 0, expected: 95.0 },
+    { id: "L27-03", month: 3, ytd: [11000, 1210, 190], lp: 300, expected: 93.2 },
+    { id: "L27-04", month: 4, ytd: [16500, 1815, 283.2], lp: 600, bonus: 8250, bonusEpf: 908, expected: 668.7 },
+  ];
+  it.each(examples)("$id month $month", (e) => {
+    const pcb = pcbMtdFull({
+      frequency: "monthly",
+      periodGross: money(5500),
+      periodEpf: money(605),
+      periodAdditional: money(e.bonus ?? 0),
+      periodAdditionalEpf: money(e.bonusEpf ?? 0),
+      tp1: { spouse: money(0), children: money(6000), other: money(e.lp), zakatAnnual: money(0) },
+      ytd: { gross: money(e.ytd[0]!), epf: money(e.ytd[1]!), pcb: money(e.ytd[2]!) },
+      asOf: `2027-${String(e.month).padStart(2, "0")}-28`,
+      category: 3,
+    });
+    expect(pcb.toNumber()).toBe(e.expected);
+  });
+});

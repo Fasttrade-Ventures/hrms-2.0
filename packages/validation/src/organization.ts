@@ -140,6 +140,11 @@ const createBranchObjectSchema = z.object({
     .max(50)
     .optional()
     .transform((value) => (value?.trim() ? value.trim() : null)),
+  lhdnEmployerNumber: z
+    .string()
+    .max(20)
+    .optional()
+    .transform((value) => (value?.trim() ? value.trim() : null)),
   epfWageRounding: epfWageRoundingSchema.default("none"),
   lindungEmployerRatePercent: z.coerce.number().min(0).max(100).optional(),
   geofenceEnabled: z.coerce.boolean().default(false),

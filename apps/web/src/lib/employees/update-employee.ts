@@ -124,6 +124,10 @@ export async function updateEmployeeFullProfile(
         : {}),
       ...(input.taxResident !== undefined ? { tax_resident: input.taxResident } : {}),
       ...(input.isDisabled !== undefined ? { is_disabled: input.isDisabled } : {}),
+      ...(input.passportNumber !== undefined ? { passport_number: input.passportNumber } : {}),
+      ...(input.passportCountry !== undefined
+        ? { passport_country: input.passportCountry?.toUpperCase() ?? null }
+        : {}),
       profile_photo_path: input.profilePhotoPath ?? null,
       employment_basis: input.employmentBasis ?? null,
       hourly_rate: input.hourlyRate ?? null,

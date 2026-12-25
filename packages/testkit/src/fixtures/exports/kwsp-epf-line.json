@@ -1,5 +1,5 @@
 {
-  "format": "kwsp-iakaun-pipe",
+  "format": "kwsp-ecaruman-form-a-csv",
   "employerEpfNumber": "EPF123456",
   "row": {
     "employeeName": "Ali Ahmad",
@@ -9,6 +9,6 @@
     "epfEmployee": 440,
     "epfEmployer": 520
   },
-  "expectedLine": "EPF123456|12345678|900101011234|Ali Ahmad|4000.00|440.00|520.00",
-  "fieldCount": 7
+  "expectedLine": "12345678,900101-01-1234,Ali Ahmad,4000.00,520,440",
+  "fieldCount": 6
 }

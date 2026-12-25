@@ -427,6 +427,24 @@ export async function generateCp8dAction(
   }
 }
 
+export async function generateBorangEAction(
+  _prev: HrActionState,
+  formData: FormData,
+): Promise<HrActionState> {
+  const calendarYear = Number(formData.get("calendarYear"));
+  const branchId = String(formData.get("branchId") ?? "") || null;
+
+  try {
+    const session = await guardPayroll();
+    await assertMalaysianOrganization();
+    const { generateBorangESummary } = await import("@/lib/payroll/exports/year-end");
+    const result = await generateBorangESummary(calendarYear, session.user.id, branchId);
+    return exportReadyState(result);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Failed to generate Borang E summary." };
+  }
+}
+
 export async function generateEaPdfAction(
   _prev: HrActionState,
   formData: FormData,

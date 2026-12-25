@@ -141,6 +141,8 @@ export function parseEmployeeProfileFormData(
     citizenship: isAu ? undefined : emptyToNull(formData.get("citizenship")),
     taxResident: isAu || !formData.has("taxResidentField") ? undefined : readCheckbox(formData, "taxResident"),
     isDisabled: isAu || !formData.has("isDisabledField") ? undefined : readCheckbox(formData, "isDisabled"),
+    passportNumber: isAu ? undefined : emptyToNull(formData.get("passportNumber")),
+    passportCountry: isAu ? undefined : emptyToNull(formData.get("passportCountry")),
     lastWorkingDate: emptyToNull(formData.get("lastWorkingDate")),
     voluntaryEpfExtraRate: isAu
       ? undefined

@@ -157,6 +157,8 @@ export async function createEmployeeRecord(
     citizenship: input.citizenship ?? inferCitizenshipFromIc(input.icNumber),
     tax_resident: input.taxResident ?? true,
     is_disabled: input.isDisabled ?? false,
+    passport_number: input.passportNumber ?? null,
+    passport_country: input.passportCountry?.toUpperCase() ?? null,
     profile_photo_path: input.profilePhotoPath ?? null,
     employment_basis: input.employmentBasis ?? null,
     hourly_rate: input.hourlyRate ?? null,

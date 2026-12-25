@@ -7,6 +7,8 @@ export function MyStatutoryFields({
     citizenship: string | null;
     taxResident: boolean;
     isDisabled: boolean;
+    passportNumber?: string | null;
+    passportCountry?: string | null;
     lastWorkingDate?: string | null;
   };
 }) {
@@ -20,6 +22,23 @@ export function MyStatutoryFields({
             <option value="pr">Permanent resident</option>
             <option value="foreign">Foreign worker</option>
           </HrSelect>
+        </HrField>
+        <HrField id="passportNumber" label="Passport no. (non-MyKad staff)">
+          <HrTextInput
+            defaultValue={values?.passportNumber ?? ""}
+            id="passportNumber"
+            name="passportNumber"
+            placeholder="Used on CP39 and PERKESO files"
+          />
+        </HrField>
+        <HrField id="passportCountry" label="Passport country code">
+          <HrTextInput
+            defaultValue={values?.passportCountry ?? ""}
+            id="passportCountry"
+            maxLength={2}
+            name="passportCountry"
+            placeholder="e.g. ID"
+          />
         </HrField>
         {values ? (
           <HrField id="lastWorkingDate" label="Last working date">

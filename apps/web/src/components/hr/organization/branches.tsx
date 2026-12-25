@@ -309,7 +309,7 @@ export function BranchForm({
                     Statutory employer registration
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Used on EPF and SOCSO export files. Leave blank to use organisation defaults.
+                    Used on EPF, SOCSO and LHDN (CP39) export files. Leave blank to use organisation defaults.
                   </p>
                 </div>
                 <div className="grid gap-4 md:grid-cols-2">
@@ -326,6 +326,18 @@ export function BranchForm({
                       defaultValue={branch?.socsoEmployerCode ?? ""}
                       id="socsoEmployerCode"
                       name="socsoEmployerCode"
+                      placeholder="Optional"
+                    />
+                  </HrField>
+                  <HrField
+                    hint="LHDN employer number (E), e.g. E 908915-10."
+                    id="lhdnEmployerNumber"
+                    label="LHDN employer number"
+                  >
+                    <HrTextInput
+                      defaultValue={branch?.lhdnEmployerNumber ?? ""}
+                      id="lhdnEmployerNumber"
+                      name="lhdnEmployerNumber"
                       placeholder="Optional"
                     />
                   </HrField>

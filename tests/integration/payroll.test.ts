@@ -111,10 +111,9 @@ describe("payroll exports", () => {
           pcbWageBase: 6000,
         },
       ],
-      "EMP123456",
     );
 
-    expect(content.split("\n").filter(Boolean)).toHaveLength(3);
+    expect(content.split("\r\n").filter(Boolean)).toHaveLength(3);
   });
 });
 

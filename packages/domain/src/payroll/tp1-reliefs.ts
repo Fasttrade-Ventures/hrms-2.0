@@ -1,7 +1,7 @@
 import { money, type Money } from "../money";
 import type { PcbCategory } from "./pcb-mtd";
 
-/** LHDN resident annual relief amounts (YA 2026). */
+/** LHDN resident annual relief amounts (YA 2026; the individual relief D is RM12,000 from YA 2027). */
 export const LHDN_ANNUAL_RELIEFS = {
   individual: 9000,
   disabledIndividual: 7000,

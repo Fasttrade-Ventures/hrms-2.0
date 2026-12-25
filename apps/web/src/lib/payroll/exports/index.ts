@@ -15,7 +15,8 @@ import {
 import { loadPayrunBranchItems } from "./store";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import {
-  validateEpfFileContent,
+  validateEpfExportRows,
+  validatePcbExportRows,
   validateSocsoFileContent,
   validateStatutoryExportRows,
 } from "./validate";
@@ -74,7 +75,7 @@ export async function generateStatutoryExport(
   branchId: string | null,
   type: "epf" | "socso" | "pcb" | "hrdf",
   actorUserId: string,
-  options?: { employerEpfNumber?: string; employerSocsoCode?: string },
+  options?: { employerEpfNumber?: string; employerSocsoCode?: string; employerLhdnNumber?: string },
 ) {
   await requireModule("payroll");
   await requireRole("hr_administrator");
@@ -87,39 +88,52 @@ export async function generateStatutoryExport(
     throw new Error(rowErrors[0]);
   }
 
-  const employerCodes = options?.employerEpfNumber
-    ? {
-        employerEpfNumber: options.employerEpfNumber,
-        employerSocsoCode: options.employerSocsoCode ?? "",
-      }
-    : await resolveBranchEmployerCodes(branchId);
+  const resolved = await resolveBranchEmployerCodes(branchId);
+  const employerCodes = {
+    employerEpfNumber: options?.employerEpfNumber ?? resolved.employerEpfNumber,
+    employerSocsoCode: options?.employerSocsoCode ?? resolved.employerSocsoCode,
+    employerLhdnNumber: options?.employerLhdnNumber ?? resolved.employerLhdnNumber,
+  };
 
   const periodLabel = `${payrun.period_year}-${String(payrun.period_month).padStart(2, "0")}`;
+  const branchSuffix = branchId ?? "org";
 
-  const content =
-    type === "epf"
-      ? buildEpfFile(rows, employerCodes.employerEpfNumber || "EMPLOYER")
-      : type === "socso"
-        ? buildSocsoFile(rows, employerCodes.employerSocsoCode || "PERKESO", periodLabel)
-        : type === "pcb"
-          ? buildPcbFile(rows, periodLabel)
-          : buildHrdfFile(rows);
-
+  let content: string;
+  let fileName: string;
+  let contentType = "text/plain";
   if (type === "epf") {
-    const errors = validateEpfFileContent(content, employerCodes.employerEpfNumber || "EMPLOYER");
+    const errors = validateEpfExportRows(rows, employerCodes.employerEpfNumber);
     if (errors.length > 0) throw new Error(errors[0]);
-  }
-  if (type === "socso") {
+    content = buildEpfFile(rows);
+    fileName = `kwsp-form-a-${periodLabel}-${branchSuffix}.csv`;
+    contentType = "text/csv";
+  } else if (type === "socso") {
+    content = buildSocsoFile(rows, employerCodes.employerSocsoCode || "PERKESO", periodLabel);
     const errors = validateSocsoFileContent(content, employerCodes.employerSocsoCode || "PERKESO");
     if (errors.length > 0) throw new Error(errors[0]);
+    fileName = `perkeso-${periodLabel}-${branchSuffix}.txt`;
+  } else if (type === "pcb") {
+    const errors = validatePcbExportRows(rows, employerCodes.employerLhdnNumber);
+    if (errors.length > 0) throw new Error(errors[0]);
+    const file = buildPcbFile(rows, {
+      employerNumber: employerCodes.employerLhdnNumber,
+      year: payrun.period_year,
+      month: payrun.period_month,
+    });
+    content = file.content;
+    fileName = file.fileName;
+  } else {
+    content = buildHrdfFile(rows);
+    fileName = `hrdf-levy-${periodLabel}-${branchSuffix}.csv`;
+    contentType = "text/csv";
   }
 
   return storePayrollExport({
     payrunId,
     branchId,
     exportType: type,
-    fileName: `${type}-${periodLabel}-${branchId ?? "org"}.txt`,
-    contentType: "text/plain",
+    fileName,
+    contentType,
     body: new TextEncoder().encode(content),
     generatedBy: actorUserId,
   });

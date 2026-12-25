@@ -137,6 +137,12 @@ export const createEmployeeSchema = z.object({
   citizenship: citizenshipSchema.optional().nullable(),
   taxResident: z.boolean().optional(),
   isDisabled: z.boolean().optional(),
+  passportNumber: z.string().max(20).optional().nullable(),
+  passportCountry: z
+    .string()
+    .regex(/^[A-Za-z]{2}$/, "Use the 2-letter country code (e.g. ID, NP, BD).")
+    .optional()
+    .nullable(),
   lastWorkingDate: optionalDate,
   voluntaryEpfExtraRate: z.coerce.number().min(0).max(100).optional(),
   profilePhotoPath: optionalText,

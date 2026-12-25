@@ -1,5 +1,5 @@
 import type { StatutoryExportRow } from "@/lib/payroll/exports/store";
-import { PERKESO_ASSIST_RECORD_LENGTH } from "@/lib/payroll/exports/statutory";
+import { KWSP_ECARUMAN_FIELD_COUNT, PERKESO_ASSIST_RECORD_LENGTH } from "@/lib/payroll/exports/statutory";
 
 const IC_PATTERN = /^\d{6}-\d{2}-\d{4}$|^\d{12}$/;
 
@@ -10,7 +10,7 @@ export function validateStatutoryExportRows(rows: StatutoryExportRow[]): string[
   }
   for (const row of rows) {
     if (!row.employeeName.trim()) errors.push(`Missing employee name for ${row.employeeNumber}.`);
-    if (row.icNumber && !IC_PATTERN.test(row.icNumber.replace(/\s/g, ""))) {
+    if (row.icNumber && row.citizenship !== "foreign" && !IC_PATTERN.test(row.icNumber.replace(/\s/g, ""))) {
       errors.push(`Invalid IC format for ${row.employeeName}.`);
     }
     if (row.grossPay < 0) errors.push(`Negative gross for ${row.employeeName}.`);
@@ -18,15 +18,45 @@ export function validateStatutoryExportRows(rows: StatutoryExportRow[]): string[
   return errors;
 }
 
-export function validateEpfFileContent(content: string, employerNumber: string): string[] {
+export function validateEpfExportRows(rows: StatutoryExportRow[], employerNumber: string): string[] {
   const errors: string[] = [];
   if (!employerNumber.trim() || employerNumber === "EMPLOYER") {
     errors.push("Employer EPF number is required.");
   }
-  const lines = content.trim().split("\n").filter(Boolean);
+  for (const row of rows) {
+    if (row.epfEmployee <= 0 && row.epfEmployer <= 0) continue;
+    if (!/^\d{1,8}$/.test(row.epfNumber.replace(/\D/g, ""))) {
+      errors.push(`EPF member number (up to 8 digits) is missing for ${row.employeeName}.`);
+    }
+    if (!row.icNumber.replace(/\D/g, "") && !row.passportNumber) {
+      errors.push(`IC or passport number is missing for ${row.employeeName}.`);
+    }
+  }
+  return errors;
+}
+
+export function validateEpfFileContent(content: string): string[] {
+  const errors: string[] = [];
+  const lines = content.split(/\r?\n/).filter(Boolean);
   if (lines.length === 0) errors.push("EPF file is empty.");
-  for (const line of lines) {
-    if (line.length < 20) errors.push("EPF record line too short.");
+  for (const line of lines) errors.push(...validateKwspLineLayout(line));
+  return errors;
+}
+
+export function validatePcbExportRows(rows: StatutoryExportRow[], employerNumber: string): string[] {
+  const errors: string[] = [];
+  const employerDigits = employerNumber.replace(/\D/g, "");
+  if (!employerDigits || employerDigits.length > 10) {
+    errors.push("LHDN employer number (E number) is required on the branch for the CP39 file.");
+  }
+  for (const row of rows) {
+    if (row.pcb <= 0 && (row.cp38 ?? 0) <= 0) continue;
+    const tin = row.taxNumber.replace(/\D/g, "");
+    if (!tin || tin.length > 11) errors.push(`Income tax number is missing or invalid for ${row.employeeName}.`);
+    const myKad = row.icNumber.replace(/\D/g, "").length === 12 && row.citizenship !== "foreign";
+    if (!myKad && (!row.passportNumber || !row.passportCountry)) {
+      errors.push(`Passport number and country code are required for ${row.employeeName} (no MyKad).`);
+    }
   }
   return errors;
 }
@@ -49,11 +79,11 @@ export function validateSocsoFileContent(content: string, employerCode: string):
   return errors;
 }
 
-export function validateKwspLineLayout(line: string, expectedFieldCount = 7): string[] {
+export function validateKwspLineLayout(line: string, expectedFieldCount = KWSP_ECARUMAN_FIELD_COUNT): string[] {
   const errors: string[] = [];
-  const parts = line.split("|");
+  const parts = line.split(",");
   if (parts.length !== expectedFieldCount) {
-    errors.push(`KWSP line must have ${expectedFieldCount} pipe fields (got ${parts.length}).`);
+    errors.push(`KWSP line must have ${expectedFieldCount} comma fields (got ${parts.length}).`);
   }
   return errors;
 }
