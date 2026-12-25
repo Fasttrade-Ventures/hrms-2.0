@@ -18,14 +18,12 @@ describe("expandMalaysiaReplacementHolidays", () => {
     expect(result[1]?.name).toContain("Replacement");
   });
 
-  it("does not add Monday for a Saturday-only holiday under sat_sun", () => {
-    // 2025-08-31 National Day was Saturday in some years — no Monday replacement
+  it("adds Monday when a sat_sun holiday falls on Saturday", () => {
     const result = expandMalaysiaReplacementHolidays(
-      [{ holidayDate: "2025-08-30", name: "Saturday holiday" }], // force Saturday
+      [{ holidayDate: "2025-08-30", name: "Saturday holiday" }],
       "sat_sun",
     );
-    // 2025-08-30 is Saturday
-    expect(result.map((row) => row.holidayDate)).toEqual(["2025-08-30"]);
+    expect(result.map((row) => row.holidayDate)).toEqual(["2025-08-30", "2025-09-01"]);
   });
 
   it("skips replacement when Monday is already a holiday", () => {

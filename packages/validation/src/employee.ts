@@ -130,6 +130,7 @@ export const createEmployeeSchema = z.object({
   bankAccountNumber: optionalText,
   epfNumber: optionalText,
   socsoNumber: optionalText,
+  sswNumber: optionalText,
   taxNumber: optionalText,
   epfEmployeeRate: z.coerce.number().min(0).max(100).optional(),
   epfEmployerRate: z.coerce.number().min(0).max(100).optional(),

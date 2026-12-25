@@ -1,4 +1,4 @@
-import { eaJurisdictionNote, eaPublicHolidayIssues, hrdfLevyIssues } from "@hrms/domain";
+import { eaJurisdictionNote, eaPublicHolidayIssues, hrdfLevyIssues, malaysiaMaxWeeklyHours } from "@hrms/domain";
 
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
@@ -127,13 +127,14 @@ export async function listHrdfIssues(): Promise<string[]> {
   const supabase = await createClient();
   if ((await loadOrganizationCountry(supabase, organizationId)) !== "MY") return [];
 
-  const [{ data: employees, error }, { data: branches }] = await Promise.all([
+  const [{ data: employees, error }, { data: branches }, { data: shifts }] = await Promise.all([
     supabase
       .from("employees")
       .select("id, employee_profiles(citizenship)")
       .eq("organization_id", organizationId)
       .eq("status", "active"),
     supabase.from("branches").select("name, state, hrdf_enabled, hrdf_rate").eq("organization_id", organizationId),
+    supabase.from("shifts").select("name, start_time, end_time").eq("organization_id", organizationId),
   ]);
   if (error) throw new Error(error.message);
 
@@ -153,5 +154,24 @@ export async function listHrdfIssues(): Promise<string[]> {
     const note = eaJurisdictionNote(String(branch.name), branch.state as string | null);
     return note ? [note] : [];
   });
-  return [...levyIssues, ...jurisdictionNotes];
+  const weeklyIssues = (shifts ?? []).flatMap((shift) => {
+    const branch = branches?.[0];
+    const hours = shiftHours(String(shift.start_time ?? ""), String(shift.end_time ?? ""));
+    const weekly = hours * 5;
+    const cap = malaysiaMaxWeeklyHours(branch?.state as string | null);
+    if (weekly > cap) {
+      return [`${shift.name}: ${weekly.toFixed(1)} hours across a 5-day week exceeds the ${cap}-hour limit.`];
+    }
+    return [];
+  });
+  return [...levyIssues, ...jurisdictionNotes, ...weeklyIssues];
+}
+
+function shiftHours(start: string, end: string): number {
+  const [sh, sm] = start.split(":").map(Number);
+  const [eh, em] = end.split(":").map(Number);
+  if (![sh, sm, eh, em].every((value) => Number.isFinite(value))) return 0;
+  let minutes = (eh ?? 0) * 60 + (em ?? 0) - ((sh ?? 0) * 60 + (sm ?? 0));
+  if (minutes <= 0) minutes += 24 * 60;
+  return minutes / 60;
 }

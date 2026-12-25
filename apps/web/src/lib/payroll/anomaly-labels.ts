@@ -1,6 +1,6 @@
 const LABELS: Record<string, string> = {
   negative_net: "Net pay is negative",
-  missing_date_of_birth: "Date of birth missing (age-based EPF/SOCSO/EIS assumed under 60)",
+  missing_date_of_birth: "Date of birth missing. Statutory age rates cannot be confirmed.",
   missing_citizenship: "Citizenship missing (computed as citizen)",
   below_minimum_wage: "Below the minimum wage",
   below_award_rate: "Below the award classification rate",

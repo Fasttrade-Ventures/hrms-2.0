@@ -148,7 +148,13 @@ export async function buildAttendanceMatrixData(params: {
   const rawHolidayDates = (holidays ?? []).map((row) => row.holiday_date as string);
   const holidayDates =
     (orgCountry?.country ?? "MY") === "MY"
-      ? expandMalaysiaReplacementHolidayDates(rawHolidayDates, "sat_sun")
+      ? [
+          ...new Set([
+            ...expandMalaysiaReplacementHolidayDates(rawHolidayDates, "sat_sun"),
+            ...expandMalaysiaReplacementHolidayDates(rawHolidayDates, "fri_sat"),
+            ...expandMalaysiaReplacementHolidayDates(rawHolidayDates, "sun_only"),
+          ]),
+        ]
       : rawHolidayDates;
   const holidaySet = new Set(holidayDates);
 

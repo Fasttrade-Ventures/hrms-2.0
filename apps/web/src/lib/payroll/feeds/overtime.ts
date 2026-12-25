@@ -68,7 +68,11 @@ export function aggregateOtPayByEmployee(
       otHourlyRate(emp, country, standardDayHours),
       standardDayHours,
     );
-    if (country === "MY" && emp && basic <= EA_OVERTIME_WAGE_CEILING) {
+    if (
+      country === "MY" &&
+      emp &&
+      (basic <= EA_OVERTIME_WAGE_CEILING || emp.firstScheduleManualWorker)
+    ) {
       const dayType =
         myCalendar && row.work_date
           ? eaDayTypeFor(row.work_date, myCalendar.weekendModeByEmployee.get(row.employee_id) ?? "sat_sun", holidays)

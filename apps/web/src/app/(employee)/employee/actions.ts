@@ -291,6 +291,21 @@ export async function submitOvertime(
     await requireModule("ot");
     const { employeeId, organizationId } = await requireEmployeeContext();
     const supabase = await createClient();
+    const monthStart = `${workDate.slice(0, 7)}-01`;
+    const monthEnd = `${workDate.slice(0, 7)}-31`;
+    const { data: monthRows } = await supabase
+      .from("overtime_requests")
+      .select("hours, status")
+      .eq("organization_id", organizationId)
+      .eq("employee_id", employeeId)
+      .gte("work_date", monthStart)
+      .lte("work_date", monthEnd)
+      .in("status", ["draft", "pending", "approved"]);
+    const monthHours =
+      (monthRows ?? []).reduce((sum, row) => sum + Number(row.hours ?? 0), 0) + Number(hours);
+    if (monthHours > 104) {
+      return { error: `Overtime this month would be ${monthHours} hours. The limit is 104 hours.` };
+    }
 
     const { data, error } = await supabase
       .from("overtime_requests")

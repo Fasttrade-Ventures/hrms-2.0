@@ -348,20 +348,7 @@ export function BranchForm({
                       placeholder="Optional"
                     />
                   </HrField>
-                  <HrField
-                    hint="Third Schedule rounding for EPF wage base."
-                    id="epfWageRounding"
-                    label="EPF wage rounding"
-                  >
-                    <HrSelect
-                      defaultValue={branch?.epfWageRounding ?? "none"}
-                      id="epfWageRounding"
-                      name="epfWageRounding"
-                    >
-                      <option value="none">None</option>
-                      <option value="ceil_rm50">Ceil to nearest RM 50</option>
-                    </HrSelect>
-                  </HrField>
+                  <input name="epfWageRounding" type="hidden" value="none" />
                   <HrField
                     hint="Optional employer LINDUNG rate. Leave blank for 0%."
                     id="lindungEmployerRatePercent"

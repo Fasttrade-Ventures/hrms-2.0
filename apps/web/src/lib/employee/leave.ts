@@ -385,6 +385,13 @@ export async function createLeaveRequest(
   }
 
   let data: { id: string } | null = null;
+  const { assertLeaveBalance } = await import("@/lib/leave/balance");
+  await assertLeaveBalance({
+    organizationId,
+    employeeId,
+    leaveTypeId: input.leaveTypeId,
+    days,
+  });
   // Runs as service_role: employeeId and organizationId come from the session above.
   const rpc = await callAtomicRpc<unknown>("create_leave_request_atomic", {
     p_organization_id: organizationId,
@@ -402,14 +409,6 @@ export async function createLeaveRequest(
   }
 
   if (!data) {
-    const { assertLeaveBalance } = await import("@/lib/leave/balance");
-    await assertLeaveBalance({
-      organizationId,
-      employeeId,
-      leaveTypeId: input.leaveTypeId,
-      days,
-    });
-
     const { data: inserted, error } = await supabase
       .from("leave_requests")
       .insert({

@@ -98,6 +98,7 @@ export type EmployeeDetail = {
     bankAccountNumber: string | null;
     epfNumber: string | null;
     socsoNumber: string | null;
+    sswNumber: string | null;
     taxNumber: string | null;
     basicSalary: number;
     epfEmployeeRate: number;
@@ -393,6 +394,7 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         bank_account_number,
         epf_number,
         socso_number,
+        ssw_number,
         tax_number,
         basic_salary,
         epf_employee_rate,
@@ -480,6 +482,7 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
           bank_account_number,
           epf_number,
           socso_number,
+        ssw_number,
           tax_number,
           basic_salary,
           epf_employee_rate,
@@ -597,6 +600,7 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
       bankAccountNumber: profile?.bank_account_number ?? null,
       epfNumber: profile?.epf_number ?? null,
       socsoNumber: profile?.socso_number ?? null,
+      sswNumber: (profile as { ssw_number?: string | null } | null)?.ssw_number ?? null,
       taxNumber: profile?.tax_number ?? null,
       basicSalary: Number(profile?.basic_salary ?? 0),
       epfEmployeeRate: Number(profile?.epf_employee_rate ?? 11),

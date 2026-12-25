@@ -1,3 +1,5 @@
+import { eaHospitalisationRemainingDays, eaLeaveKindForName } from "@hrms/domain";
+
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { loadLeaveFloorContext, withStatutoryLeaveFloor } from "@/lib/leave/statutory-floor";
@@ -127,6 +129,17 @@ export async function getLeaveBalanceForType(
     entitlementDays = usedDays + pendingDays + 2;
   }
 
+  let remainingDays = Math.max(0, entitlementDays - usedDays - pendingDays);
+  const kind = eaLeaveKindForName(type.name);
+  if (floor.isMalaysia && (kind === "sick" || kind === "hospitalisation")) {
+    remainingDays = Math.min(remainingDays, await malaysiaSickAggregateRemaining(
+      supabase,
+      organizationId,
+      employeeId,
+      options?.excludeRequestId,
+    ));
+  }
+
   return {
     leaveTypeId: type.id,
     leaveTypeName: type.name,
@@ -134,8 +147,51 @@ export async function getLeaveBalanceForType(
     entitlementDays,
     usedDays,
     pendingDays,
-    remainingDays: Math.max(0, entitlementDays - usedDays - pendingDays),
+    remainingDays,
   };
+}
+
+async function malaysiaSickAggregateRemaining(
+  supabase: BalanceClient,
+  organizationId: string,
+  employeeId: string,
+  excludeRequestId?: string,
+): Promise<number> {
+  const year = new Date().toISOString().slice(0, 4);
+  const { data: types } = await supabase
+    .from("leave_types")
+    .select("id, name")
+    .eq("organization_id", organizationId);
+  const sickIds = (types ?? [])
+    .filter((row) => {
+      const kind = eaLeaveKindForName(String(row.name));
+      return kind === "sick" || kind === "hospitalisation";
+    })
+    .map((row) => row.id);
+  if (sickIds.length === 0) return 60;
+  let query = supabase
+    .from("leave_requests")
+    .select("id, days, status, leave_type_id")
+    .eq("organization_id", organizationId)
+    .eq("employee_id", employeeId)
+    .in("leave_type_id", sickIds)
+    .in("status", ["pending", "approved"])
+    .gte("start_date", `${year}-01-01`)
+    .lte("start_date", `${year}-12-31`);
+  if (excludeRequestId) query = query.neq("id", excludeRequestId);
+  const { data: rows } = await query;
+  const usedSickDays = (rows ?? [])
+    .filter((row) => row.status === "approved")
+    .reduce((sum, row) => sum + Number(row.days), 0);
+  const pendingSickDays = (rows ?? [])
+    .filter((row) => row.status === "pending")
+    .reduce((sum, row) => sum + Number(row.days), 0);
+  return eaHospitalisationRemainingDays({
+    usedSickDays,
+    usedHospitalisationDays: 0,
+    pendingSickDays,
+    pendingHospitalisationDays: 0,
+  });
 }
 
 /**

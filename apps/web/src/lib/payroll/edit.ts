@@ -89,7 +89,13 @@ export async function recomputePayrunItem(input: {
   lines: PayrunLine[];
   buildInput: (lines: PayrunLine[]) => ReturnType<typeof buildEmployeePayrunComputeInput>;
 }): Promise<EmployeePayrunResult> {
-  if (input.country !== "AU") return computeEmployeePayrun(input.buildInput(input.lines));
+  if (input.country !== "AU") {
+    const { loadStatutoryRulePacks } = await import("@/lib/payroll/rules");
+    return computeEmployeePayrun({
+      ...input.buildInput(input.lines),
+      statutoryRules: await loadStatutoryRulePacks(input.payrun.earning_period_end),
+    });
+  }
   const adjustment = input.payrun.payrun_type === "adjustment";
   const paid = adjustment
     ? (

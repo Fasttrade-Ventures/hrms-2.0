@@ -699,6 +699,13 @@ export function EditEmployeeForm({
                         name="socsoNumber"
                       />
                     </HrField>
+                    <HrField hint="Used on the PERKESO file for foreign workers when issued." id="sswNumber" label="SSW no">
+                      <HrTextInput
+                        defaultValue={employee.profile.sswNumber ?? ""}
+                        id="sswNumber"
+                        name="sswNumber"
+                      />
+                    </HrField>
                     <HrField id="taxNumber" label="Tax no">
                       <HrTextInput
                         defaultValue={employee.profile.taxNumber ?? ""}

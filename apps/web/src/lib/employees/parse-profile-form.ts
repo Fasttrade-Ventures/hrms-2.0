@@ -134,6 +134,7 @@ export function parseEmployeeProfileFormData(
     bankAccountNumber: emptyToNull(formData.get("bankAccountNumber")),
     epfNumber: isAu ? null : emptyToNull(formData.get("epfNumber")),
     socsoNumber: isAu ? null : emptyToNull(formData.get("socsoNumber")),
+    sswNumber: isAu ? null : emptyToNull(formData.get("sswNumber")),
     taxNumber: emptyToNull(formData.get("taxNumber")),
     epfEmployeeRate: isAu ? undefined : String(formData.get("epfEmployeeRate") ?? "").trim() || undefined,
     epfEmployerRate: isAu ? undefined : String(formData.get("epfEmployerRate") ?? "").trim() || undefined,

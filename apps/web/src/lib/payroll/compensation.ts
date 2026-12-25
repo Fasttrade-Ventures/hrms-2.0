@@ -46,6 +46,13 @@ export type EmployeeTaxProfile = {
   ytdGross: number;
   ytdEpf: number;
   ytdPcb: number;
+  ytdSocso: number;
+  ytdEis: number;
+  ytdZakat: number;
+  bikAmount: number;
+  livingAccommodation: number;
+  esosBenefit: number;
+  taxBorneByEmployer: number;
   openingBalance: boolean;
   pcbManualAmount: number | null;
   pcbManualReason: string | null;
@@ -299,7 +306,7 @@ export async function getEmployeeTaxProfile(
     .from("employees")
     .select(
       `employee_profiles(marital_status),
-       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount, pcb_manual_reason),
+       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount, pcb_manual_reason, bik_amount, living_accommodation, esos_benefit, tax_borne_by_employer),
        employee_dependents(dependent_type, is_working)`,
     )
     .eq("organization_id", organizationId)
@@ -323,7 +330,7 @@ export async function getEmployeeTaxProfile(
 
   const { data: ytd } = await supabase
     .from("payroll_ytd_balances")
-    .select("ytd_gross, ytd_epf_employee, ytd_pcb, opening_balance")
+    .select("ytd_gross, ytd_epf_employee, ytd_pcb, ytd_socso_employee, ytd_eis_employee, ytd_zakat, opening_balance")
     .eq("employee_id", employeeId)
     .eq("calendar_year", year)
     .maybeSingle();
@@ -339,6 +346,13 @@ export async function getEmployeeTaxProfile(
     ytdGross: Number(ytd?.ytd_gross ?? 0),
     ytdEpf: Number(ytd?.ytd_epf_employee ?? 0),
     ytdPcb: Number(ytd?.ytd_pcb ?? 0),
+    ytdSocso: Number(ytd?.ytd_socso_employee ?? 0),
+    ytdEis: Number(ytd?.ytd_eis_employee ?? 0),
+    ytdZakat: Number(ytd?.ytd_zakat ?? 0),
+    bikAmount: Number((tax as { bik_amount?: number } | null)?.bik_amount ?? 0),
+    livingAccommodation: Number((tax as { living_accommodation?: number } | null)?.living_accommodation ?? 0),
+    esosBenefit: Number((tax as { esos_benefit?: number } | null)?.esos_benefit ?? 0),
+    taxBorneByEmployer: Number((tax as { tax_borne_by_employer?: number } | null)?.tax_borne_by_employer ?? 0),
     openingBalance: Boolean(ytd?.opening_balance),
     pcbManualAmount:
       tax?.pcb_manual_amount === null || tax?.pcb_manual_amount === undefined
@@ -452,7 +466,7 @@ export async function setEmployeePcbManualAmount(
 export async function setYtdOpeningBalance(
   employeeId: string,
   year: number,
-  balances: { gross: number; epf: number; pcb: number },
+  balances: { gross: number; epf: number; pcb: number; socso?: number; eis?: number; zakat?: number },
 ): Promise<void> {
   await requireRole("hr_administrator");
   const organizationId = await requireOrganizationId();
@@ -466,10 +480,38 @@ export async function setYtdOpeningBalance(
       ytd_gross: balances.gross,
       ytd_epf_employee: balances.epf,
       ytd_pcb: balances.pcb,
+      ytd_socso_employee: balances.socso ?? 0,
+      ytd_eis_employee: balances.eis ?? 0,
+      ytd_zakat: balances.zakat ?? 0,
       opening_balance: true,
     },
     { onConflict: "employee_id,calendar_year" },
   );
 
+  if (error) throw new Error(error.message);
+}
+
+export async function saveEmployeeYearEndBenefits(
+  employeeId: string,
+  benefits: {
+    bikAmount: number;
+    livingAccommodation: number;
+    esosBenefit: number;
+    taxBorneByEmployer: number;
+  },
+): Promise<void> {
+  await requireRole("hr_administrator");
+  const organizationId = await requireOrganizationId();
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("employee_tax_profiles")
+    .update({
+      bik_amount: benefits.bikAmount,
+      living_accommodation: benefits.livingAccommodation,
+      esos_benefit: benefits.esosBenefit,
+      tax_borne_by_employer: benefits.taxBorneByEmployer,
+    })
+    .eq("employee_id", employeeId)
+    .eq("organization_id", organizationId);
   if (error) throw new Error(error.message);
 }
