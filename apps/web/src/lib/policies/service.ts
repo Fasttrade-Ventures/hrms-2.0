@@ -8,10 +8,11 @@ import {
   acknowledgementIsComplete,
   employeesMissingAcknowledgement,
 } from "@/lib/policies/acknowledgements";
+import { assertPolicyKindAllowed, policyKind, type PolicyKind } from "@/lib/policies/kinds";
 import { readSignaturePng } from "@/lib/signature/png";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export type PolicyKind = "policy" | "fair_work_information_statement";
+export type { PolicyKind };
 
 export type PolicyListItem = {
   id: string;
@@ -24,10 +25,6 @@ export type PolicyListItem = {
   requiresSignature: boolean;
   kind: PolicyKind;
 };
-
-function policyKind(value: unknown): PolicyKind {
-  return value === "fair_work_information_statement" ? "fair_work_information_statement" : "policy";
-}
 
 function duplicateFwis(error: { code?: string; message?: string }, kind: PolicyKind): boolean {
   return kind === "fair_work_information_statement" && (error.code === "23505" || (error.message ?? "").includes("policies_one_fwis_per_org"));
@@ -156,6 +153,17 @@ export async function publishPolicy(formData: FormData): Promise<void> {
     formData.get("requiresSignature") === "on";
   if (!title && !policyId) throw new Error("Enter a policy title.");
 
+  const admin = createAdminClient();
+  if (!policyId) {
+    const { data: organization, error: organizationError } = await admin
+      .from("organizations")
+      .select("country")
+      .eq("id", organizationId)
+      .maybeSingle();
+    if (organizationError) throw new Error(organizationError.message);
+    assertPolicyKindAllowed(kind, organization?.country === "AU" ? "AU" : "MY");
+  }
+
   const pdf = await readPdf(formData);
   const fileId = await uploadOrganizationFile({
     organizationId,
@@ -166,7 +174,6 @@ export async function publishPolicy(formData: FormData): Promise<void> {
     uploadedByUserId: session.user.id,
   });
 
-  const admin = createAdminClient();
   if (!policyId) {
     const { error } = await admin.from("policies").insert({
       organization_id: organizationId,

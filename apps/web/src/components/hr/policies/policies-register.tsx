@@ -1,3 +1,4 @@
+import type { OrganizationCountry } from "@hrms/domain";
 import { EmptyState } from "@hrms/ui";
 
 import { formatDate } from "@/components/employee/employee-shared";
@@ -9,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { publishPolicy } from "@/lib/policies/actions";
+import { policyKindsForCountry } from "@/lib/policies/kinds";
 
 type PolicyRow = {
   id: string;
@@ -25,7 +27,14 @@ type PolicyRow = {
 const pdfInputClassName =
   "block w-full min-w-0 cursor-pointer rounded-lg border border-[var(--border-primary)] bg-[var(--surface-card)] px-3 py-2 text-sm leading-none text-[var(--foreground-primary)] file:mr-3 file:inline-flex file:cursor-pointer file:items-center file:rounded-md file:border-0 file:bg-[var(--accent-primary)] file:px-3.5 file:py-2 file:align-middle file:text-sm file:font-medium file:leading-none file:text-white";
 
-export function PoliciesRegister({ policies }: { policies: PolicyRow[] }) {
+export function PoliciesRegister({
+  country,
+  policies,
+}: {
+  country: OrganizationCountry;
+  policies: PolicyRow[];
+}) {
+  const allowsFairWorkStatement = policyKindsForCountry(country).includes("fair_work_information_statement");
   const outstanding = policies.reduce((sum, policy) => sum + policy.missingCount, 0);
   const complete = policies.filter((policy) => policy.missingCount === 0).length;
 
@@ -51,30 +60,36 @@ export function PoliciesRegister({ policies }: { policies: PolicyRow[] }) {
         </CardHeader>
         <CardContent className="px-5 py-5">
           <form action={publishPolicy} className="grid gap-4">
-            <div className="grid gap-4 lg:grid-cols-2">
+            <div className={allowsFairWorkStatement ? "grid gap-4 lg:grid-cols-2" : "grid gap-4"}>
               <HrField id="policy-title" label="Title">
                 <HrTextInput id="policy-title" name="title" placeholder="e.g. Code of conduct" required />
               </HrField>
-              <HrField id="policy-kind" label="Kind">
-                <HrSelect defaultValue="policy" id="policy-kind" name="kind">
-                  <option value="policy">Policy</option>
-                  <option value="fair_work_information_statement">Fair Work Information Statement</option>
-                </HrSelect>
-              </HrField>
+              {allowsFairWorkStatement ? (
+                <HrField id="policy-kind" label="Kind">
+                  <HrSelect defaultValue="policy" id="policy-kind" name="kind">
+                    <option value="policy">Policy</option>
+                    <option value="fair_work_information_statement">Fair Work Information Statement</option>
+                  </HrSelect>
+                </HrField>
+              ) : (
+                <input name="kind" type="hidden" value="policy" />
+              )}
             </div>
             <HrCheckbox id="policy-requires-signature" label="Require a drawn signature" name="requiresSignature" value="true" />
-            <p className="text-xs text-muted-foreground">
-              A Fair Work Information Statement always requires a signature. Upload the statement you downloaded from{" "}
-              <a
-                className="underline"
-                href="https://www.fairwork.gov.au/employment-conditions/information-statements/fair-work-information-statement"
-                rel="noreferrer"
-                target="_blank"
-              >
-                fairwork.gov.au
-              </a>
-              . Hirix does not include that PDF. A second statement for the same organization is rejected.
-            </p>
+            {allowsFairWorkStatement ? (
+              <p className="text-xs text-muted-foreground">
+                A Fair Work Information Statement always requires a signature. Upload the statement you downloaded from{" "}
+                <a
+                  className="underline"
+                  href="https://www.fairwork.gov.au/employment-conditions/information-statements/fair-work-information-statement"
+                  rel="noreferrer"
+                  target="_blank"
+                >
+                  fairwork.gov.au
+                </a>
+                . Hirix does not include that PDF. A second statement for the same organization is rejected.
+              </p>
+            ) : null}
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
               <HrField id="policy-file" label="PDF file">
                 <input accept="application/pdf,.pdf" className={pdfInputClassName} id="policy-file" name="file" required type="file" />
