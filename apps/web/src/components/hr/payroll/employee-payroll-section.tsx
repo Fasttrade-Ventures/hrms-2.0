@@ -27,7 +27,15 @@ export function EmployeePayrollSection({
   country = "MY",
   currency = "MYR",
 }: {
-  service?: { joinDate: string | null; lastWorkingDate: string | null };
+  service?: {
+    joinDate: string | null;
+    lastWorkingDate: string | null;
+    firstScheduleManualWorker?: boolean;
+    terminationKind?: string | null;
+    noticeMode?: string | null;
+    unusedLeaveDays?: number | null;
+    terminationIncludeBenefit?: boolean;
+  };
   country?: "MY" | "AU";
   currency?: DisplayCurrency;
   employeeId: string;
@@ -89,8 +97,14 @@ export function EmployeePayrollSection({
         ) : tab === "termination" ? (
           <TerminationBenefitPanel
             compensation={compensation}
+            employeeId={employeeId}
+            firstScheduleManualWorker={service?.firstScheduleManualWorker}
+            includeBenefit={service?.terminationIncludeBenefit}
             joinDate={service?.joinDate ?? null}
             lastWorkingDate={service?.lastWorkingDate ?? null}
+            noticeMode={service?.noticeMode}
+            terminationKind={service?.terminationKind}
+            unusedLeaveDays={service?.unusedLeaveDays}
           />
         ) : (
           <EmployeeTaxProfilePanel employeeId={employeeId} taxProfile={taxProfile} />

@@ -73,6 +73,7 @@ const employee: YearEndEmployee = {
   citizenship: "citizen",
   joinDate: "2020-01-01",
   lastWorkingDate: null,
+  contractEndDate: null,
   dateOfBirth: "1973-05-10",
   employmentType: "full_time",
   pcbCategory: 3,
@@ -118,6 +119,9 @@ describe("LHDN C.P.8D text file (Pin. 2025 layout)", () => {
   it("reports the termination date when the employee left in the year", () => {
     expect(cp8dEndDate({ lastWorkingDate: "2025-08-31", dateOfBirth: "1973-05-10" }, 2025)).toBe("31-08-2025");
     expect(cp8dEndDate({ lastWorkingDate: null, dateOfBirth: null }, 2025)).toBe("");
+    expect(
+      cp8dEndDate({ lastWorkingDate: null, contractEndDate: "2028-03-15", dateOfBirth: "1962-01-10" }, 2026),
+    ).toBe("15-03-2028");
   });
 
   it("summarises Borang E totals", () => {

@@ -718,6 +718,8 @@ export function EditEmployeeForm({
                     passportNumber: employee.profile.passportNumber,
                     passportCountry: employee.profile.passportCountry,
                     lastWorkingDate: employee.lastWorkingDate,
+                    contractEndDate: employee.contractEndDate,
+                    firstScheduleManualWorker: employee.profile.firstScheduleManualWorker,
                   }}
                 />
               )}

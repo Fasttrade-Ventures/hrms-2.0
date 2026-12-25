@@ -63,6 +63,16 @@ export function EmployeeTaxProfilePanel({
               />
             </label>
           ) : null}
+          {pcbMode === "manual" ? (
+            <label className="block space-y-1 text-sm">
+              <span className="text-muted-foreground">Reason for override</span>
+              <HrTextInput
+                defaultValue={taxProfile.pcbManualReason ?? ""}
+                name="pcbManualReason"
+                required
+              />
+            </label>
+          ) : null}
           <p className="text-xs text-muted-foreground">
             Manual amount applies to this and future payruns until cleared. Payslips still show PCB.
           </p>

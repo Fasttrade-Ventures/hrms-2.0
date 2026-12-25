@@ -64,7 +64,27 @@ export default async function PayslipDetailPage({
           <Fact label="Employee no.">{employee.employeeNumber}</Fact>
         </>
       )}
+      {payslip.companyName && <Fact label="Employer">{payslip.companyName}</Fact>}
+      {payslip.companyAddress && <Fact label="Employer address">{payslip.companyAddress}</Fact>}
       <Fact label="Pay period">{payslip.periodLabel}</Fact>
+      {payslip.wagePeriodStart && payslip.wagePeriodEnd && (
+        <Fact label="Wage period">
+          {payslip.wagePeriodStart} – {payslip.wagePeriodEnd}
+        </Fact>
+      )}
+      {payslip.payDate && <Fact label="Pay date">{payslip.payDate}</Fact>}
+      {payslip.country === "MY" && payslip.employerEpfNumber && (
+        <Fact label="Employer EPF no.">{payslip.employerEpfNumber}</Fact>
+      )}
+      {payslip.country === "MY" && payslip.employerSocsoCode && (
+        <Fact label="Employer SOCSO no.">{payslip.employerSocsoCode}</Fact>
+      )}
+      {payslip.country === "MY" && payslip.employerLhdnNumber && (
+        <Fact label="Employer LHDN no.">{payslip.employerLhdnNumber}</Fact>
+      )}
+      {payslip.country === "MY" && payslip.employerHrdfNumber && (
+        <Fact label="HRD Corp no.">{payslip.employerHrdfNumber}</Fact>
+      )}
       {payslip.lockedAt && <Fact label="Finalized">{workplaceDate(payslip.lockedAt)}</Fact>}
     </>
   );

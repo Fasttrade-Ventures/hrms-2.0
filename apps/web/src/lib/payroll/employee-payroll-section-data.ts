@@ -79,6 +79,7 @@ export async function getEmployeePayrollSectionData(
       ytdPcb: 0,
       openingBalance: false,
       pcbManualAmount: null,
+      pcbManualReason: null,
     },
   };
 }

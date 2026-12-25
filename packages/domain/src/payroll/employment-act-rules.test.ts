@@ -89,6 +89,13 @@ describe("eaTerminationBenefit", () => {
     expect(senior.noticeWeeks).toBe(8);
   });
 
+  it("does not pay the statutory benefit above RM4,000 unless the worker is First Schedule", () => {
+    const high = { monthlyBasic: money(6500), joinDate: "2019-06-01", terminationDate: "2026-06-01" };
+    expect(eaTerminationBenefit(high).eligible).toBe(false);
+    expect(eaTerminationBenefit(high).amount.toNumber()).toBe(0);
+    expect(eaTerminationBenefit({ ...high, firstScheduleManualWorker: true }).amount.toNumber()).toBe(35000);
+  });
+
   it("uses the daily rate for daily-rated employees", () => {
     const result = eaTerminationBenefit({
       monthlyBasic: money(0),

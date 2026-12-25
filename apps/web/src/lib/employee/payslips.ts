@@ -18,6 +18,15 @@ export type PayslipRow = {
 export type PayslipDetail = PayslipRow & {
   country: "MY" | "AU";
   currency: DisplayCurrency;
+  companyName: string | null;
+  companyAddress: string | null;
+  wagePeriodStart: string | null;
+  wagePeriodEnd: string | null;
+  payDate: string | null;
+  employerEpfNumber: string | null;
+  employerSocsoCode: string | null;
+  employerLhdnNumber: string | null;
+  employerHrdfNumber: string | null;
   epfEmployee: number;
   epfEmployer: number;
   socsoEmployee: number;
@@ -141,7 +150,8 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
       pcb,
       payg_withholding,
       super_guarantee,
-      payroll_payruns!inner(period_year, period_month, status, locked_at)
+      branch_id,
+      payroll_payruns!inner(period_year, period_month, status, locked_at, pay_date, earning_period_start, earning_period_end)
     `,
     )
     .eq("organization_id", organizationId)
@@ -158,6 +168,9 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
     period_month?: number;
     status?: string;
     locked_at?: string | null;
+    pay_date?: string | null;
+    earning_period_start?: string | null;
+    earning_period_end?: string | null;
   } | null;
 
   if (!payrun || payrun.status !== "locked") {
@@ -190,14 +203,34 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
 
   const { data: organization } = await supabase
     .from("organizations")
-    .select("country, currency")
+    .select("name, country, currency, company_address")
     .eq("id", organizationId)
     .maybeSingle();
   const country = organization?.country === "AU" ? "AU" : "MY";
+  const { data: branch } = data.branch_id
+    ? await supabase
+        .from("branches")
+        .select(
+          "address, epf_employer_number, socso_employer_code, lhdn_employer_number, hrdf_registration_number",
+        )
+        .eq("id", data.branch_id)
+        .maybeSingle()
+    : { data: null };
+  const { payslipEmployerDetails } = await import("@/lib/payroll/payslip-employer");
+  const employer = payslipEmployerDetails(organization, branch);
 
   return {
     country,
     currency: currencyOrDefault(organization?.currency),
+    companyName: employer.companyName,
+    companyAddress: employer.companyAddress,
+    wagePeriodStart: payrun.earning_period_start ?? null,
+    wagePeriodEnd: payrun.earning_period_end ?? null,
+    payDate: payrun.pay_date ?? null,
+    employerEpfNumber: country === "MY" ? employer.employerEpfNumber : null,
+    employerSocsoCode: country === "MY" ? employer.employerSocsoCode : null,
+    employerLhdnNumber: country === "MY" ? employer.employerLhdnNumber : null,
+    employerHrdfNumber: country === "MY" ? employer.employerHrdfNumber : null,
     id: data.id,
     periodYear: payrun.period_year ?? 0,
     periodMonth: payrun.period_month ?? 0,

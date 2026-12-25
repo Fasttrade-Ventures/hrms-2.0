@@ -10,6 +10,8 @@ export function MyStatutoryFields({
     passportNumber?: string | null;
     passportCountry?: string | null;
     lastWorkingDate?: string | null;
+    contractEndDate?: string | null;
+    firstScheduleManualWorker?: boolean;
   };
 }) {
   return (
@@ -50,9 +52,22 @@ export function MyStatutoryFields({
             />
           </HrField>
         ) : null}
+        <HrField
+          hint="CP8D uses this for staff over 60 instead of the 60th birthday."
+          id="contractEndDate"
+          label="Contract end / retirement date"
+        >
+          <HrTextInput
+            defaultValue={values?.contractEndDate ?? ""}
+            id="contractEndDate"
+            name="contractEndDate"
+            type="date"
+          />
+        </HrField>
       </div>
       <input name="taxResidentField" type="hidden" value="1" />
       <input name="isDisabledField" type="hidden" value="1" />
+      <input name="firstScheduleManualWorkerField" type="hidden" value="1" />
       <div className="flex flex-wrap gap-6">
         <HrCheckbox
           defaultChecked={values?.taxResident ?? true}
@@ -65,6 +80,12 @@ export function MyStatutoryFields({
           id="isDisabled"
           label="Registered disabled (OKU) – RM7,000 tax relief"
           name="isDisabled"
+        />
+        <HrCheckbox
+          defaultChecked={values?.firstScheduleManualWorker ?? false}
+          id="firstScheduleManualWorker"
+          label="First Schedule manual worker (OT and termination benefits above RM4,000)"
+          name="firstScheduleManualWorker"
         />
       </div>
     </div>

@@ -39,6 +39,9 @@ export const EMPLOYEE_API_FIELDS = [
   "epfNumber",
   "socsoNumber",
   "taxNumber",
+  "citizenship",
+  "contractEndDate",
+  "firstScheduleManualWorker",
   "sendActivationEmail",
 ] as const;
 

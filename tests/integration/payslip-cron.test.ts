@@ -92,4 +92,26 @@ describe("generatePayslipPdf", () => {
     expect(pdfStr).toContain("(Unpaid Leave)");
     expect(pdfStr).toContain("RM 161.65");
   });
+
+  it("prints Malaysian wage-period dates", () => {
+    const pdfStr = new TextDecoder().decode(
+      generatePayslipPdf({
+        employeeName: "Aisyah Rahman",
+        employeeNumber: "MY-001",
+        periodLabel: "December 2026",
+        wagePeriodStart: "2026-12-01",
+        wagePeriodEnd: "2026-12-31",
+        grossPay: 5000,
+        netPay: 4200,
+        epfEmployee: 550,
+        epfEmployer: 650,
+        socsoEmployee: 24,
+        socsoEmployer: 85,
+        eisEmployee: 7.9,
+        eisEmployer: 7.9,
+        pcb: 150,
+      }),
+    );
+    expect(pdfStr).toContain("01/12/2026 - 31/12/2026");
+  });
 });

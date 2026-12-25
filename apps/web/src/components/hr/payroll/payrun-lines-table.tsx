@@ -222,6 +222,7 @@ function buildRowCells(item: PayrunLineItem, options: { editable: boolean; payru
           autoAmount={item.pcbAutoAmount}
           currentAmount={Number(item.pcb)}
           manualAmount={item.pcbManualAmount}
+          overrideReason={item.pcbOverrideReason}
           payrunId={options.payrunId}
           payrunItemId={item.id}
         />

@@ -119,6 +119,11 @@ const createBranchObjectSchema = z.object({
   name: z.string().min(1).max(200),
   /** Organization country. Decides which state list is accepted. Defaults to Malaysia. */
   country: organizationCountrySchema.default("MY"),
+  address: z
+    .string()
+    .max(300)
+    .optional()
+    .transform((value) => (value?.trim() ? value.trim() : null)),
   state: branchStateSchema,
   weekendMode: weekendModeSchema.default("sat_sun"),
   payrollCutoffDay: z.coerce.number().int().min(1).max(28).default(6),

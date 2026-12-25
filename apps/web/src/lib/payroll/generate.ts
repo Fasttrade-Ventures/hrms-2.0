@@ -136,7 +136,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
       `id, full_name, branch_id, join_date, last_working_date, status, pay_group_id,
        employee_profiles(basic_salary, hourly_rate, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, employment_basis, award_pack_id, award_classification_code, tax_free_threshold, study_loan, payg_scale),
        employee_compensation(pay_basis, basic_salary, hourly_rate, daily_rate, ot_hourly_rate, voluntary_epf_extra_rate, socso_category_override),
-       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
+       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount, pcb_manual_reason),
        employee_dependents(dependent_type, is_disabled, in_higher_education)`,
     )
     .eq("organization_id", organizationId)
@@ -197,6 +197,16 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
     country,
     overtimeHours,
   );
+  if (country === "MY") {
+    const { appendMalaysiaTerminationLines } = await import("@/lib/payroll/feeds/termination");
+    await appendMalaysiaTerminationLines({
+      organizationId,
+      periodStart: input.earningPeriodStart,
+      periodEnd: input.earningPeriodEnd,
+      employees: payInputs,
+      linesByEmployee,
+    });
+  }
 
   const awardLinesByEmployee =
     country === "AU"
@@ -354,6 +364,12 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
         employee_id: employee.id,
         branch_id: employee.branch_id,
         ...payrunItemPatchFromResult(result),
+        pcb_override_reason:
+          taxProfile &&
+          (taxProfile as { pcb_manual_amount?: unknown; pcb_manual_reason?: string | null }).pcb_manual_amount !=
+            null
+            ? ((taxProfile as { pcb_manual_reason?: string | null }).pcb_manual_reason ?? null)
+            : null,
       })
       .select("id")
       .single();

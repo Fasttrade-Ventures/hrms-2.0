@@ -46,6 +46,15 @@ describe("Malaysian statutory employee data", () => {
       dependents: [{ dependentType: "child", fullName: "Abu", isDisabled: true, inHigherEducation: true }],
     });
     expect(parsed.success).toBe(true);
+    expect(
+      createEmployeeSchema.safeParse({
+        fullName: "Ali",
+        email: "ali@example.com",
+        joinDate: "2026-01-01",
+        contractEndDate: "2028-06-30",
+        firstScheduleManualWorker: true,
+      }).success,
+    ).toBe(true);
     expect(createEmployeeSchema.safeParse({ fullName: "Ali", email: "ali@example.com", joinDate: "2026-01-01", citizenship: "alien" }).success).toBe(false);
   });
 

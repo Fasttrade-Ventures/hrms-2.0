@@ -55,6 +55,7 @@ describe("PCB action amount validation", () => {
       formData.set("employeeId", "employee-1");
       formData.set("pcbMode", "manual");
       formData.set("pcbManualAmount", amount);
+      formData.set("pcbManualReason", "TP1 adjustment");
 
       const result = await setEmployeePcbManualAmountAction({}, formData);
 
@@ -70,6 +71,7 @@ describe("PCB action amount validation", () => {
       formData.set("payrunItemId", "item-1");
       formData.set("pcbMode", "manual");
       formData.set("amount", amount);
+      formData.set("pcbManualReason", "TP1 adjustment");
 
       const result = await overridePayrunPcbAction({}, formData);
 

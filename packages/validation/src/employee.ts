@@ -144,6 +144,8 @@ export const createEmployeeSchema = z.object({
     .optional()
     .nullable(),
   lastWorkingDate: optionalDate,
+  contractEndDate: optionalDate,
+  firstScheduleManualWorker: z.boolean().optional(),
   voluntaryEpfExtraRate: z.coerce.number().min(0).max(100).optional(),
   profilePhotoPath: optionalText,
   removeProfilePhoto: z.boolean().optional(),

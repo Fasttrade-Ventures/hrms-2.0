@@ -144,6 +144,11 @@ export function parseEmployeeProfileFormData(
     passportNumber: isAu ? undefined : emptyToNull(formData.get("passportNumber")),
     passportCountry: isAu ? undefined : emptyToNull(formData.get("passportCountry")),
     lastWorkingDate: emptyToNull(formData.get("lastWorkingDate")),
+    contractEndDate: isAu ? undefined : emptyToNull(formData.get("contractEndDate")),
+    firstScheduleManualWorker:
+      isAu || !formData.has("firstScheduleManualWorkerField")
+        ? undefined
+        : readCheckbox(formData, "firstScheduleManualWorker"),
     voluntaryEpfExtraRate: isAu
       ? undefined
       : String(formData.get("voluntaryEpfExtraRate") ?? "").trim() || undefined,

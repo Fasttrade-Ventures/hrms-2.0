@@ -63,6 +63,7 @@ export async function updateEmployeeFullProfile(
       annual_leave_carry_forward: input.annualLeaveCarryForward ?? 0,
       join_date: input.joinDate,
       last_working_date: input.lastWorkingDate ?? null,
+      contract_end_date: input.contractEndDate ?? null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", employeeId)
@@ -127,6 +128,9 @@ export async function updateEmployeeFullProfile(
       ...(input.passportNumber !== undefined ? { passport_number: input.passportNumber } : {}),
       ...(input.passportCountry !== undefined
         ? { passport_country: input.passportCountry?.toUpperCase() ?? null }
+        : {}),
+      ...(input.firstScheduleManualWorker !== undefined
+        ? { first_schedule_manual_worker: input.firstScheduleManualWorker }
         : {}),
       profile_photo_path: input.profilePhotoPath ?? null,
       employment_basis: input.employmentBasis ?? null,

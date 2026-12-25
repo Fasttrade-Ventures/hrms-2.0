@@ -30,6 +30,7 @@ type PrecheckRow = {
         passport_number?: string | null;
       }>
     | null;
+  contract_end_date?: string | null;
 };
 
 /** Pure check so it can be unit-tested: what a Malaysian payrun needs to compute EPF, SOCSO, EIS and PCB. */
@@ -38,6 +39,7 @@ export function statutoryGapsFor(profile: {
   citizenship: string | null;
   ic_number: string | null;
   passport_number?: string | null;
+  contract_end_date?: string | null;
 } | null): string[] {
   const missing: string[] = [];
   if (!profile?.date_of_birth) missing.push("Date of birth (EPF age rates, SOCSO category, EIS age limit)");
@@ -46,7 +48,17 @@ export function statutoryGapsFor(profile: {
   if (!identity?.trim() && !profile?.ic_number?.trim()) {
     missing.push("IC / passport number (KWSP, PERKESO, LHDN files)");
   }
+  if (profile?.date_of_birth && isOverSixty(profile.date_of_birth) && !profile.contract_end_date) {
+    missing.push("Contract end / retirement date (CP8D field 6 for staff over 60)");
+  }
   return missing;
+}
+
+function isOverSixty(dateOfBirth: string, asOf = new Date()): boolean {
+  const [year, month, day] = dateOfBirth.slice(0, 10).split("-").map(Number);
+  if (!year || !month || !day) return false;
+  const cutoff = new Date(Date.UTC(asOf.getUTCFullYear() - 60, asOf.getUTCMonth(), asOf.getUTCDate()));
+  return Date.UTC(year, month - 1, day) <= cutoff.getTime();
 }
 
 /** Active employees of a Malaysian organisation whose statutory data is incomplete. */
@@ -58,7 +70,7 @@ export async function listStatutoryDataGaps(): Promise<StatutoryDataGap[]> {
 
   const { data, error } = await supabase
     .from("employees")
-    .select("id, employee_number, full_name, employee_profiles(date_of_birth, citizenship, ic_number, passport_number)")
+    .select("id, employee_number, full_name, contract_end_date, employee_profiles(date_of_birth, citizenship, ic_number, passport_number)")
     .eq("organization_id", organizationId)
     .eq("status", "active")
     .order("full_name");
@@ -68,7 +80,11 @@ export async function listStatutoryDataGaps(): Promise<StatutoryDataGap[]> {
     const profile = Array.isArray(row.employee_profiles)
       ? (row.employee_profiles[0] ?? null)
       : row.employee_profiles;
-    const missing = statutoryGapsFor(profile);
+    const missing = statutoryGapsFor(
+      profile
+        ? { ...profile, contract_end_date: row.contract_end_date ?? null }
+        : { date_of_birth: null, citizenship: null, ic_number: null, contract_end_date: row.contract_end_date ?? null },
+    );
     return missing.length
       ? [{ employeeId: row.id, employeeNumber: row.employee_number, fullName: row.full_name, missing }]
       : [];

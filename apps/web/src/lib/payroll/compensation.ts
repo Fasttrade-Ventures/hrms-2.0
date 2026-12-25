@@ -48,6 +48,7 @@ export type EmployeeTaxProfile = {
   ytdPcb: number;
   openingBalance: boolean;
   pcbManualAmount: number | null;
+  pcbManualReason: string | null;
 };
 
 export async function listAllowanceComponents(): Promise<AllowanceComponentOption[]> {
@@ -298,7 +299,7 @@ export async function getEmployeeTaxProfile(
     .from("employees")
     .select(
       `employee_profiles(marital_status),
-       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
+       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount, pcb_manual_reason),
        employee_dependents(dependent_type, is_working)`,
     )
     .eq("organization_id", organizationId)
@@ -343,6 +344,7 @@ export async function getEmployeeTaxProfile(
       tax?.pcb_manual_amount === null || tax?.pcb_manual_amount === undefined
         ? null
         : Number(tax.pcb_manual_amount),
+    pcbManualReason: (tax as { pcb_manual_reason?: string | null } | null)?.pcb_manual_reason ?? null,
   };
 }
 
@@ -410,11 +412,16 @@ export async function setEmployeePcbManualAmount(
   employeeId: string,
   amount: number | null,
   userId: string,
+  reason?: string | null,
 ): Promise<void> {
   await requireRoleOrPermission(["hr_administrator"], ["payroll_processor"]);
   const organizationId = await requireOrganizationId();
   if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
     throw new Error("PCB amount must be zero or greater.");
+  }
+  const trimmedReason = reason?.trim() ?? "";
+  if (amount !== null && trimmedReason.length < 3) {
+    throw new Error("Enter a reason for the manual PCB override.");
   }
   const supabase = await createClient();
   await ensureEmployeeTaxProfileRow(employeeId, organizationId);
@@ -422,6 +429,7 @@ export async function setEmployeePcbManualAmount(
     .from("employee_tax_profiles")
     .update({
       pcb_manual_amount: amount,
+      pcb_manual_reason: amount === null ? null : trimmedReason,
       pcb_manual_updated_at: new Date().toISOString(),
       pcb_manual_updated_by: userId,
       updated_at: new Date().toISOString(),
@@ -429,6 +437,16 @@ export async function setEmployeePcbManualAmount(
     .eq("employee_id", employeeId)
     .eq("organization_id", organizationId);
   if (error) throw new Error(error.message);
+
+  const { logAuditEvent } = await import("@/lib/audit/log-event");
+  await logAuditEvent({
+    organizationId,
+    actorUserId: userId,
+    action: amount === null ? "payroll.pcb_override_cleared" : "payroll.pcb_override_set",
+    resourceType: "employee",
+    resourceId: employeeId,
+    metadata: { amount, reason: amount === null ? null : trimmedReason },
+  });
 }
 
 export async function setYtdOpeningBalance(

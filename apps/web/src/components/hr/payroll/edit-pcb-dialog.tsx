@@ -23,6 +23,7 @@ export function EditPcbDialog({
   currentAmount,
   autoAmount,
   manualAmount,
+  overrideReason,
 }: {
   payrunId?: string;
   payrunItemId: string;
@@ -30,6 +31,7 @@ export function EditPcbDialog({
   /** LHDN auto PCB for this period (shown even when a manual override is active). */
   autoAmount: number | null;
   manualAmount: number | null;
+  overrideReason?: string | null;
 }) {
   const [state, action, pending] = useActionState(overridePayrunPcbAction, initialState);
   const [saved, setSaved] = useState(false);
@@ -72,6 +74,11 @@ export function EditPcbDialog({
                 Auto {formatRm(resolvedAuto)}
               </p>
             ) : null}
+            {overrideReason ? (
+              <p className="truncate text-muted-foreground" title={overrideReason}>
+                {overrideReason}
+              </p>
+            ) : null}
           </>
         )}
       </div>
@@ -96,6 +103,16 @@ export function EditPcbDialog({
             required
             step="0.01"
             type="number"
+          />
+        ) : null}
+        {pcbMode === "manual" ? (
+          <Input
+            aria-label="PCB override reason"
+            className="h-8 min-w-[8rem] flex-1 rounded-md bg-background px-2 text-xs"
+            defaultValue={overrideReason ?? ""}
+            name="pcbManualReason"
+            placeholder="Reason"
+            required
           />
         ) : null}
         <Button

@@ -38,6 +38,7 @@ export default async function Page({
       />
       <OrganizationLetterheadSection letterheadFileId={letterheadFileId} />
       <OrganizationLetterContactsSection
+        companyAddress={contacts.companyAddress}
         companyEmail={contacts.companyEmail}
         companyPhone={contacts.companyPhone}
       />

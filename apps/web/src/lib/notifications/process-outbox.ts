@@ -128,8 +128,11 @@ export async function processNotificationOutbox(
             payg_withholding,
             super_guarantee,
             organization_id,
+            branch_id,
             payroll_payruns (
-              pay_date
+              pay_date,
+              earning_period_start,
+              earning_period_end
             ),
             employees (
               full_name,
@@ -153,7 +156,7 @@ export async function processNotificationOutbox(
             itemOrganizationId
               ? admin
                   .from("organizations")
-                  .select("name, country, abn")
+                  .select("name, country, abn, company_address")
                   .eq("id", itemOrganizationId)
                   .maybeSingle()
               : Promise.resolve({ data: null }),
@@ -185,10 +188,31 @@ export async function processNotificationOutbox(
             .filter((row) => !PDF_FIXED_DEDUCTION_CODES.has(row.code))
             .map((row) => ({ label: row.name, amount: row.amount }));
 
+          const { payslipEmployerDetails } = await import("@/lib/payroll/payslip-employer");
+          const branchId = (item as { branch_id?: string | null }).branch_id;
+          const { data: branch } = branchId
+            ? await admin
+                .from("branches")
+                .select(
+                  "address, epf_employer_number, socso_employer_code, lhdn_employer_number, hrdf_registration_number",
+                )
+                .eq("id", branchId)
+                .maybeSingle()
+            : { data: null };
+          const employer = payslipEmployerDetails(itemOrganization, branch);
+          const isMy = itemOrganization?.country !== "AU";
+
           const pdfBuffer = generatePayslipPdf({
             companyName: itemOrganization?.name ?? undefined,
+            companyAddress: employer.companyAddress,
             abn: itemOrganization?.abn ?? null,
             payDate: payrun?.pay_date ?? null,
+            wagePeriodStart: payrun?.earning_period_start ?? null,
+            wagePeriodEnd: payrun?.earning_period_end ?? null,
+            employerEpfNumber: isMy ? employer.employerEpfNumber : null,
+            employerSocsoCode: isMy ? employer.employerSocsoCode : null,
+            employerLhdnNumber: isMy ? employer.employerLhdnNumber : null,
+            employerHrdfNumber: isMy ? employer.employerHrdfNumber : null,
             country: itemOrganization?.country === "AU" ? "AU" : "MY",
             employeeName,
             employeeNumber,
