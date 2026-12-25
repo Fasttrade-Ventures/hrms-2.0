@@ -9,6 +9,8 @@ import {
   eisEmployee,
   eisEmployer,
   hrdfLevy,
+  hrdfLevyIssues,
+  hrdfRequiredRate,
   isEisCovered,
   isLindungCovered,
   lindungEmployeeContribution,
@@ -76,5 +78,28 @@ describe("malaysia statutory", () => {
   it("HRDF levy is charged on Malaysian employees only, to the sen", () => {
     expect(hrdfLevy(money(3333.33), 0.01, "citizen").toNumber()).toBe(33.33);
     expect(hrdfLevy(money(3000), 0.01, "foreign").toNumber()).toBe(0);
+  });
+});
+
+describe("HRD Corp levy rate by Malaysian headcount", () => {
+  it("requires 1% from 10 employees and 0.5% from 5 to 9", () => {
+    expect(hrdfRequiredRate(4)).toBeNull();
+    expect(hrdfRequiredRate(5)).toBe(0.005);
+    expect(hrdfRequiredRate(9)).toBe(0.005);
+    expect(hrdfRequiredRate(10)).toBe(0.01);
+  });
+
+  it("reports branches with the levy off or below the required rate", () => {
+    const branches = [
+      { name: "HQ", hrdfEnabled: true, hrdfRate: 0.01 },
+      { name: "Penang", hrdfEnabled: false, hrdfRate: 0.01 },
+      { name: "Johor", hrdfEnabled: true, hrdfRate: 0.005 },
+    ];
+    expect(hrdfLevyIssues(12, branches)).toEqual([
+      "Penang: HRD Corp levy is off, but 12 Malaysian employees require 1%.",
+      "Johor: HRD Corp levy is 0.5%, below the 1% required for 12 Malaysian employees.",
+    ]);
+    expect(hrdfLevyIssues(6, branches)).toEqual(["Penang: HRD Corp levy is off, but 6 Malaysian employees require 0.5%."]);
+    expect(hrdfLevyIssues(3, branches)).toEqual([]);
   });
 });

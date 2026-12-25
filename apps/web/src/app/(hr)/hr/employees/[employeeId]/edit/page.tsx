@@ -100,6 +100,7 @@ export default async function EditEmployeePage({
         country={payroll.country}
         currency={payroll.currency}
         employeeId={employee.id}
+        service={{ joinDate: employee.joinDate, lastWorkingDate: employee.lastWorkingDate }}
         taxProfile={payroll.taxProfile}
       />
     </div>

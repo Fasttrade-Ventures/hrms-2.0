@@ -206,3 +206,32 @@ export function hrdfLevy(levyWage: Money, rate: number, citizenship: Citizenship
   return levyWage.mul(rate).toDecimalPlaces(2);
 }
 
+/**
+ * PSMB Act 2001 (First Schedule, as extended from 1 March 2021): employers with 10 or more Malaysian
+ * employees pay 1%, those with 5 to 9 pay 0.5%. Below 5 registration is voluntary (null).
+ */
+export function hrdfRequiredRate(malaysianHeadcount: number): number | null {
+  if (malaysianHeadcount >= 10) return 0.01;
+  if (malaysianHeadcount >= 5) return 0.005;
+  return null;
+}
+
+/** Branch HRD Corp settings that fall short of the rate the Malaysian headcount requires. */
+export function hrdfLevyIssues(
+  malaysianHeadcount: number,
+  branches: Array<{ name: string; hrdfEnabled: boolean; hrdfRate: number }>,
+): string[] {
+  const required = hrdfRequiredRate(malaysianHeadcount);
+  if (required === null) return [];
+  const percent = `${required * 100}%`;
+  return branches.flatMap((branch) => {
+    if (!branch.hrdfEnabled) {
+      return [`${branch.name}: HRD Corp levy is off, but ${malaysianHeadcount} Malaysian employees require ${percent}.`];
+    }
+    if (branch.hrdfRate + 1e-9 < required) {
+      return [`${branch.name}: HRD Corp levy is ${branch.hrdfRate * 100}%, below the ${percent} required for ${malaysianHeadcount} Malaysian employees.`];
+    }
+    return [];
+  });
+}
+

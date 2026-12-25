@@ -166,3 +166,74 @@ export function eaTerminationBenefitAmount(input: {
     .mul(input.yearsOfService)
     .toDecimalPlaces(2);
 }
+
+export type EaTerminationBenefit = {
+  /** At least 12 months of continuous service (Regulation 3). */
+  eligible: boolean;
+  /** Service rounded to the nearest month (Regulation 6(2) pro-rates incomplete years by month). */
+  monthsOfService: number;
+  daysPerYear: number;
+  ordinaryRateOfPay: Money;
+  amount: Money;
+  noticeWeeks: number;
+};
+
+function monthsBetween(start: string, end: string): { completed: number; nearest: number } {
+  const [sy, sm, sd] = start.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const [ey, em, ed] = end.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const completed = Math.max(0, (ey - sy) * 12 + (em - sm) - (ed < sd ? 1 : 0));
+  const anchor = new Date(Date.UTC(sy, sm - 1 + completed, sd));
+  const leftoverDays = (Date.UTC(ey, em - 1, ed) - anchor.getTime()) / 86_400_000;
+  return { completed, nearest: completed + (leftoverDays >= 15 ? 1 : 0) };
+}
+
+/**
+ * Minimum termination/lay-off benefit for an Employment Act employee whose contract the employer ends:
+ * ordinary rate of pay x 10/15/20 days per year of service (by completed years), incomplete years by month.
+ */
+export function eaTerminationBenefit(input: {
+  joinDate: string;
+  terminationDate: string;
+  monthlyBasic: Money;
+  payBasis?: string;
+  dailyRate?: Money | null;
+  hourlyRate?: Money | null;
+  normalHoursPerDay?: number;
+}): EaTerminationBenefit {
+  const { completed, nearest } = monthsBetween(input.joinDate, input.terminationDate);
+  const ordinaryRateOfPay = (
+    input.payBasis === "daily" && input.dailyRate
+      ? input.dailyRate
+      : input.payBasis === "hourly" && input.hourlyRate
+        ? input.hourlyRate.mul(input.normalHoursPerDay ?? 8)
+        : input.monthlyBasic.div(26)
+  ).toDecimalPlaces(2);
+  const completedYears = Math.floor(completed / 12);
+  const daysPerYear = eaTerminationBenefitDaysPerYear(completedYears);
+  const eligible = completed >= 12;
+  return {
+    eligible,
+    monthsOfService: nearest,
+    daysPerYear,
+    ordinaryRateOfPay,
+    amount: eligible
+      ? ordinaryRateOfPay.mul(daysPerYear).mul(nearest).div(12).toDecimalPlaces(2)
+      : money(0),
+    noticeWeeks: eaNoticePeriodWeeks(completedYears),
+  };
+}
+
+/**
+ * The Employment Act 1955 covers Peninsular Malaysia and Labuan. Sabah and Sarawak have their own Labour
+ * Ordinances, so the EA checks in payroll and leave are only a guide there.
+ */
+export function eaJurisdictionNote(branchName: string, state: string | null | undefined): string | null {
+  const value = (state ?? "").toLowerCase();
+  if (value.includes("sabah")) {
+    return `${branchName} is in Sabah: the Sabah Labour Ordinance (Cap. 67) applies instead of the Employment Act 1955. Confirm overtime, leave, holiday and termination amounts against it.`;
+  }
+  if (value.includes("sarawak")) {
+    return `${branchName} is in Sarawak: the Sarawak Labour Ordinance (Cap. 76) applies instead of the Employment Act 1955. Confirm overtime, leave, holiday and termination amounts against it.`;
+  }
+  return null;
+}

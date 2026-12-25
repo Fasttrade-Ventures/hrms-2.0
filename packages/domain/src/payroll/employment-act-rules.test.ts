@@ -5,6 +5,8 @@ import {
   eaCheckPayrollCompliance,
   eaIncompleteMonthProration,
   eaNoticePeriodWeeks,
+  eaJurisdictionNote,
+  eaTerminationBenefit,
   eaTerminationBenefitAmount,
   eaTerminationBenefitDaysPerYear,
   eaUnpaidLeaveDeductionOrp,
@@ -60,5 +62,51 @@ describe("Employment Act 1955 payroll & termination rules", () => {
     expect(eaTerminationBenefitAmount({ monthlyBasic: money(2600), yearsOfService: 0.5 }).toNumber()).toBe(0);
     // 2600 / 26 = RM100 ORP; 3 yrs => 15 days/yr => 100 * 15 * 3 = RM4,500
     expect(eaTerminationBenefitAmount({ monthlyBasic: money(2600), yearsOfService: 3 }).toNumber()).toBe(4500);
+  });
+});
+
+describe("eaTerminationBenefit", () => {
+  const monthly = { monthlyBasic: money(2600) };
+
+  it("is not payable under 12 months of service", () => {
+    const result = eaTerminationBenefit({ ...monthly, joinDate: "2026-01-10", terminationDate: "2026-12-31" });
+    expect(result.eligible).toBe(false);
+    expect(result.amount.toNumber()).toBe(0);
+  });
+
+  it("pays 10 days a year under 2 years, pro-rated to the nearest month", () => {
+    const result = eaTerminationBenefit({ ...monthly, joinDate: "2025-01-01", terminationDate: "2026-07-20" });
+    expect(result.monthsOfService).toBe(19);
+    expect(result.daysPerYear).toBe(10);
+    expect(result.amount.toNumber()).toBe(1583.33);
+  });
+
+  it("pays 15 and 20 days a year from 2 and 5 completed years", () => {
+    expect(eaTerminationBenefit({ ...monthly, joinDate: "2023-06-01", terminationDate: "2026-06-01" }).amount.toNumber()).toBe(4500);
+    const senior = eaTerminationBenefit({ ...monthly, joinDate: "2019-06-01", terminationDate: "2026-06-01" });
+    expect(senior.daysPerYear).toBe(20);
+    expect(senior.amount.toNumber()).toBe(14000);
+    expect(senior.noticeWeeks).toBe(8);
+  });
+
+  it("uses the daily rate for daily-rated employees", () => {
+    const result = eaTerminationBenefit({
+      monthlyBasic: money(0),
+      payBasis: "daily",
+      dailyRate: money(80),
+      joinDate: "2024-01-01",
+      terminationDate: "2026-01-01",
+    });
+    expect(result.amount.toNumber()).toBe(2400);
+  });
+});
+
+describe("eaJurisdictionNote", () => {
+  it("flags Sabah and Sarawak branches only", () => {
+    expect(eaJurisdictionNote("KK", "Sabah")).toMatch(/Sabah Labour Ordinance \(Cap. 67\)/);
+    expect(eaJurisdictionNote("Kuching", "Sarawak")).toMatch(/Sarawak Labour Ordinance \(Cap. 76\)/);
+    expect(eaJurisdictionNote("HQ", "W.P. Kuala Lumpur")).toBeNull();
+    expect(eaJurisdictionNote("Labuan", "W.P. Labuan")).toBeNull();
+    expect(eaJurisdictionNote("HQ", null)).toBeNull();
   });
 });

@@ -5,21 +5,21 @@ import type { StatutoryDataGap } from "@/lib/payroll/statutory-precheck";
 
 export function StatutoryPrecheckCard({
   gaps,
-  holidayIssues = [],
+  notices = [],
 }: {
   gaps: StatutoryDataGap[];
-  holidayIssues?: string[];
+  notices?: string[];
 }) {
-  if (gaps.length === 0 && holidayIssues.length === 0) return null;
+  if (gaps.length === 0 && notices.length === 0) return null;
   return (
     <div className="space-y-4" data-testid="statutory-precheck">
-      {holidayIssues.length > 0 ? (
+      {notices.length > 0 ? (
         <PortalSectionCard
-          description="Public holidays drive rest-day and holiday overtime rates. Update the holiday calendar under Organisation."
-          title="Holiday calendar below the Employment Act minimum"
+          description="Organisation settings that fall short of the Employment Act or the HRD Corp levy rules. Fix them under Organisation."
+          title="Compliance checks"
         >
-          <ul className="list-disc space-y-1 pl-5 text-sm">
-            {holidayIssues.map((issue) => (
+          <ul className="list-disc space-y-1 pl-5 text-sm" data-testid="compliance-notices">
+            {notices.map((issue) => (
               <li key={issue}>{issue}</li>
             ))}
           </ul>

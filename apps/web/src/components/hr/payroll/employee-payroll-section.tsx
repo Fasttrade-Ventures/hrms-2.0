@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { EmployeeCompensationPanel } from "@/components/hr/employees/employee-compensation-panel";
 import { EmployeeTaxProfilePanel } from "@/components/hr/employees/employee-tax-profile-panel";
+import { TerminationBenefitPanel } from "@/components/hr/employees/termination-benefit-panel";
 import { cn } from "@/lib/utils";
 import type { DisplayCurrency } from "@/lib/money";
 import type {
@@ -14,7 +15,7 @@ import type {
 } from "@/lib/payroll/compensation";
 import { PortalSectionCard } from "@/components/portal/portal-section";
 
-type PayrollTab = "compensation" | "tax";
+type PayrollTab = "compensation" | "tax" | "termination";
 
 export function EmployeePayrollSection({
   employeeId,
@@ -22,9 +23,11 @@ export function EmployeePayrollSection({
   allowances,
   allowanceComponents,
   taxProfile,
+  service,
   country = "MY",
   currency = "MYR",
 }: {
+  service?: { joinDate: string | null; lastWorkingDate: string | null };
   country?: "MY" | "AU";
   currency?: DisplayCurrency;
   employeeId: string;
@@ -38,7 +41,12 @@ export function EmployeePayrollSection({
   const isMy = country === "MY";
   const tabs: Array<{ id: PayrollTab; label: string }> = [
     { id: "compensation", label: "Compensation" },
-    ...(isMy ? [{ id: "tax" as const, label: "Tax (TP1/TP3)" }] : []),
+    ...(isMy
+      ? [
+          { id: "tax" as const, label: "Tax (TP1/TP3)" },
+          { id: "termination" as const, label: "Termination benefit" },
+        ]
+      : []),
   ];
 
   return (
@@ -77,6 +85,12 @@ export function EmployeePayrollSection({
             country={country}
             currency={currency}
             employeeId={employeeId}
+          />
+        ) : tab === "termination" ? (
+          <TerminationBenefitPanel
+            compensation={compensation}
+            joinDate={service?.joinDate ?? null}
+            lastWorkingDate={service?.lastWorkingDate ?? null}
           />
         ) : (
           <EmployeeTaxProfilePanel employeeId={employeeId} taxProfile={taxProfile} />

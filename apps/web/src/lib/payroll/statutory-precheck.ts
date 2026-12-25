@@ -1,4 +1,4 @@
-import { eaPublicHolidayIssues } from "@hrms/domain";
+import { eaJurisdictionNote, eaPublicHolidayIssues, hrdfLevyIssues } from "@hrms/domain";
 
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
@@ -89,4 +89,43 @@ export async function listPublicHolidayIssues(year: number): Promise<string[]> {
       .map((holiday) => ({ holidayDate: String(holiday.holiday_date), name: String(holiday.name ?? "") }));
     return eaPublicHolidayIssues(calendar, year).map((issue) => `${branch.name}: ${issue}`);
   });
+}
+
+/**
+ * HRD Corp levy settings below the rate required by the organisation's Malaysian headcount, and
+ * Sabah/Sarawak branches where the Labour Ordinances apply instead of the Employment Act.
+ */
+export async function listHrdfIssues(): Promise<string[]> {
+  await requireRole("hr_administrator");
+  const organizationId = await requireOrganizationId();
+  const supabase = await createClient();
+  if ((await loadOrganizationCountry(supabase, organizationId)) !== "MY") return [];
+
+  const [{ data: employees, error }, { data: branches }] = await Promise.all([
+    supabase
+      .from("employees")
+      .select("id, employee_profiles(citizenship)")
+      .eq("organization_id", organizationId)
+      .eq("status", "active"),
+    supabase.from("branches").select("name, state, hrdf_enabled, hrdf_rate").eq("organization_id", organizationId),
+  ]);
+  if (error) throw new Error(error.message);
+
+  const malaysians = (employees ?? []).filter((row) => {
+    const profile = Array.isArray(row.employee_profiles) ? row.employee_profiles[0] : row.employee_profiles;
+    return profile?.citizenship !== "foreign";
+  }).length;
+  const levyIssues = hrdfLevyIssues(
+    malaysians,
+    (branches ?? []).map((branch) => ({
+      name: String(branch.name),
+      hrdfEnabled: Boolean(branch.hrdf_enabled),
+      hrdfRate: Number(branch.hrdf_rate ?? 0.01),
+    })),
+  );
+  const jurisdictionNotes = (branches ?? []).flatMap((branch) => {
+    const note = eaJurisdictionNote(String(branch.name), branch.state as string | null);
+    return note ? [note] : [];
+  });
+  return [...levyIssues, ...jurisdictionNotes];
 }
