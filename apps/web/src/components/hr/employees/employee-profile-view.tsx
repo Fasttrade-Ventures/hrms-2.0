@@ -1,5 +1,8 @@
 import type { ReactNode } from "react";
 
+import { daysToHours } from "@hrms/domain";
+
+import { PAYG_SCALE_OPTIONS } from "@/components/hr/employees/au-employee-fields";
 import { MaskedSecret } from "@/components/hr/employees/masked-secret";
 import { PortalAvatar } from "@/components/portal/portal-primitives";
 import { Badge } from "@/components/ui/badge";
@@ -83,12 +86,16 @@ export function EmployeeProfileView({
   employee,
   country = "MY",
   currency = "MYR",
+  standardDayHours = 7.6,
 }: {
   employee: EmployeeDetail;
   country?: "MY" | "AU";
   currency?: DisplayCurrency;
+  standardDayHours?: number;
 }) {
   const isAu = country === "AU";
+  const leaveAmount = (days: number) =>
+    isAu ? `${daysToHours(days, standardDayHours)} hours` : `${days} days`;
   const assignment =
     [employee.branchName, employee.departmentName].filter(Boolean).join(" · ") || "Unassigned";
   const spouse = employee.dependents.find((item) => item.dependentType === "spouse");
@@ -142,7 +149,7 @@ export function EmployeeProfileView({
             <ProfileStat label="Tenure" value={tenureLabel(employee.joinDate)} />
             <ProfileStat
               label="Annual leave"
-              value={`${employee.annualLeaveEntitlement} days`}
+              value={leaveAmount(employee.annualLeaveEntitlement)}
             />
             <ProfileStat
               label="Employment"
@@ -173,11 +180,11 @@ export function EmployeeProfileView({
             />
             <ProfileField
               label="AL entitlement"
-              value={`${employee.annualLeaveEntitlement} days`}
+              value={leaveAmount(employee.annualLeaveEntitlement)}
             />
             <ProfileField
               label="Carry forward"
-              value={`${employee.annualLeaveCarryForward} days`}
+              value={leaveAmount(employee.annualLeaveCarryForward)}
             />
           </div>
         </ProfileSection>
@@ -288,6 +295,13 @@ export function EmployeeProfileView({
                   value={yesNo(employee.profile.taxFreeThreshold)}
                 />
                 <ProfileField label="Study loan" value={yesNo(employee.profile.studyLoan)} />
+                <ProfileField
+                  label="PAYG withholding scale"
+                  value={
+                    PAYG_SCALE_OPTIONS.find((option) => option.value === employee.profile.paygScale)
+                      ?.label ?? "—"
+                  }
+                />
               </>
             ) : (
               <>

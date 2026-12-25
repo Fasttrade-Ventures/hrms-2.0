@@ -84,6 +84,43 @@ export async function seedBundledAwardPacks(
 }
 
 /**
+ * Provisioning seeds the Malaysian leave catalog before a company switches to Australia.
+ * Drops those types unless a leave request already uses one.
+ */
+export async function removeUnusedMalaysianLeaveTypes(
+  admin: SupabaseClient,
+  organizationId: string,
+): Promise<number> {
+  const { data: types, error } = await admin
+    .from("leave_types")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .is("code", null)
+    .in(
+      "name",
+      LEAVE_TYPES.map((type) => type.name),
+    );
+  if (error) throw new Error(`leave_types: ${error.message}`);
+  let removed = 0;
+  for (const type of types ?? []) {
+    const { count, error: countError } = await admin
+      .from("leave_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("leave_type_id", type.id);
+    if (countError) throw new Error(`leave_requests: ${countError.message}`);
+    if (count) continue;
+    const { error: deleteError } = await admin
+      .from("leave_types")
+      .delete()
+      .eq("id", type.id)
+      .eq("organization_id", organizationId);
+    if (deleteError) throw new Error(`leave_types: ${deleteError.message}`);
+    removed += 1;
+  }
+  return removed;
+}
+
+/**
  * Idempotent leave / claim / payroll catalog seed for a single organization.
  * Safe to call on provision and from CLI seed scripts.
  */
@@ -154,6 +191,7 @@ export async function seedOrgCatalogs(
     payrollComponents = missingComponents.length;
   }
 
+  if (country === "AU") await removeUnusedMalaysianLeaveTypes(admin, organizationId);
   const awardPacks = country === "AU" ? await seedBundledAwardPacks(admin, organizationId) : 0;
 
   return { leaveTypes, claimTypes, payrollComponents, awardPacks };

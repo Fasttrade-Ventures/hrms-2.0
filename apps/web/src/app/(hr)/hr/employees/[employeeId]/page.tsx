@@ -9,12 +9,15 @@ import { DeleteEmployeeButton } from "@/components/hr/employees/delete-employee-
 import { EmployeeProfileView } from "@/components/hr/employees/employee-profile-view";
 import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
+import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
 import { getEmployeeDetail, listActiveEmployeesForSelect } from "@/lib/employees/queries";
 import { listDocumentFolders } from "@/lib/hr/document-folders";
 import { listEmployeeDocumentsForProfile, listRequiredDocuments } from "@/lib/hr/documents";
 import { listActiveAssignmentsForEmployee } from "@/lib/assets/queries";
+import { loadLeaveUnits } from "@/lib/leave/units";
 import { getEmployeePayrollSectionData } from "@/lib/payroll/employee-payroll-section-data";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function ViewEmployeePage({
   params,
@@ -37,7 +40,12 @@ export default async function ViewEmployeePage({
     notFound();
   }
 
-  const payroll = await getEmployeePayrollSectionData(employee);
+  const [payroll, units] = await Promise.all([
+    getEmployeePayrollSectionData(employee),
+    Promise.all([createClient(), requireOrganizationId()]).then(([client, organizationId]) =>
+      loadLeaveUnits(client, organizationId),
+    ),
+  ]);
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
@@ -58,7 +66,12 @@ export default async function ViewEmployeePage({
         title={employee.fullName}
       />
 
-      <EmployeeProfileView country={payroll.country} currency={payroll.currency} employee={employee} />
+      <EmployeeProfileView
+        country={payroll.country}
+        currency={payroll.currency}
+        employee={employee}
+        standardDayHours={units.standardDayHours}
+      />
 
       <EmployeeChecklistPanel employeeId={employee.id} />
       <SpecialistAccessPanel employeeId={employee.id} />

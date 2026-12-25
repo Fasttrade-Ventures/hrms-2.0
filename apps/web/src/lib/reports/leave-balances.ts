@@ -18,7 +18,9 @@ export async function listLeaveBalanceRows(filters: ReportFilters): Promise<{
   const employees = await listReportEmployees(filters);
   const employeeIds = employees.map((employee) => employee.id);
 
-  const yearStart = `${filters.asOf.slice(0, 4)}-01-01`;
+  const year = filters.asOf.slice(0, 4);
+  const yearStart = `${year}-01-01`;
+  const yearEnd = `${year}-12-31`;
 
   const [typesRes, requestsRes, units] = await Promise.all([
     supabase
@@ -34,7 +36,7 @@ export async function listLeaveBalanceRows(filters: ReportFilters): Promise<{
           .in("employee_id", employeeIds)
           .in("status", ["pending", "approved"])
           .gte("start_date", yearStart)
-          .lte("start_date", filters.asOf)
+          .lte("start_date", yearEnd)
       : Promise.resolve({ data: [], error: null }),
     loadLeaveUnits(supabase, organizationId),
   ]);

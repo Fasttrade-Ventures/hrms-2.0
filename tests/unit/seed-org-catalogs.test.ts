@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { seedOrgCatalogs } from "../../apps/web/src/lib/platform/seed-org-catalogs";
+import {
+  removeUnusedMalaysianLeaveTypes,
+  seedOrgCatalogs,
+} from "../../apps/web/src/lib/platform/seed-org-catalogs";
 
 function createAdminMock() {
   const inserts: Array<{ table: string; payload: unknown }> = [];
@@ -12,6 +15,8 @@ function createAdminMock() {
       const chain = () => builder;
       builder.select = vi.fn(chain);
       builder.eq = vi.fn(chain);
+      builder.is = vi.fn(chain);
+      builder.in = vi.fn(chain);
       builder.upsert = vi.fn((payload: unknown) => {
         upserts.push({ table, payload });
         return Promise.resolve({ error: null });
@@ -107,5 +112,41 @@ describe("seedOrgCatalogs", () => {
     const my = createAdminMock();
     await expect(seedOrgCatalogs(my.client as never, "org-1")).resolves.toMatchObject({ awardPacks: 0 });
     expect(my.upserts.some((row) => row.table === "award_packs")).toBe(false);
+  });
+
+  it("drops Malaysian leave types that no leave request uses", async () => {
+    const deleted: string[] = [];
+    const client = {
+      from(table: string) {
+        const filters: Record<string, unknown> = {};
+        const builder: Record<string, unknown> = {};
+        const chain = () => builder;
+        builder.select = vi.fn(chain);
+        builder.is = vi.fn(chain);
+        builder.in = vi.fn(chain);
+        builder.delete = vi.fn(() => {
+          filters.delete = true;
+          return builder;
+        });
+        builder.eq = vi.fn((column: string, value: unknown) => {
+          filters[column] = value;
+          return builder;
+        });
+        builder.then = (resolve: (value: unknown) => void) => {
+          if (table === "leave_types" && filters.delete) {
+            deleted.push(filters.id as string);
+            resolve({ error: null });
+          } else if (table === "leave_types") {
+            resolve({ data: [{ id: "annual" }, { id: "medical" }], error: null });
+          } else {
+            resolve({ count: filters.leave_type_id === "annual" ? 2 : 0, error: null });
+          }
+        };
+        return builder;
+      },
+    };
+
+    await expect(removeUnusedMalaysianLeaveTypes(client as never, "org-1")).resolves.toBe(1);
+    expect(deleted).toEqual(["medical"]);
   });
 });

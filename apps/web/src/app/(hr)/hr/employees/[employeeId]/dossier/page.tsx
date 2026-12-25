@@ -4,8 +4,12 @@ import { EmployeeProfileView } from "@/components/hr/employees/employee-profile-
 import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { Button } from "@/components/ui/button";
+import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
 import { getEmployeeDossier } from "@/lib/employees/dossier";
+import { loadLeaveUnits } from "@/lib/leave/units";
+import { currencyOrDefault } from "@/lib/money";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function EmployeeDossierPage({
   params,
@@ -15,7 +19,12 @@ export default async function EmployeeDossierPage({
   await requireRole("hr_administrator");
 
   const { employeeId } = await params;
-  const employee = await getEmployeeDossier(employeeId);
+  const [supabase, organizationId] = await Promise.all([createClient(), requireOrganizationId()]);
+  const [employee, units, { data: organization }] = await Promise.all([
+    getEmployeeDossier(employeeId),
+    loadLeaveUnits(supabase, organizationId),
+    supabase.from("organizations").select("currency").eq("id", organizationId).maybeSingle(),
+  ]);
 
   if (!employee) {
     notFound();
@@ -62,7 +71,12 @@ export default async function EmployeeDossierPage({
         title="Employee dossier"
       />
 
-      <EmployeeProfileView employee={employee} />
+      <EmployeeProfileView
+        country={units.country}
+        currency={currencyOrDefault(organization?.currency)}
+        employee={employee}
+        standardDayHours={units.standardDayHours}
+      />
     </div>
   );
 }

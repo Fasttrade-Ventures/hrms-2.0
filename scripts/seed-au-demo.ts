@@ -304,30 +304,7 @@ async function switchToAustralia(admin: SupabaseClient, organizationId: string) 
   );
 
   console.log("Catalogs", await seedOrgCatalogs(admin, organizationId, "AU"));
-  await removeUnusedMalaysianLeaveTypes(admin, organizationId);
   return headOffice.id as string;
-}
-
-/** provisionTenant seeds the Malaysian catalog; drop those types while nothing references them. */
-async function removeUnusedMalaysianLeaveTypes(admin: SupabaseClient, organizationId: string) {
-  const { data: types, error } = await admin
-    .from("leave_types")
-    .select("id, name")
-    .eq("organization_id", organizationId)
-    .is("code", null);
-  if (error) throw new Error(error.message);
-  for (const type of types ?? []) {
-    const { count, error: countError } = await admin
-      .from("leave_requests")
-      .select("id", { count: "exact", head: true })
-      .eq("leave_type_id", type.id);
-    if (countError) throw new Error(countError.message);
-    if (count) continue;
-    await check(
-      admin.from("leave_types").delete().eq("id", type.id).eq("organization_id", organizationId),
-      `leave_types ${type.name}`,
-    );
-  }
 }
 
 async function ensureDepartments(
@@ -786,7 +763,111 @@ async function seedRequests(
       },
     ].map((row) => ({ organization_id: organizationId, ...row })),
   );
+  await linkPendingApprovals(admin, organizationId);
   console.log("Leave, claims and overtime seeded");
+}
+
+type PendingSource = {
+  table: "leave_requests" | "claims" | "overtime_requests";
+  requestType: "leave" | "claim" | "overtime";
+  select: string;
+  payload: (row: Record<string, unknown>) => Record<string, unknown>;
+};
+
+const PENDING_SOURCES: PendingSource[] = [
+  {
+    table: "leave_requests",
+    requestType: "leave",
+    select: "id, employee_id, start_date, end_date, days, reason, leave_types(name)",
+    payload: (row) => ({
+      leaveTypeName: (row.leave_types as { name?: string } | null)?.name ?? "Leave",
+      startDate: row.start_date,
+      endDate: row.end_date,
+      days: row.days,
+      reason: row.reason ?? null,
+    }),
+  },
+  {
+    table: "claims",
+    requestType: "claim",
+    select: "id, employee_id, amount, receipt_date, claim_types(name)",
+    payload: (row) => ({
+      claimTypeName: (row.claim_types as { name?: string } | null)?.name ?? "Claim",
+      amount: Number(row.amount).toFixed(2),
+      receiptDate: row.receipt_date,
+      isMileage: false,
+    }),
+  },
+  {
+    table: "overtime_requests",
+    requestType: "overtime",
+    select: "id, employee_id, work_date, hours, rate_type, reason",
+    payload: (row) => ({
+      workDate: row.work_date,
+      hours: Number(row.hours),
+      rateType: row.rate_type,
+      reason: row.reason ?? null,
+    }),
+  },
+];
+
+/** The HR dashboard counts approval records, so seeded pending requests need one like the app creates. */
+async function linkPendingApprovals(admin: SupabaseClient, organizationId: string) {
+  for (const source of PENDING_SOURCES) {
+    const { data: rows, error } = await admin
+      .from(source.table)
+      .select(source.select)
+      .eq("organization_id", organizationId)
+      .eq("status", "pending")
+      .is("approval_request_id", null);
+    if (error) throw new Error(`${source.table}: ${error.message}`);
+    for (const row of (rows ?? []) as unknown as Record<string, unknown>[]) {
+      const employeeId = row.employee_id as string;
+      const { data: requester, error: requesterError } = await admin
+        .from("employees")
+        .select("manager_employee_id")
+        .eq("id", employeeId)
+        .eq("organization_id", organizationId)
+        .single();
+      if (requesterError) throw new Error(`employees: ${requesterError.message}`);
+      const { data: request, error: requestError } = await admin
+        .from("approval_requests")
+        .insert({
+          organization_id: organizationId,
+          request_type: source.requestType,
+          requester_employee_id: employeeId,
+          status: "pending",
+          payload: { ...source.payload(row), sourceTable: source.table, sourceId: row.id },
+          submitted_at: new Date().toISOString(),
+        })
+        .select("id")
+        .single();
+      if (requestError || !request)
+        throw new Error(`approval_requests: ${requestError?.message ?? "not created"}`);
+      await check(
+        admin.from("approval_steps").insert({
+          approval_request_id: request.id,
+          organization_id: organizationId,
+          step_order: 1,
+          step_label: "Line Manager",
+          approver_employee_id: requester.manager_employee_id,
+          status: "pending",
+          timeout_days: 3,
+          due_date: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+          escalation_action: "escalate_to_manager_of_manager",
+        }),
+        "approval_steps",
+      );
+      await check(
+        admin
+          .from(source.table)
+          .update({ approval_request_id: request.id })
+          .eq("id", row.id as string)
+          .eq("organization_id", organizationId),
+        source.table,
+      );
+    }
+  }
 }
 
 async function main() {
