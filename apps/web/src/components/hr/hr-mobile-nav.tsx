@@ -12,7 +12,7 @@ import { getHrMobileMoreItems, moduleForNavHref } from "@/lib/portal-nav";
 const tabs: Array<{ href: string; label: string; icon: PortalIconName }> = [
   { href: "/hr/dashboard", label: "Home", icon: "dashboard" },
   { href: "/hr/employees", label: "People", icon: "employees" },
-  { href: "/hr/leave", label: "Leave", icon: "leave" },
+  { href: "/hr/operations", label: "Queue", icon: "approvals" },
   { href: "/hr/payroll", label: "Pay", icon: "payroll" },
 ];
 
@@ -38,7 +38,7 @@ export function HrMobileNav({ enabledModules }: { enabledModules?: ModuleKey[] }
 
   return (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-primary)] bg-[var(--surface-card)] px-2 pt-2 pb-[calc(6px+env(safe-area-inset-bottom))] lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-primary)] bg-white/95 px-2 pt-2 pb-[calc(6px+env(safe-area-inset-bottom))] backdrop-blur lg:hidden">
         <ul className="grid grid-cols-5 gap-1">
           {visibleTabs.map((item) => {
             const active = isActive(pathname, item.href);
@@ -81,7 +81,13 @@ export function HrMobileNav({ enabledModules }: { enabledModules?: ModuleKey[] }
             onClick={() => setMenuOpen(false)}
             type="button"
           />
-          <div className="fixed inset-x-0 bottom-0 z-50 max-h-[70dvh] overflow-y-auto rounded-t-[var(--radius-xl)] border-t border-[var(--border-primary)] bg-[var(--surface-card)] px-4 pt-4 pb-[calc(76px+16px+env(safe-area-inset-bottom))] lg:hidden">
+          <div
+            aria-label="Menu"
+            aria-modal="true"
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[72dvh] overflow-y-auto rounded-t-3xl border-t border-[var(--border-primary)] bg-[var(--surface-card)] px-4 pt-3 pb-[calc(76px+16px+env(safe-area-inset-bottom))] shadow-[var(--shadow-elevated)] lg:hidden"
+            role="dialog"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-primary)]" />
             <div className="mb-4 flex items-center justify-between border-b border-[var(--border-primary)] pb-3">
               <span className="text-sm font-semibold text-[var(--foreground-primary)]">Menu</span>
               <button

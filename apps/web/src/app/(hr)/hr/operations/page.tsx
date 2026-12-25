@@ -1,3 +1,4 @@
+import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { HrOperationsView } from "@/components/hr/operations/hr-operations-view";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { listOrgApprovals } from "@/lib/hr/operations";
@@ -15,6 +16,7 @@ export default async function HrOperationsPage({
   return (
     <div className="space-y-6">
       <PortalPageHeader
+        actions={<HrLinkButton href="/hr/apply-behalf">+ Apply on behalf</HrLinkButton>}
         description="Review, action on behalf of managers, and track org-wide leave, claim, and attendance requests."
         title="HR operations"
       />

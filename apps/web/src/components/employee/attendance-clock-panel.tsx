@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Building2, ChevronRight, Loader2 } from "@/components/portal/product-icons";
 import { clockLabel, durationLabel, shiftTime } from "@/lib/employee/time-display";
 import { LocationPin } from "./attendance-history";
+import { AustraliaLandmarkSvg } from "./australia-landmark";
 import { Status, TimeDialog } from "./time-leave";
 
 import { employeeClockIn, employeeClockOut, type EmployeeActionState } from "@/app/(employee)/employee/actions";
@@ -22,11 +23,13 @@ export function AttendanceClockPanel({
   timeZone,
   shift,
   locationVerified,
+  country = "MY",
 }: EmployeeAttendanceContext & {
   today: TodayAttendance | null;
   requireSelfie?: boolean;
   timeZone: string;
   locationVerified: boolean;
+  country?: "MY" | "AU";
 }) {
   const [locationState, setLocationState] = useState<LocationState>("idle");
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -160,9 +163,18 @@ export function AttendanceClockPanel({
 
   return (
     <>
-      <section className="tl-card tl-clock">
+      <section className="tl-card tl-clock relative isolate overflow-hidden" data-country={country}>
+        {country === "AU" ? (
+          <>
+            <AustraliaLandmarkSvg />
+            <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-linear-to-r from-[#edf5ea] via-[#edf5ea]/88 via-48% to-transparent to-82%" />
+          </>
+        ) : null}
         <Status value={isClockedIn ? "clocked in" : today?.clockOutAt ? "clocked out" : "not clocked in"} />
-        <p className="mt-3 text-[42px] leading-tight font-semibold tracking-[-.055em] sm:text-[54px]">{time} <span className="text-xl tracking-tight sm:text-2xl">{period}</span></p>
+        <p className="mt-3 text-[42px] leading-[1.1] font-bold tracking-[-0.045em] text-[#142b1f] tabular-nums sm:text-[52px]">
+          {time && time !== "—" ? time : "--:--"}{" "}
+          {period ? <span className="text-xl font-semibold tracking-tight text-[#355540] sm:text-2xl">{period}</span> : null}
+        </p>
         <p className="mt-1 font-medium text-[#36553e]">{shift ? `Shift · ${shiftTime(shift.startTime)} – ${shiftTime(shift.endTime)}` : "No shift scheduled"}</p>
         <form className="mt-5 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-5" onSubmit={handleClockInSubmit}>
           {requireSelfie && !isClockedIn && (

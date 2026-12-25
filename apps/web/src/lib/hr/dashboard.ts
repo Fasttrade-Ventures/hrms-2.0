@@ -38,6 +38,10 @@ export type HrDashboardData = {
     presentPct: number;
     onLeavePct: number;
     absentPct: number;
+    presentCount: number;
+    onLeaveCount: number;
+    absentCount: number;
+    totalEmployees: number;
   };
   compliance: HrComplianceRow[];
   topbarSubtitle: string;
@@ -171,8 +175,10 @@ export async function getHrDashboardData(): Promise<HrDashboardData> {
 
   const onLeaveCount = new Set((leaveTodayRes.data ?? []).map((r) => r.employee_id)).size;
   const presentCount = attendanceRes.count ?? 0;
+  const totalEmployees = liveEmployees || activeEmployees;
+  const absentCount = Math.max(0, totalEmployees - presentCount - onLeaveCount);
   const hasWorkforceSignal = presentCount > 0 || onLeaveCount > 0;
-  const denom = Math.max(liveEmployees || activeEmployees, 1);
+  const denom = Math.max(totalEmployees, 1);
   const presentPct = hasWorkforceSignal ? Math.min(100, Math.round((presentCount / denom) * 100)) : 0;
   const onLeavePct = hasWorkforceSignal ? Math.min(100, Math.round((onLeaveCount / denom) * 100)) : 0;
   const absentPct = hasWorkforceSignal ? Math.max(0, 100 - presentPct - onLeavePct) : 0;
@@ -234,7 +240,15 @@ export async function getHrDashboardData(): Promise<HrDashboardData> {
     docsExpiring,
     estimatedPayout,
     actionQueue,
-    workforce: { presentPct, onLeavePct, absentPct },
+    workforce: {
+      presentPct,
+      onLeavePct,
+      absentPct,
+      presentCount,
+      onLeaveCount,
+      absentCount,
+      totalEmployees,
+    },
     compliance,
     topbarSubtitle: `Organization-wide · ${activeEmployees} employees · ${branchCount} branches`,
   };

@@ -309,6 +309,7 @@ const hrNav: PortalNavSection[] = [
   },
   {
     label: "People",
+    initiallyOpen: true,
     items: [
       {
         href: "/hr/employees",
@@ -390,6 +391,7 @@ const hrNav: PortalNavSection[] = [
   },
   {
     label: "Payroll & reports",
+    initiallyOpen: true,
     items: [
       {
         href: "/hr/payroll",

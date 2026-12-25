@@ -24,7 +24,7 @@ export function PortalCard({
   return (
     <div
       className={cn(
-        "rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]",
+        "rounded-2xl border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]",
         pad,
         className,
       )}

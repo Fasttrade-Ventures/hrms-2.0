@@ -40,7 +40,7 @@ const actions = [
   { label: "View payslip", href: "/employee/payslips", icon: "payslips", module: "payroll", color: "bg-[#f1ecfa] text-[#705598]" },
 ] as const;
 
-const card = "min-w-0 rounded-2xl border border-[var(--border-primary)] bg-white p-4 sm:p-6";
+const card = "min-w-0 rounded-[20px] border border-[var(--border-primary)] bg-white p-4 shadow-[var(--shadow-card)] sm:p-6";
 const heading = "text-[17px] font-semibold tracking-tight sm:text-lg";
 const textLink = "flex min-h-8 items-center gap-1 text-[13px] font-semibold text-[var(--accent-primary)] hover:underline";
 const leaveOrder = ["annual", "medical", "emergency", "replacement"];
@@ -169,10 +169,31 @@ export default async function Page() {
 
   activities.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
   const pending = activities.filter((item) => item.status === "pending");
-  const showRail = announcementsEnabled || entitlements.hasModule("ot") || Boolean(complianceSummary?.missing);
+  const showRail = announcementsEnabled || entitlements.hasModule("ot");
 
   return (
     <div className="mx-auto grid max-w-[1340px] grid-cols-1 gap-3.5 text-[var(--foreground-primary)] md:grid-cols-[minmax(0,1.65fr)_minmax(310px,1fr)] md:gap-5">
+      {complianceSummary && complianceSummary.missing > 0 ? (
+        <div className="col-span-full flex flex-col gap-2 rounded-2xl border border-[#f5d08a] bg-[#fffbeb] px-4 py-3 text-xs text-[#92400e] sm:flex-row sm:items-center sm:justify-between">
+          <p className="min-w-0 truncate sm:whitespace-normal">
+            <strong className="font-semibold text-[#7a2e0e]">
+              {complianceSummary.missing} required {complianceSummary.missing === 1 ? "document" : "documents"} missing
+            </strong>
+            {complianceSummary.uploadableTypes.length > 0 ? (
+              <span>
+                {" "}· {complianceSummary.uploadableTypes.map((type) => type.name).join(", ")}
+              </span>
+            ) : null}
+          </p>
+          <Link
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#b45309] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#93370d]"
+            href="/employee/documents"
+          >
+            Upload now <ChevronRight className="size-3.5" />
+          </Link>
+        </div>
+      ) : null}
+
       <div className="col-span-full flex items-center justify-between gap-3 pb-1">
         <div className="min-w-0">
           <h1 className="text-[26px] leading-tight font-semibold tracking-[-0.035em] wrap-anywhere sm:text-[32px]">
@@ -182,12 +203,13 @@ export default async function Page() {
             {now.toLocaleDateString("en-GB", { timeZone, dateStyle: "full" })}
           </p>
         </div>
-        <Link className="hidden shrink-0 items-center gap-2 rounded-lg p-2 text-sm font-medium hover:bg-[var(--surface-muted)] sm:flex" href="/employee/schedule">
+        <Link className="hidden shrink-0 items-center gap-2 rounded-xl border border-[var(--border-primary)] bg-white px-3.5 py-2 text-sm font-medium hover:bg-[var(--surface-muted)] sm:flex" href="/employee/schedule">
           <PortalIcon name="calendar" /> My schedule <ChevronRight className="size-4" />
         </Link>
       </div>
 
       <DashboardClockPanel
+        country={country}
         geofence={attendanceContext.geofence}
         locationModuleEnabled={attendanceContext.locationModuleEnabled}
         requireSelfie={requireSelfie}
@@ -201,20 +223,50 @@ export default async function Page() {
           <h2 className={heading}>Leave remaining</h2>
           <Link className={textLink} href="/employee/leave">Details <ChevronRight className="size-4" /></Link>
         </div>
-        {shownBalances?.length ? shownBalances.map((balance) => {
-          const { leaveTypeId, leaveTypeName, remainingDays, entitlementDays } = balance;
-          return (
-            <div key={leaveTypeId} className="grid grid-cols-[minmax(0,1fr)_1fr_4rem] items-center gap-3 text-[13px] sm:text-sm">
-              <span className="font-medium wrap-anywhere">{leaveTypeName.replace(/ leave$/i, "")}</span>
-              <div className="h-1.5 overflow-hidden rounded-full bg-[#ecf0ea]" title={`${remainingDays} of ${entitlementDays} days`}>
-                <div className="h-full rounded-full bg-[#599366]" style={{ width: `${entitlementDays > 0 ? Math.min(100, Math.max(0, remainingDays * 100 / entitlementDays)) : 0}%` }} />
-              </div>
-              <span className="text-right text-[13px] text-[var(--foreground-muted)]">
-                <strong className="text-[15px] font-semibold text-[var(--foreground-primary)]">{remainingDays}</strong> {remainingDays === 1 ? "day" : "days"}
-              </span>
+        {shownBalances?.length ? (
+          <>
+            <div className="grid grid-cols-2 gap-2.5 sm:hidden">
+              {shownBalances.map((balance) => {
+                const { leaveTypeId, leaveTypeName, remainingDays, entitlementDays } = balance;
+                const pct = entitlementDays > 0 ? Math.min(100, Math.max(0, (remainingDays * 100) / entitlementDays)) : 0;
+                return (
+                  <Link
+                    className="rounded-xl bg-[var(--surface-primary)] p-3"
+                    href="/employee/leave"
+                    key={leaveTypeId}
+                  >
+                    <p className="truncate text-xs font-medium text-[var(--foreground-muted)]">
+                      {leaveTypeName.replace(/ leave$/i, "")}
+                    </p>
+                    <p className="mt-0.5 text-lg font-bold tabular-nums text-[var(--foreground-primary)]">
+                      {remainingDays}
+                      <span className="text-xs font-medium text-[var(--foreground-muted)]">/{entitlementDays}d</span>
+                    </p>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white">
+                      <div className="h-full rounded-full bg-[var(--accent-primary)]" style={{ width: `${pct}%` }} />
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
-          );
-        }) : (
+            <div className="hidden space-y-3 sm:block">
+              {shownBalances.map((balance) => {
+                const { leaveTypeId, leaveTypeName, remainingDays, entitlementDays } = balance;
+                return (
+                  <div key={leaveTypeId} className="grid grid-cols-[minmax(108px,1.25fr)_1fr_4rem] items-center gap-3 text-sm">
+                    <span className="truncate font-medium" title={leaveTypeName}>{leaveTypeName.replace(/ leave$/i, "")}</span>
+                    <div className="h-1.5 overflow-hidden rounded-full bg-[#ecf0ea]" title={`${remainingDays} of ${entitlementDays} days`}>
+                      <div className="h-full rounded-full bg-[#599366]" style={{ width: `${entitlementDays > 0 ? Math.min(100, Math.max(0, remainingDays * 100 / entitlementDays)) : 0}%` }} />
+                    </div>
+                    <span className="text-right text-[13px] text-[var(--foreground-muted)]">
+                      <strong className="text-[15px] font-semibold text-[var(--foreground-primary)]">{remainingDays}</strong> {remainingDays === 1 ? "day" : "days"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : (
           <p className="my-auto text-sm text-[var(--foreground-muted)]">{balances ? "No leave balances assigned." : "Could not load balances. Refresh to try again."}</p>
         )}
       </section>
@@ -234,15 +286,6 @@ export default async function Page() {
       </div>
       {showRail && (
         <div className="grid min-w-0 content-start gap-4">
-          {complianceSummary && complianceSummary.missing > 0 && (
-            <section className={`${card} space-y-2`}>
-              <h2 className={`${heading} text-[var(--danger)]`}>Missing documents ({complianceSummary.missing})</h2>
-              {complianceSummary.uploadableTypes.map((type) => (
-                <Link key={type.name} className="block text-sm underline" href={`/employee/documents?type=${encodeURIComponent(type.name)}`}>{type.name}</Link>
-              ))}
-              <Link className={textLink} href="/employee/documents">Upload documents <ChevronRight className="size-4" /></Link>
-            </section>
-          )}
           {announcementsEnabled && (
             <section className={`${card} !pb-2`}>
               <div className="mb-2 flex items-center justify-between">

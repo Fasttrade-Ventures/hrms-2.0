@@ -68,39 +68,28 @@ const areaMeta: Record<
 export function OrganizationHub({ data }: { data: OrgHubData }) {
   return (
     <div className="space-y-6">
-      <Card className="relative overflow-hidden">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-90"
-          style={{
-            background:
-              "radial-gradient(ellipse 80% 120% at 100% 0%, color-mix(in srgb, var(--primary) 18%, transparent), transparent 55%), linear-gradient(135deg, var(--muted) 0%, var(--card) 55%)",
-          }}
-        />
-        <CardContent className="relative flex flex-col gap-5 py-7 md:flex-row md:items-end md:justify-between">
-          <div className="max-w-xl space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-              Structure & policies
-            </p>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Organization overview
-            </h1>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Configure the catalogs employees, leave, and attendance rely on. Use the sidebar
-              Organization menu to jump between areas, or open a card below.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <HrLinkButton href="/hr/organization/branches/create">Add branch</HrLinkButton>
-            <HrLinkButton href="/hr/organization/positions/create" variant="outline">
-              Add position
-            </HrLinkButton>
-            <HrLinkButton href="/hr/organization/leave-types" variant="outline">
-              Leave types
-            </HrLinkButton>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="max-w-xl space-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-[var(--accent-primary)]">
+            Structure &amp; policies
+          </p>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            Organization overview
+          </h1>
+          <p className="text-xs leading-relaxed text-muted-foreground sm:text-sm">
+            Configure the catalogs employees, leave, and attendance rely on.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <HrLinkButton href="/hr/organization/branches/create">+ Add branch</HrLinkButton>
+          <HrLinkButton href="/hr/organization/positions/create" variant="outline">
+            Add position
+          </HrLinkButton>
+          <HrLinkButton href="/hr/organization/leave-types" variant="outline">
+            Leave types
+          </HrLinkButton>
+        </div>
+      </div>
 
       <HrStatCards
         columns={3}
@@ -118,12 +107,12 @@ export function OrganizationHub({ data }: { data: OrgHubData }) {
         {data.modules.map((module) => {
           const meta = areaMeta[module.id];
           return (
-            <Card className="flex flex-col" key={module.id}>
+            <Card className="flex flex-col rounded-2xl border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--accent-primary)]/40" key={module.id}>
               <CardHeader className="flex flex-row items-start justify-between gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-accent text-primary">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--surface-accent-soft)] text-[var(--accent-primary)]">
                   <PortalIcon name={meta?.icon ?? "organization"} />
                 </div>
-                <Badge variant="secondary">{module.count}</Badge>
+                <Badge className="tabular-nums" variant="secondary">{module.count}</Badge>
               </CardHeader>
               <CardContent className="flex flex-1 flex-col gap-3">
                 <CardTitle>{module.title}</CardTitle>

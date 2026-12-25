@@ -198,7 +198,13 @@ export async function updateSession(request: NextRequest) {
     return redirectPublic(url, request);
   }
 
-  if (user && isPublicAuthPath(pathname) && pathname !== "/auth/activate" && pathname !== "/auth/reset-password") {
+  if (
+    user &&
+    isPublicAuthPath(pathname) &&
+    pathname !== "/auth/activate" &&
+    pathname !== "/auth/reset-password" &&
+    !request.nextUrl.searchParams.has("error")
+  ) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";

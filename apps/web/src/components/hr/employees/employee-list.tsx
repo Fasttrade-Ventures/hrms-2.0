@@ -32,7 +32,7 @@ function DirectoryCell({ label, children }: { label: string; children: ReactNode
 }
 
 const DIRECTORY_GRID =
-  "md:grid md:grid-cols-[72px_minmax(160px,1.2fr)_minmax(100px,0.9fr)_minmax(120px,1fr)_88px_88px_88px_140px] md:items-center md:gap-3";
+  "md:grid md:grid-cols-[minmax(190px,1.4fr)_minmax(120px,1fr)_minmax(120px,1fr)_88px_124px_140px] md:items-center md:gap-3";
 
 function statusVariant(status: EmployeeListItem["displayStatus"]) {
   switch (status) {
@@ -140,16 +140,21 @@ export function EmployeeList({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-base font-semibold text-foreground">Employee directory</h1>
-          <p className="max-w-[520px] text-[13px] text-muted-foreground">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">Employees</h1>
+          <p className="max-w-[560px] text-xs text-muted-foreground sm:text-sm">
             {readOnly
               ? "View employees assigned to this branch."
-              : "Create employees, edit roles, and manage employment status for the whole organization."}
+              : "Create employees, edit profiles & statutory details, and manage employment status."}
           </p>
         </div>
-        {readOnly ? null : <HrLinkButton href="/hr/employees/create">Create employee</HrLinkButton>}
+        {readOnly ? null : (
+          <div className="flex flex-wrap gap-2">
+            <HrLinkButton href="/hr/employees/import" variant="outline">Bulk import</HrLinkButton>
+            <HrLinkButton href="/hr/employees/create">+ Add employee</HrLinkButton>
+          </div>
+        )}
       </div>
 
       <HrStatCards
@@ -172,16 +177,14 @@ export function EmployeeList({
 
       <HrTableCard>
         <div
-          className={`hidden border-b bg-muted/50 px-3.5 py-3 text-[11px] font-semibold text-muted-foreground ${DIRECTORY_GRID}`}
+          className={`hidden border-b bg-muted/50 px-4 py-3 text-xs font-semibold text-muted-foreground ${DIRECTORY_GRID}`}
         >
-          <span>Role</span>
           <span>Employee</span>
           <span>Job title</span>
           <span>Branch / Dept</span>
           <span>Joined</span>
-          <span>Login</span>
-          <span>Status</span>
-          <span className="text-right">Action</span>
+          <span>Status / Login</span>
+          <span className="text-right">Actions</span>
         </div>
 
         {employees.length === 0 ? (
@@ -208,12 +211,8 @@ export function EmployeeList({
                 "Unassigned";
 
               return (
-                <div className={`flex flex-col gap-3 px-3.5 py-3 ${DIRECTORY_GRID}`} key={employee.id}>
-                  <div>
-                    <Badge variant={roleVariant(employee.roleLabel)}>{employee.roleLabel}</Badge>
-                  </div>
-
-                  <div className="flex min-w-0 items-center gap-2">
+                <div className={`flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-muted/35 ${DIRECTORY_GRID}`} key={employee.id}>
+                  <div className="flex min-w-0 items-center gap-2.5">
                     <PortalAvatar
                       email={employee.email}
                       name={employee.fullName}
@@ -221,22 +220,24 @@ export function EmployeeList({
                     />
                     <div className="min-w-0">
                       <Link
-                        className="block truncate text-[13px] font-semibold text-foreground hover:text-primary"
+                        className="block truncate text-sm font-semibold text-foreground hover:text-primary"
                         href={`/hr/employees/${employee.id}`}
                       >
                         {employee.fullName}
                       </Link>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        {employee.employeeNumber}
+                      <p className="truncate text-xs text-muted-foreground">
+                        {employee.employeeNumber} · {employee.email}
                       </p>
-                      <p className="truncate text-[11px] text-muted-foreground">{employee.email}</p>
                     </div>
                   </div>
 
                   <DirectoryCell label="Job title">
-                    <p className="min-w-0 truncate text-[13px] font-medium text-muted-foreground">
-                      {employee.jobTitle || "—"}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={roleVariant(employee.roleLabel)}>{employee.roleLabel}</Badge>
+                      <span className="min-w-0 truncate text-xs font-medium text-muted-foreground">
+                        {employee.jobTitle || "—"}
+                      </span>
+                    </div>
                   </DirectoryCell>
                   <DirectoryCell label="Branch / Dept">
                     <p className="min-w-0 truncate text-[13px] font-medium text-muted-foreground">
@@ -244,17 +245,17 @@ export function EmployeeList({
                     </p>
                   </DirectoryCell>
                   <DirectoryCell label="Joined">
-                    <p className="text-xs text-muted-foreground">{formatJoined(employee.joinDate)}</p>
+                    <p className="text-xs tabular-nums text-muted-foreground">{formatJoined(employee.joinDate)}</p>
                   </DirectoryCell>
-                  <DirectoryCell label="Login">
-                    <Badge variant={employee.hasLogin ? "secondary" : "outline"}>
-                      {employee.hasLogin ? "Has login" : "Invite pending"}
-                    </Badge>
-                  </DirectoryCell>
-                  <DirectoryCell label="Status">
-                    <Badge variant={statusVariant(employee.displayStatus)}>
-                      {statusLabel(employee.displayStatus)}
-                    </Badge>
+                  <DirectoryCell label="Status / Login">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge variant={statusVariant(employee.displayStatus)}>
+                        {statusLabel(employee.displayStatus)}
+                      </Badge>
+                      {!employee.hasLogin ? (
+                        <Badge variant="outline">Invite pending</Badge>
+                      ) : null}
+                    </div>
                   </DirectoryCell>
                   <div className="flex items-center justify-start gap-2 md:justify-end">
                     {readOnly ? (

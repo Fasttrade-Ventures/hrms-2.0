@@ -114,12 +114,12 @@ export function HrOperationsView({
       )}
 
       {/* Main Card Container */}
-      <div className="overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-[var(--border-primary)] bg-[var(--surface-card)] shadow-[var(--shadow-card)]">
         {/* Header with Tabs and Search */}
         <div className="border-b border-[var(--border-primary)] p-4 sm:p-5">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             {/* Tabs */}
-            <div className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-lg)] bg-[var(--surface-muted)] p-1">
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-[var(--surface-muted)] p-1">
               {(
                 [
                   { key: "pending", label: "Pending", count: counts.pending },
@@ -135,22 +135,18 @@ export function HrOperationsView({
                     key={tab.key}
                     type="button"
                     onClick={() => handleTabChange(tab.key)}
-                    className={`inline-flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold transition-all duration-150 ${
+                    className={`inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all duration-150 ${
                       isActive
-                        ? "bg-[var(--surface-card)] text-[var(--foreground-primary)] shadow-sm"
+                        ? "bg-[var(--accent-primary)] text-white shadow-xs"
                         : "text-[var(--foreground-muted)] hover:text-[var(--foreground-primary)]"
                     }`}
                   >
                     <span>{tab.label}</span>
                     <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
                         isActive
-                          ? tab.key === "pending"
-                            ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                            : tab.key === "expired"
-                              ? "bg-zinc-500/15 text-zinc-600 dark:text-zinc-400"
-                              : "bg-[var(--surface-muted)] text-[var(--foreground-primary)]"
-                          : "bg-black/5 text-[var(--foreground-muted)] dark:bg-white/5"
+                          ? "bg-white/20 text-white"
+                          : "bg-black/5 text-[var(--foreground-muted)]"
                       }`}
                     >
                       {tab.count}
@@ -167,7 +163,7 @@ export function HrOperationsView({
                 value={searchQuery}
                 onChange={(e) => handleSearchChange(e.target.value)}
                 placeholder="Search requests or employees…"
-                className="w-full rounded-[var(--radius-md)] border border-[var(--border-primary)] bg-[var(--surface-muted)] py-1.5 pl-8 pr-3 text-xs text-[var(--foreground-primary)] placeholder-[var(--foreground-muted)] outline-none transition-colors focus:border-[var(--border-focus)] focus:bg-[var(--surface-card)]"
+                className="h-9 w-full rounded-xl border border-[var(--border-primary)] bg-[var(--surface-primary)] pl-8 pr-3 text-xs text-[var(--foreground-primary)] placeholder-[var(--foreground-muted)] outline-none transition-colors focus:border-[var(--border-focus)] focus:bg-[var(--surface-card)]"
               />
               <svg
                 className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--foreground-muted)]"

@@ -108,14 +108,20 @@
   --ring: var(--accent-primary);
 }
 
-.portal-theme[data-employee] {
-  --surface-primary: #f7f8f5;
-  --surface-muted: #f0f5ee;
-  --surface-accent-soft: #e8f1e8;
-  --foreground-primary: #1b3529;
-  --foreground-secondary: #46564e;
-  --foreground-muted: #56685e;
-  --border-primary: #e3e7e1;
+.portal-theme[data-employee],
+.portal-theme[data-hr] {
+  --surface-primary: #f6f7f4;
+  --surface-muted: #f0f4ee;
+  --surface-accent-soft: #e8f2ec;
+  --foreground-primary: #142b1f;
+  --foreground-secondary: #3b5346;
+  --foreground-muted: #566a5f;
+  --border-primary: #e4e9e1;
+  --accent-primary: #235336;
+  --accent-hover: #1b412a;
+  --border-focus: #235336;
+  --shadow-card: 0 1px 2px rgba(16, 36, 24, 0.04), 0 10px 28px -14px rgba(16, 36, 24, 0.08);
+  --shadow-elevated: 0 12px 32px -12px rgba(16, 36, 24, 0.14);
 }
 
 .portal-theme[data-employee] > aside {
@@ -123,47 +129,59 @@
   padding-top: 0;
 }
 
+.portal-theme[data-hr] > aside {
+  width: 256px;
+  padding-top: 0;
+}
+
 /* The phone menu replaces the desktop sidebar, including its tab stops. */
 @media (width < 64rem) {
-  .portal-theme[data-employee] > aside {
+  .portal-theme[data-employee] > aside,
+  .portal-theme[data-hr] > aside {
     display: none;
   }
 }
 
-.portal-theme[data-employee] > aside > div:first-child {
+.portal-theme[data-employee] > aside > div:first-child,
+.portal-theme[data-hr] > aside > div:first-child {
   height: 75px;
   margin-bottom: 16px;
   padding-inline: 4px;
   border-bottom: 1px solid var(--border-primary);
 }
 
-.portal-theme[data-employee] > aside nav a {
-  height: 44px;
-  gap: 13px;
-  border-radius: 9px;
+.portal-theme[data-employee] > aside nav a,
+.portal-theme[data-hr] > aside nav a {
+  height: 42px;
+  gap: 12px;
+  border-radius: 10px;
 }
 
-.portal-theme[data-employee] > aside nav {
+.portal-theme[data-employee] > aside nav,
+.portal-theme[data-hr] > aside nav {
   scrollbar-width: thin;
   & details + details {
-    padding-top: 7px;
-    border-top: 1px solid var(--border-primary);
+    padding-top: 8px;
+    border-top: 1px solid #eef1ec;
   }
   & summary {
-    height: 41px;
+    height: 40px;
     font-size: 13px;
     letter-spacing: -0.01em;
+    color: var(--foreground-primary);
   }
   & summary::-webkit-details-marker { display: none; }
   & details a {
-    height: 37px;
+    height: 36px;
     margin-top: 2px;
     font-size: 13px;
+    border-radius: 10px;
   }
 }
 
 @media (min-width: 64rem) {
-  .portal-theme[data-employee] > div > header {
+  .portal-theme[data-employee] > div > header,
+  .portal-theme[data-hr] > div > header {
     height: 75px;
   }
 }

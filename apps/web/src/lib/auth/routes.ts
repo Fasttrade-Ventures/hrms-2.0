@@ -131,8 +131,9 @@ export function isSafeInternalPath(path: string): boolean {
 
 export function getPublicOrigin(request?: { headers?: { get(name: string): string | null }; url?: string } | Request): string {
   if (request?.headers?.get) {
-    const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
     const forwardedHost = request.headers.get("x-forwarded-host") || request.headers.get("host");
+    const defaultProto = forwardedHost?.startsWith("localhost") ? "http" : "https";
+    const forwardedProto = request.headers.get("x-forwarded-proto") || defaultProto;
 
     if (forwardedHost && !forwardedHost.startsWith("0.0.0.0") && !forwardedHost.startsWith("127.0.0.1")) {
       return `${forwardedProto}://${forwardedHost}`;

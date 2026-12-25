@@ -58,7 +58,7 @@ export function selectMembershipRow(
 
   if (deploymentMode === "standalone") {
     if (defaultOrgId) {
-      return memberships.find((row) => row.organization_id === defaultOrgId) ?? null;
+      return memberships.find((row) => row.organization_id === defaultOrgId) ?? memberships[0] ?? null;
     }
     return memberships[0] ?? null;
   }

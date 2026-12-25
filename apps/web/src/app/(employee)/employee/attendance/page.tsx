@@ -61,7 +61,7 @@ export default async function Page() {
           {" "}Clock in or <Link className="font-semibold underline" href="/employee/report-late">report late</Link>.
         </div>
       )}
-      <AttendanceClockPanel {...attendanceContext} timeZone={timeZone} today={today} requireSelfie={requireSelfie}
+      <AttendanceClockPanel {...attendanceContext} country={country} timeZone={timeZone} today={today} requireSelfie={requireSelfie}
         locationVerified={Boolean(current?.office && today?.status !== "out_of_range")} />
       <AttendanceHistory rows={previous} timeZone={timeZone} />
     </div>

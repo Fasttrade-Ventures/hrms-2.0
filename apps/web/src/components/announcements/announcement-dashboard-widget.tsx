@@ -42,7 +42,7 @@ export function AnnouncementDashboardWidget({
   return (
     <PortalSectionCard
       action={
-        <Link className="text-sm font-medium text-primary hover:underline" href={basePath}>
+        <Link className="shrink-0 whitespace-nowrap text-xs font-semibold text-[var(--accent-primary)] hover:underline" href={basePath}>
           View all
         </Link>
       }

@@ -27,7 +27,21 @@ export function EmployeePageSearch({ sections }: { sections: PortalNavSection[] 
     return () => window.removeEventListener("keydown", shortcut);
   }, []);
 
-  const matches = sections.flatMap((section) => section.items).filter((item) =>
+  const flatItems = sections.flatMap((section) =>
+    section.items.flatMap((item) =>
+      item.children?.length
+        ? [item, ...item.children.map((child) => ({ ...child, label: `${item.label} · ${child.label}` }))]
+        : [item],
+    ),
+  );
+  const seenHrefs = new Set<string>();
+  const uniqueItems = flatItems.filter((item) => {
+    if (seenHrefs.has(item.href)) return false;
+    seenHrefs.add(item.href);
+    return true;
+  });
+
+  const matches = uniqueItems.filter((item) =>
     `${item.label} ${item.href.split("/").pop()}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
@@ -44,7 +58,7 @@ export function EmployeePageSearch({ sections }: { sections: PortalNavSection[] 
         <kbd className="ml-auto hidden rounded border border-[var(--border-primary)] px-1 text-xs xl:block">⌘ K</kbd>
       </button>
       <dialog
-        aria-label="Search employee pages"
+        aria-label="Search portal pages"
         className="m-auto w-[min(92%,28rem)] rounded-2xl bg-white p-4 text-[var(--foreground-primary)] shadow-xl backdrop:bg-black/35"
         ref={dialog}
         onClose={() => setQuery("")}

@@ -6,8 +6,10 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { EmployeeMobileNav } from "@/components/employee/employee-mobile-nav";
 import { EmployeePageSearch } from "@/components/employee/employee-page-search";
+import { EmployeeQuickNew } from "@/components/employee/employee-quick-new";
 import { ChevronRight } from "@/components/portal/product-icons";
 import { HrMobileNav } from "@/components/hr/hr-mobile-nav";
+import { HrQuickNew } from "@/components/hr/hr-quick-new";
 import { ManagerMobileNav } from "@/components/manager/manager-mobile-nav";
 import { OrganizationSwitcher, type OrgSwitcherOption } from "@/components/portal/organization-switcher";
 import { PortalAccountMenu } from "@/components/portal/portal-account-menu";
@@ -70,19 +72,31 @@ export function PortalShell({
 }) {
   const pathname = usePathname();
   const employee = portal === "Employee";
+  const hr = portal === "HR Administrator";
+  const collapsibleSidebar = employee || hr;
   const headerHasBreadcrumb = employee && /^\/employee\/(dashboard|attendance|schedule|leave|overtime|claims|payslips|documents|announcements(?:\/[^/]+)?|calendar)$/.test(pathname);
   const sections = navSections ?? getPortalNavSections(portal);
   const portalLabel = getPortalLabel(portal);
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebar = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!employee) return;
+    if (!collapsibleSidebar) return;
     const active = sidebar.current?.querySelector<HTMLElement>('a[aria-current="page"]');
     const group = active?.closest("details");
     if (group) group.open = true;
     active?.scrollIntoView({ block: "nearest" });
-  }, [employee, pathname]);
+  }, [collapsibleSidebar, pathname]);
   const currentPage = resolvePortalNavLabel(portal, pathname, sections) ?? portalLabel;
+  const activeGroupLabel = collapsibleSidebar
+    ? sections.find((section) =>
+        section.items.some(
+          (item) =>
+            pathname === item.href ||
+            (!item.href.endsWith("/dashboard") && pathname.startsWith(`${item.href}/`)) ||
+            item.children?.some((child) => pathname === child.href || pathname.startsWith(`${child.href}/`)),
+        ),
+      )?.label ?? (hr ? "HR Admin" : "Employee")
+    : portalLabel;
   const crumbs = portalBreadcrumbs(pathname);
   const showMobileNav = portal === "Employee" || portal === "Manager" || portal === "HR Administrator";
   const sidebarUserMuted = portal === "Manager" || portal === "HR Administrator";
@@ -90,7 +104,11 @@ export function PortalShell({
   const todayLabel = formatPortalDate(today, country);
 
   return (
-    <div className="portal-theme flex h-dvh overflow-hidden bg-[var(--surface-primary)]" data-employee={employee || undefined}>
+    <div
+      className="portal-theme flex h-dvh overflow-hidden bg-[var(--surface-primary)]"
+      data-employee={employee || undefined}
+      data-hr={hr || undefined}
+    >
       <a
         className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-[var(--surface-card)] focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-[var(--foreground-primary)] focus:shadow-[var(--shadow-elevated)]"
         href="#portal-main"
@@ -128,12 +146,12 @@ export function PortalShell({
             const links = section.items.map((item) => (
               <PortalNavGroup item={item} key={item.href} onNavigate={() => setMobileOpen(false)} pathname={pathname} />
             ));
-            if (employee && section.label) {
+            if (collapsibleSidebar && section.label) {
               return (
                 <details key={section.label} className="group" open={section.initiallyOpen}>
                   <summary className="flex cursor-pointer list-none items-center justify-between rounded-lg px-3 font-semibold text-[var(--foreground-secondary)] hover:bg-[var(--surface-muted)] focus-visible:outline-2 focus-visible:outline-[var(--accent-primary)]">
                     {section.label}
-                    <ChevronRight className="size-4 group-open:rotate-90" />
+                    <ChevronRight className="size-4 transition-transform group-open:rotate-90" />
                   </summary>
                   {links}
                 </details>
@@ -171,10 +189,10 @@ export function PortalShell({
                   <PortalBrand />
                 </div>
                 <div className="hidden lg:block">
-                  {employee ? (
-                    <p className="flex items-center gap-3 text-sm text-[var(--foreground-muted)]">
-                      Employee <ChevronRight className="size-4" />
-                      <span className="font-medium text-[var(--foreground-primary)]">{currentPage}</span>
+                  {collapsibleSidebar ? (
+                    <p className="flex items-center gap-2 text-sm text-[var(--foreground-muted)]">
+                      {activeGroupLabel} <ChevronRight className="size-4" />
+                      <span className="font-semibold text-[var(--foreground-primary)]">{currentPage}</span>
                     </p>
                   ) : <p className="text-lg font-semibold text-[var(--foreground-primary)]">{currentPage}</p>}
                   {pageSubtitle ? (
@@ -208,7 +226,17 @@ export function PortalShell({
                 options={orgSwitcher.options}
               />
             ) : null}
-            {employee ? <EmployeePageSearch sections={sections} /> : (
+            {employee ? (
+              <div className="flex items-center gap-2">
+                <EmployeePageSearch sections={sections} />
+                <EmployeeQuickNew enabledModules={enabledModules} />
+              </div>
+            ) : hr ? (
+              <div className="flex items-center gap-2">
+                <EmployeePageSearch sections={sections} />
+                <HrQuickNew enabledModules={enabledModules} />
+              </div>
+            ) : (
               <p className="hidden text-[13px] text-[var(--foreground-muted)] md:block">{todayLabel}</p>
             )}
             <PortalBellButton href={notificationsHref(portal)} unreadCount={unreadNotificationCount} />
@@ -224,16 +252,11 @@ export function PortalShell({
         </header>
 
         <main
-          className={`min-h-0 flex-1 min-w-0 overflow-x-hidden overflow-y-auto ${showMobileNav ? "pb-24 lg:pb-6" : ""}`}
+          className={`min-h-0 flex-1 min-w-0 overflow-x-hidden overflow-y-auto ${showMobileNav ? "pb-24 lg:pb-8" : ""}`}
           id="portal-main"
-          style={
-            portal === "HR Administrator"
-              ? { paddingTop: 24, paddingRight: 24, paddingLeft: 24 }
-              : undefined
-          }
           tabIndex={-1}
         >
-          <div className={portal === "HR Administrator" ? "min-w-0 w-full" : "min-w-0 w-full px-4 py-6 sm:px-6 sm:py-6 lg:px-8"}>
+          <div className={hr ? "mx-auto min-w-0 w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8" : "min-w-0 w-full px-4 py-6 sm:px-6 sm:py-6 lg:px-8"}>
             {!headerHasBreadcrumb && crumbs.length > 0 ? (
               <nav aria-label="Breadcrumb" className="mb-4">
                 <ol className="flex flex-wrap items-center gap-1 text-xs text-[var(--foreground-muted)]">

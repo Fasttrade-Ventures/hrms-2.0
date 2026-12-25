@@ -34,6 +34,7 @@ const ALL_MODULE_KEYS: ModuleKey[] = [
   "analytics",
   "recruitment",
   "integrations",
+  "recognition",
 ];
 
 export async function PortalLayout({

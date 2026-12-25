@@ -56,11 +56,11 @@
   & .ed-scores span:hover { background: var(--surface-muted); }
   & .ed-scores input:checked + span { background: var(--green); color: white; }
   & .ed-scores input:focus-visible + span { outline: 2px solid var(--green); outline-offset: 2px; }
-  & .tl-card.ed-profile { padding-bottom: 0; background: linear-gradient(115deg,#eef6ea,#fafcf9 85%); }
+  & .tl-card.ed-profile { padding-bottom: 0; background: linear-gradient(115deg, #f2f8f3, #ffffff 82%); border-color: #dce6dd; }
   & .ed-person { justify-content: start; }
   & .ed-person h2 { font-size: 24px; line-height: 1.2; }
   & .ed-avatar {
-    width: 66px; height: 66px; display: grid; place-items: center; background: #2c5939;
+    width: 66px; height: 66px; display: grid; place-items: center; background: var(--accent-primary);
     color: white; font-size: 23px; font-weight: 640; border-radius: 50%; flex-shrink: 0;
   }
   & .ed-tabs { display: flex; gap: 24px; margin-top: 20px; border-top: 1px solid #d9e6d7; }
@@ -86,7 +86,7 @@
   & .ed-notification { display: flex; align-items: center; gap: 6px; }
   & .ed-notification + .ed-notification { border-top: 1px solid var(--line); }
   & .ed-message { flex: 1; min-width: 0; display: grid; grid-template-columns: 44px minmax(0,1fr) auto 16px; gap: 13px; padding: 19px 8px; align-items: center; }
-  & a.ed-message:hover, & .ed-read:hover { background: #f5f8f3; }
+  & a.ed-message:hover, & .ed-read:hover { background: #f6f7f4; }
   & .ed-message b { font-size: 15px; font-weight: 540; }
   & [data-unread=true] .ed-message b { font-weight: 640; }
   & .ed-message small { display: block; margin-top: 4px; line-height: 1.55; }

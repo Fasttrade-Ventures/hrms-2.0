@@ -40,8 +40,8 @@ export function HrTableCard({ children, className }: { children: ReactNode; clas
 
 export function HrBanner({ children }: { children: ReactNode }) {
   return (
-    <Card className="border-primary/30 bg-accent py-3">
-      <CardContent className="py-0 text-sm text-foreground">{children}</CardContent>
+    <Card className="rounded-2xl border-[var(--accent-primary)]/25 bg-[var(--surface-accent-soft)] py-3 shadow-none">
+      <CardContent className="py-0 text-sm font-medium text-[var(--foreground-primary)]">{children}</CardContent>
     </Card>
   );
 }

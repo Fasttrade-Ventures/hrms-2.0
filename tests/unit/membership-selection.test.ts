@@ -26,6 +26,14 @@ describe("selectMembershipRow", () => {
     expect(selected?.organization_id).toBe("org-b");
   });
 
+  it("standalone falls back to first membership when DEFAULT org does not match", () => {
+    const selected = selectMembershipRow(rows, {
+      deploymentMode: "standalone",
+      defaultOrgId: "org-missing",
+    });
+    expect(selected?.organization_id).toBe("org-a");
+  });
+
   it("saas prefers active-org cookie over first membership", () => {
     const selected = selectMembershipRow(rows, {
       deploymentMode: "saas",

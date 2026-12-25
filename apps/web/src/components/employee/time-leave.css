@@ -30,8 +30,8 @@
   & .tl-intro { padding-bottom: 4px; }
   & .tl-intro p { margin-top: 6px; color: var(--muted); font-size: 15px; }
   & .tl-card {
-    min-width: 0; padding: 23px 24px; border: 1px solid var(--line); border-radius: 18px;
-    background: var(--surface-card); box-shadow: 0 2px 4px #18291c03, 0 5px 18px #243c2503;
+    min-width: 0; padding: 23px 24px; border: 1px solid var(--line); border-radius: 20px;
+    background: var(--surface-card); box-shadow: var(--shadow-card);
   }
   & .tl-rail { display: grid; grid-template-columns: 100%; align-content: start; gap: 19px; }
   & .tl-actions, & .tl-row, & .tl-link, & .tl-outline, & .tl-primary, & .tl-filter {
@@ -40,17 +40,17 @@
   & .tl-row { gap: 6px; }
   & :is(.tl-row,.tl-actions,.tl-outline,.tl-primary,.tl-link,.tl-choice,.tl-calc) svg { width: 18px; height: 18px; }
   & .tl-outline, & .tl-primary, & .tl-filter {
-    min-height: 42px; padding: 8px 15px; border-radius: 10px; font-weight: 540;
+    min-height: 42px; padding: 8px 15px; border-radius: 12px; font-weight: 540;
     background: white; border: 1px solid #dce4da; justify-content: center;
   }
   & .tl-primary {
     min-height: 46px; padding-inline: 22px; font-size: 15px; font-weight: 585;
-    background: var(--green); color: white; border: 0; box-shadow: 0 2px 4px #122b1912;
+    background: var(--green); color: white; border: 0; box-shadow: 0 2px 6px rgba(20, 43, 31, 0.14);
   }
   & .tl-primary:not(:disabled):hover { background: var(--accent-hover); }
   & .tl-link { color: var(--green); font-size: 13px; font-weight: 575; gap: 5px; }
   & .tl-link:hover { text-decoration: underline; }
-  & :is(.tl-outline,.tl-note,.tl-record,.tl-calendar button,.tl-stepper button):hover { background: var(--surface-muted); }
+  & :is(.tl-outline,.tl-note,.tl-record,.tl-calendar button,.tl-stepper button):hover { background: #f6f7f4; }
   & .tl-status {
     flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 525;
     background: #f1f3f0; color: #56665b; border-radius: 40px; padding: 4px 10px; width: fit-content;
@@ -71,7 +71,7 @@
   & .tl-dialog .tl-actions { justify-content: flex-end; flex-wrap: wrap; }
   & .tl-dialog .tl-head button { display: grid; place-items: center; width: 36px; height: 36px; }
   & .tl-filter { font-size: 13px; min-height: 36px; padding: 0; position: relative; }
-  & .tl-filter select { appearance: none; padding: 7px 31px; width: 100%; }
+  & .tl-filter select { -webkit-appearance: none; appearance: none; background-image: none; padding: 7px 31px; width: 100%; }
   & .tl-filter svg { width: 15px; height: 15px; pointer-events: none; position: absolute; left: 9px; }
   & .tl-filter svg:last-child { left: auto; right: 9px; }
   & .tl-history { padding: 0 23px 9px; align-self: start; }
@@ -86,7 +86,7 @@
   & .tl-request-history { --columns: 1.25fr 1.65fr 1fr 1fr 1fr 18px; }
   & .tl-daily { --columns: 1.3fr 1fr 1fr 1fr 1fr 18px; }
   & .tl-overtime { --columns: 1.2fr minmax(0,1.7fr) .7fr .65fr 1fr 18px; }
-  & .tl-labels { background: #f5f7f4; border-radius: 8px; padding: 11px 14px; color: var(--muted); font-size: 12px; font-weight: 550; }
+  & .tl-labels { background: #f6f7f4; border-radius: 10px; padding: 11px 14px; color: var(--muted); font-size: 12px; font-weight: 560; }
   & .tl-record { padding: 9px 14px; min-height: 65px; color: #394d40; }
   & .tl-record + .tl-record, & .tl-note + .tl-note { border-top: 1px solid #ecf0ec; }
   & .tl-record b, & .tl-note b { font-weight: 565; color: var(--ink); }
@@ -98,8 +98,11 @@
   & .tl-form { display: flex; flex-direction: column; gap: 20px; align-self: start; padding: 25px 27px; }
   & .tl-field { display: flex; flex-direction: column; gap: 8px; color: #34483b; font-weight: 535; min-width: 0; }
   & .tl-field :is(input, textarea) {
-    border: 1px solid #d9e1d8; padding: 11px 12px; border-radius: 9px; font-weight: 445;
-    line-height: 21px; background: white; width: 100%; min-width: 0; color: var(--ink);
+    border: 1px solid #dce2d9; padding: 11px 12px; border-radius: 11px; font-weight: 445;
+    line-height: 21px; background: #fafbf9; width: 100%; min-width: 0; color: var(--ink);
+  }
+  & .tl-field :is(input, textarea):focus {
+    border-color: var(--green); background: white; outline: none;
   }
   & .tl-field textarea { resize: vertical; min-height: 75px; }
   & .tl-field input:disabled { background: #f4f6f3; color: var(--muted); }
@@ -124,6 +127,9 @@
     padding: 29px 30px;
     align-content: center;
     color: #1b3628;
+  }
+  & .tl-card.tl-clock[data-country="AU"] {
+    background: #edf5ea;
   }
   & .tl-clock .tl-status { padding: 6px 12px; background: #ffffffda; }
   & .tl-clock .tl-status.good::before { background: #399658; box-shadow: 0 0 0 3px #dcefd9; }

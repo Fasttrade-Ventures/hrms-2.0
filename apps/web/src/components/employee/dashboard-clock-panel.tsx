@@ -8,6 +8,7 @@ import { employeeClockIn, employeeClockOut, type EmployeeActionState } from "@/a
 import type { GeofenceConfig } from "@/lib/attendance/geofence";
 import { distanceMeters } from "@/lib/attendance/geofence";
 import type { TodayAttendance } from "@/lib/employee/attendance";
+import { AustraliaLandmarkSvg } from "./australia-landmark";
 
 type LocationState = "idle" | "loading" | "ready" | "denied" | "unsupported";
 
@@ -27,6 +28,7 @@ export function DashboardClockPanel({
   geofence,
   locationModuleEnabled,
   requireSelfie = false,
+  country = "MY",
 }: {
   today: TodayAttendance | null;
   timeZone: string;
@@ -34,6 +36,7 @@ export function DashboardClockPanel({
   geofence: GeofenceConfig | null;
   locationModuleEnabled: boolean;
   requireSelfie?: boolean;
+  country?: "MY" | "AU";
 }) {
   const [timeStr, setTimeStr] = useState<string>("");
   const [locationState, setLocationState] = useState<LocationState>("idle");
@@ -239,23 +242,49 @@ export function DashboardClockPanel({
 
   return (
     <>
-      <section className="relative isolate flex min-h-[204px] min-w-0 flex-col justify-center overflow-hidden rounded-2xl border border-[#dce9db] bg-[#edf5ea] p-[18px] sm:min-h-[246px] sm:p-6 xl:px-[30px]">
-        <div aria-hidden className="absolute inset-0 -z-10 bg-[url('/employee-skyline.webp')] bg-size-[auto_100%] bg-position-[right_-24px_bottom] bg-no-repeat xl:bg-right-bottom" />
-        <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-[#edf5ea] via-[#edf5ea]/70 via-40% to-transparent to-75% xl:hidden" />
-        <h2 className="flex items-center gap-2 text-sm font-semibold sm:text-[15px]">
-          <Clock className="size-[18px]" /> {isClockedIn ? "Active Shift" : "Today’s attendance"}
-        </h2>
-        <div className="mt-3 mb-1 text-[43px] leading-[1.13] font-semibold tracking-[-0.045em] tabular-nums sm:text-[54px]">
-          {clockTime || "--:--"} <span className="text-[0.41em] font-medium tracking-tight">{period}</span>
-        </div>
-        <p className="w-fit rounded-md bg-[#edf5ea]/75 text-[13px] font-medium text-[#435c49] sm:text-sm">
-          {shift ? `Shift · ${shiftTime(shift.startTime)} – ${shiftTime(shift.endTime)}` : "No scheduled shift"}
-        </p>
-        {punchTime && (
-          <p className="mt-1 w-fit rounded-md bg-[#edf5ea]/85 text-[13px]">
-            {isClockedIn ? "Clocked in" : "Last clocked out"} at {punchTime}
-          </p>
+      <section className="relative isolate flex min-h-[214px] min-w-0 flex-col justify-center overflow-hidden rounded-[20px] border border-[#cfe0d4] bg-[#edf5ea] p-5 shadow-[var(--shadow-card)] sm:min-h-[252px] sm:p-6 xl:px-[30px]">
+        {country === "AU" ? (
+          <AustraliaLandmarkSvg />
+        ) : (
+          <div aria-hidden className="absolute inset-0 -z-10 bg-[url('/employee-skyline.webp')] bg-size-[auto_100%] bg-position-[right_-24px_bottom] bg-no-repeat xl:bg-right-bottom" />
         )}
+        <div aria-hidden className="absolute inset-0 -z-10 bg-linear-to-r from-[#edf5ea] via-[#edf5ea]/88 via-48% to-transparent to-82%" />
+        <span className="inline-flex w-fit items-center gap-2 rounded-full border border-[#cfe0d4] bg-white/90 px-3 py-1 text-xs font-semibold text-[#1f4d32]">
+          <span
+            aria-hidden
+            className={`h-2 w-2 rounded-full ${isClockedIn ? "bg-[#16a34a]" : "bg-[#d97706]"}`}
+          />
+          <Clock className="size-3.5" />
+          {isClockedIn
+            ? punchTime
+              ? `Active shift · Clocked in at ${punchTime}`
+              : "Active shift"
+            : "Ready to clock in"}
+        </span>
+        <div className="mt-3 mb-2 text-[42px] leading-[1.1] font-bold tracking-[-0.045em] text-[#142b1f] tabular-nums sm:text-[52px]">
+          {clockTime || "--:--"} <span className="text-[0.41em] font-semibold tracking-tight text-[#355540]">{period}</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <p className="w-fit rounded-lg border border-[#d6e4d7] bg-white/85 px-2.5 py-1 font-medium text-[#2c4a37] backdrop-blur-[2px]">
+            {shift ? (
+              <>
+                Today’s shift: <strong>{shiftTime(shift.startTime)} – {shiftTime(shift.endTime)}</strong>
+              </>
+            ) : (
+              "No scheduled shift"
+            )}
+          </p>
+          {requireSelfie ? (
+            <span className="rounded-lg border border-[#d6e4d7] bg-white/85 px-2.5 py-1 font-medium text-[#2c4a37] backdrop-blur-[2px]">
+              Selfie check required
+            </span>
+          ) : null}
+          {!isClockedIn && punchTime ? (
+            <span className="rounded-lg border border-[#d6e4d7] bg-white/85 px-2.5 py-1 font-medium text-[#2c4a37] backdrop-blur-[2px]">
+              Last clocked out at {punchTime}
+            </span>
+          ) : null}
+        </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 sm:mt-6 sm:gap-4">
           <div>
             {!isClockedIn ? (

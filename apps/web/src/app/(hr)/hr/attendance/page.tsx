@@ -65,7 +65,18 @@ export default async function HrAttendancePage({
           <div className="flex flex-wrap gap-2">
             <form action={setClockInSelfieRequired}>
               <input name="enabled" type="hidden" value={selfieOn ? "false" : "true"} />
-              <button className="text-xs underline" type="submit">
+              <button
+                className={`inline-flex h-9 items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-colors ${
+                  selfieOn
+                    ? "border-[var(--accent-primary)]/30 bg-[var(--surface-accent-soft)] text-[var(--accent-primary)] hover:bg-[#d6e8dd]"
+                    : "border-[var(--border-primary)] bg-[var(--surface-card)] text-[var(--foreground-secondary)] hover:bg-[var(--surface-muted)]"
+                }`}
+                type="submit"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-2 rounded-full ${selfieOn ? "bg-[var(--success)]" : "bg-[var(--foreground-muted)]/50"}`}
+                />
                 {selfieOn ? "Turn off selfie clock-in" : "Require selfie on clock-in"}
               </button>
             </form>

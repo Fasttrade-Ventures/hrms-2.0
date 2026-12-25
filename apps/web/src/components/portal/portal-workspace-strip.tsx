@@ -26,14 +26,14 @@ export function PortalWorkspaceStrip({
         className,
       )}
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-lg font-semibold text-[var(--foreground-primary)]">{title}</h1>
+            <h1 className="truncate text-xl font-bold tracking-tight text-[var(--foreground-primary)] sm:text-2xl">{title}</h1>
             {badge}
           </div>
           {meta ? (
-            <div className="text-sm text-[var(--foreground-secondary)]">{meta}</div>
+            <div className="text-xs text-[var(--foreground-muted)] sm:text-sm">{meta}</div>
           ) : null}
         </div>
         {actions ? (

@@ -19,7 +19,7 @@
   & .wp-task b, & .wp-drop b { font-weight: 580; }
   & .wp-task small { display: block; margin-top: 4px; }
   & .wp-task > svg:last-child { margin-left: auto; width: 16px; height: 16px; color: var(--muted); }
-  & .wp-task:hover { background: #f4f8f3; }
+  & .wp-task:hover { background: #f6f7f4; border-radius: 12px; }
   & .wp-task[aria-current=page], & .wp-task[aria-pressed=true] {
     background: #eff6ed; border-radius: 12px; padding-inline: 12px; color: var(--green);
   }
@@ -81,14 +81,14 @@
   & .wp-offer strong { color: var(--green); font-weight: 600; font-size: 18px; letter-spacing: -.02em; }
   & .wp-offer:nth-child(3n+2) .wp-icon { background: #fdf3e3; color: #976021; }
   & .wp-offer:nth-child(3n) .wp-icon { background: #eef1fb; color: #56669b; }
-  & .wp-offer:hover { background: #f6faf4; border-color: #9cbaa0; }
+  & .wp-offer:hover { background: #f6faf4; border-color: #9cbaa0; box-shadow: var(--shadow-card); }
   @media (max-width: 1150px) {
     & .wp-offers { grid-template-columns: repeat(2,minmax(0,1fr)); }
     & .wp-library .wp-icon { display: none; }
     & .wp-focus h2 { font-size: 22px; }
   }
   & .wp-docs .tl-row svg { color: var(--green); }
-  & .wp-switch { display: flex; gap: 3px; padding: 4px; background: #e9ede7; border-radius: 11px; }
+  & .wp-switch { display: flex; gap: 3px; padding: 4px; background: #f0f4ee; border-radius: 12px; }
   & .wp-switch button { color: #516355; min-height: 35px; padding: 0 16px; border-radius: 8px; font-weight: 530; }
   & .wp-switch button:hover { color: var(--green); }
   & .wp-switch [aria-pressed=true] { background: white; color: var(--green); box-shadow: 0 1px 4px #23362514; }
@@ -100,8 +100,8 @@
   & .wp-dot { display: inline-block; width: 7px; height: 7px; background: #398556; border-radius: 50%; margin-left: 7px; vertical-align: middle; }
   & .tl-card.wp-pinned {
     display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px;
-    min-height: 250px; padding: 28px 32px;
-    background-image: linear-gradient(90deg,#edf5ea 28%,#edf5eada 52%,transparent 82%), url("/employee-skyline.webp");
+    min-height: 236px; padding: 28px 32px; border-radius: 20px; border-color: #cfe0d4;
+    background-image: linear-gradient(90deg,#edf5ea 30%,#edf5eae0 54%,transparent 84%), url("/employee-skyline.webp");
   }
   & .wp-pinned .wp-pin { background: white; }
   & .wp-pinned h2 { font-size: 28px; letter-spacing: -1px; max-width: 65%; line-height: 1.2; }
