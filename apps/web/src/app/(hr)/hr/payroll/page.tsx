@@ -40,7 +40,10 @@ export default async function Page() {
               .filter((payrun) => payrun.status === "locked")
               .map((payrun) => ({
                 id: payrun.id,
-                label: `${payrun.earningPeriodStart} to ${payrun.earningPeriodEnd}`,
+                label: `${payrun.earningPeriodStart} to ${payrun.earningPeriodEnd}${
+                  payrun.payrunType === "adjustment" ? " (adjustment)" : ""
+                }`,
+                href: `/hr/payroll/${payrun.id}`,
                 locked: true,
               }))}
           />

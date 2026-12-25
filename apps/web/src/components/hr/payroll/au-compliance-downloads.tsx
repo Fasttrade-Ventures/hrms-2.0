@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 export type AuCompliancePayrun = {
   id: string;
   label: string;
+  href?: string;
   locked: boolean;
 };
 
@@ -21,7 +22,13 @@ export function AuComplianceDownloads({ payruns }: { payruns: AuCompliancePayrun
       <ul className="space-y-3">
         {visible.map((payrun) => (
           <li className="flex flex-wrap items-center gap-2" key={payrun.id}>
-            <span className="min-w-40 text-sm">{payrun.label}</span>
+            {payrun.href ? (
+              <a className="min-w-40 text-sm underline-offset-4 hover:underline" href={payrun.href}>
+                {payrun.label}
+              </a>
+            ) : (
+              <span className="min-w-40 text-sm">{payrun.label}</span>
+            )}
             {payrun.locked ? (
               <>
                 <a
