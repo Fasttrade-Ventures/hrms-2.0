@@ -139,6 +139,21 @@ export function eaNoticePeriodWeeks(yearsOfService: number): number {
 }
 
 /**
+ * Employment Act First Schedule / 2022 amendment: overtime, rest-day, public-holiday and
+ * termination benefits apply to employees earning RM4,000 or less, or First Schedule manual workers.
+ * Source: JTKSM FAQ on the Employment (Amendment) Act 2022.
+ */
+export const EA_TERMINATION_WAGE_CEILING = 4000;
+
+export function eaCoveredForTerminationBenefit(input: {
+  monthlyBasic: number;
+  firstScheduleManualWorker?: boolean;
+}): boolean {
+  if (input.firstScheduleManualWorker) return true;
+  return input.monthlyBasic > 0 && input.monthlyBasic <= EA_TERMINATION_WAGE_CEILING;
+}
+
+/**
  * Employment (Termination and Lay-Off Benefits) Regulations 1980:
  * minimum days of wages per year of service (<2y: 10, 2-5y: 15, >=5y: 20).
  */
@@ -199,6 +214,7 @@ export function eaTerminationBenefit(input: {
   dailyRate?: Money | null;
   hourlyRate?: Money | null;
   normalHoursPerDay?: number;
+  firstScheduleManualWorker?: boolean;
 }): EaTerminationBenefit {
   const { completed, nearest } = monthsBetween(input.joinDate, input.terminationDate);
   const ordinaryRateOfPay = (
@@ -210,7 +226,17 @@ export function eaTerminationBenefit(input: {
   ).toDecimalPlaces(2);
   const completedYears = Math.floor(completed / 12);
   const daysPerYear = eaTerminationBenefitDaysPerYear(completedYears);
-  const eligible = completed >= 12;
+  const monthlyEquivalent =
+    input.payBasis === "daily" && input.dailyRate
+      ? input.dailyRate.mul(26)
+      : input.payBasis === "hourly" && input.hourlyRate
+        ? input.hourlyRate.mul(input.normalHoursPerDay ?? 8).mul(26)
+        : input.monthlyBasic;
+  const inScope = eaCoveredForTerminationBenefit({
+    monthlyBasic: monthlyEquivalent.toNumber(),
+    firstScheduleManualWorker: input.firstScheduleManualWorker,
+  });
+  const eligible = completed >= 12 && inScope;
   return {
     eligible,
     monthsOfService: nearest,

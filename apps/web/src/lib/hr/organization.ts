@@ -69,6 +69,7 @@ export type OrgHubData = {
 export type BranchRow = {
   id: string;
   name: string;
+  address: string | null;
   state: string | null;
   weekendMode: "sat_sun" | "fri_sat" | "sun_only";
   payrollCutoffDay: number;
@@ -370,7 +371,7 @@ export async function listBranches(): Promise<BranchRow[]> {
     supabase
       .from("branches")
       .select(
-        "id, name, state, weekend_mode, payroll_cutoff_day, hrdf_enabled, hrdf_registration_number, hrdf_rate, lindung_enabled, epf_employer_number, socso_employer_code, lhdn_employer_number, epf_wage_rounding, lindung_employer_rate, geofence_enabled, latitude, longitude, geofence_radius_m, geofence_outside_action, created_at",
+        "id, name, address, state, weekend_mode, payroll_cutoff_day, hrdf_enabled, hrdf_registration_number, hrdf_rate, lindung_enabled, epf_employer_number, socso_employer_code, lhdn_employer_number, epf_wage_rounding, lindung_employer_rate, geofence_enabled, latitude, longitude, geofence_radius_m, geofence_outside_action, created_at",
       )
       .eq("organization_id", organizationId)
       .order("name"),
@@ -389,6 +390,7 @@ export async function listBranches(): Promise<BranchRow[]> {
   return (data ?? []).map((row) => ({
     id: row.id,
     name: row.name,
+    address: row.address ?? null,
     state: row.state ?? null,
     weekendMode: row.weekend_mode,
     payrollCutoffDay: row.payroll_cutoff_day,

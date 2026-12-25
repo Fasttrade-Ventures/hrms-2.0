@@ -53,6 +53,11 @@ export type EmployeeDetail = {
   status: "active" | "inactive" | "terminated";
   joinDate: string;
   lastWorkingDate: string | null;
+  contractEndDate: string | null;
+  terminationKind: string | null;
+  noticeMode: string | null;
+  unusedLeaveDays: number | null;
+  terminationIncludeBenefit: boolean;
   branchId: string | null;
   departmentId: string | null;
   managerEmployeeId: string | null;
@@ -103,6 +108,7 @@ export type EmployeeDetail = {
     isDisabled: boolean;
     passportNumber: string | null;
     passportCountry: string | null;
+    firstScheduleManualWorker: boolean;
     voluntaryEpfExtraRate: number;
     profilePhotoPath: string | null;
     profilePhotoUrl: string | null;
@@ -344,6 +350,11 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
       status,
       join_date,
       last_working_date,
+      contract_end_date,
+      termination_kind,
+      notice_mode,
+      unused_leave_days,
+      termination_include_benefit,
       branch_id,
       department_id,
       manager_employee_id,
@@ -392,6 +403,7 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         is_disabled,
         passport_number,
         passport_country,
+        first_schedule_manual_worker,
         profile_photo_path,
         employment_basis,
         hourly_rate,
@@ -529,6 +541,15 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
     status: employee.status,
     joinDate: employee.join_date,
     lastWorkingDate: (employee as { last_working_date?: string | null }).last_working_date ?? null,
+    contractEndDate: (employee as { contract_end_date?: string | null }).contract_end_date ?? null,
+    terminationKind: (employee as { termination_kind?: string | null }).termination_kind ?? null,
+    noticeMode: (employee as { notice_mode?: string | null }).notice_mode ?? null,
+    unusedLeaveDays:
+      (employee as { unused_leave_days?: number | string | null }).unused_leave_days == null
+        ? null
+        : Number((employee as { unused_leave_days?: number | string | null }).unused_leave_days),
+    terminationIncludeBenefit:
+      (employee as { termination_include_benefit?: boolean | null }).termination_include_benefit !== false,
     branchId: employee.branch_id,
     departmentId: employee.department_id,
     managerEmployeeId: employee.manager_employee_id,
@@ -587,6 +608,9 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
       isDisabled: (profile as { is_disabled?: boolean } | null)?.is_disabled ?? false,
       passportNumber: (profile as { passport_number?: string | null } | null)?.passport_number ?? null,
       passportCountry: (profile as { passport_country?: string | null } | null)?.passport_country ?? null,
+      firstScheduleManualWorker: Boolean(
+        (profile as { first_schedule_manual_worker?: boolean } | null)?.first_schedule_manual_worker,
+      ),
       voluntaryEpfExtraRate: Number(compensation?.voluntary_epf_extra_rate ?? 0),
       profilePhotoPath: profile?.profile_photo_path ?? null,
       profilePhotoUrl: getEmployeeProfilePhotoUrl(profile?.profile_photo_path ?? null),

@@ -69,6 +69,7 @@ function normalizeTime(value: string): string {
 function readBranchForm(formData: FormData) {
   return {
     name: String(formData.get("name") ?? "").trim(),
+    address: String(formData.get("address") ?? "").trim(),
     state: String(formData.get("state") ?? "").trim(),
     weekendMode: String(formData.get("weekendMode") ?? "sat_sun").trim(),
     payrollCutoffDay: String(formData.get("payrollCutoffDay") ?? "6").trim(),
@@ -91,6 +92,7 @@ function readBranchForm(formData: FormData) {
 
 function branchPayload(parsed: {
   name: string;
+  address: string | null;
   state: string | null;
   weekendMode: string;
   payrollCutoffDay: number;
@@ -111,6 +113,7 @@ function branchPayload(parsed: {
 }) {
   return {
     name: parsed.name,
+    address: parsed.address,
     state: parsed.state,
     weekend_mode: parsed.weekendMode,
     payroll_cutoff_day: parsed.payrollCutoffDay,

@@ -121,6 +121,7 @@ export async function createEmployeeRecord(
       annual_leave_carry_forward: input.annualLeaveCarryForward ?? 0,
       status: "active",
       join_date: input.joinDate,
+      contract_end_date: input.contractEndDate ?? null,
     })
     .select("id")
     .single();
@@ -163,6 +164,7 @@ export async function createEmployeeRecord(
     is_disabled: input.isDisabled ?? false,
     passport_number: input.passportNumber ?? null,
     passport_country: input.passportCountry?.toUpperCase() ?? null,
+    first_schedule_manual_worker: input.firstScheduleManualWorker ?? false,
     profile_photo_path: input.profilePhotoPath ?? null,
     employment_basis: input.employmentBasis ?? null,
     hourly_rate: input.hourlyRate ?? null,

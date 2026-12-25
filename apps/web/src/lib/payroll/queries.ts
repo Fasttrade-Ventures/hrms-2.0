@@ -34,6 +34,7 @@ export type PayrunLineItem = {
   pcb: string;
   pcbAutoAmount: number | null;
   pcbManualAmount: number | null;
+  pcbOverrideReason: string | null;
   hrdfEmployer: string;
   netPay: string;
   requiresResolution: boolean;
@@ -199,7 +200,7 @@ export async function getPayrunDetail(
     supabase
       .from("payroll_payrun_items")
       .select(
-        "id, gross_pay, epf_employee, epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb, pcb_auto_amount, hrdf_employer, net_pay, requires_resolution, anomaly_flags, employees(employee_number, full_name, email, employee_tax_profiles(pcb_manual_amount)), branches(name)",
+        "id, gross_pay, epf_employee, epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb, pcb_auto_amount, pcb_override_reason, hrdf_employer, net_pay, requires_resolution, anomaly_flags, employees(employee_number, full_name, email, employee_tax_profiles(pcb_manual_amount, pcb_manual_reason)), branches(name)",
         { count: "exact" },
       )
       .eq("payrun_id", payrunId)
@@ -248,8 +249,8 @@ export async function getPayrunDetail(
     const taxProfileRelation = (
       employee as {
         employee_tax_profiles?:
-          | { pcb_manual_amount?: string | number | null }
-          | Array<{ pcb_manual_amount?: string | number | null }>
+          | { pcb_manual_amount?: string | number | null; pcb_manual_reason?: string | null }
+          | Array<{ pcb_manual_amount?: string | number | null; pcb_manual_reason?: string | null }>
           | null;
       } | null
     )?.employee_tax_profiles;
@@ -283,6 +284,10 @@ export async function getPayrunDetail(
         taxProfile?.pcb_manual_amount === null || taxProfile?.pcb_manual_amount === undefined
           ? null
           : Number(taxProfile.pcb_manual_amount),
+      pcbOverrideReason:
+        (row as { pcb_override_reason?: string | null }).pcb_override_reason ??
+        taxProfile?.pcb_manual_reason ??
+        null,
       hrdfEmployer: row.hrdf_employer,
       netPay: row.net_pay,
       requiresResolution: row.requires_resolution,

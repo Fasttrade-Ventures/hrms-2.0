@@ -158,6 +158,13 @@ export function BranchForm({
             <HrTextInput defaultValue={branch?.name ?? ""} id="name" name="name" required />
           </HrField>
           <HrField
+            hint="Printed on payslips for employees of this branch. Falls back to the company address."
+            id="address"
+            label="Branch address"
+          >
+            <HrTextInput defaultValue={branch?.address ?? ""} id="address" name="address" />
+          </HrField>
+          <HrField
             hint={
               isMy
                 ? "Used to import Malaysia public holidays for this branch."

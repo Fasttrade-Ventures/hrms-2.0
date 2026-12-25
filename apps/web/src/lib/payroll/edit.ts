@@ -335,6 +335,7 @@ export async function overridePayrunPcb(
   payrunItemId: string,
   amount: number | null,
   userId: string,
+  reason?: string | null,
 ): Promise<void> {
   await requireRoleOrPermission(["hr_administrator"], ["payroll_processor"]);
   const organizationId = await requireOrganizationId();
@@ -366,7 +367,7 @@ export async function overridePayrunPcb(
     throw new Error("Only draft payrun lines can be edited.");
   }
 
-  await setEmployeePcbManualAmount(item.employee_id, amount, userId);
+  await setEmployeePcbManualAmount(item.employee_id, amount, userId, reason);
 
   const componentIdByCode = await ensurePayrollComponents(supabase, organizationId);
   const { data: components, error: componentsError } = await supabase
@@ -479,7 +480,10 @@ export async function overridePayrunPcb(
 
   const { error: itemUpdateError } = await supabase
     .from("payroll_payrun_items")
-    .update(payrunItemPatchFromResult(result))
+    .update({
+      ...payrunItemPatchFromResult(result),
+      pcb_override_reason: amount === null ? null : (reason?.trim() || null),
+    })
     .eq("id", payrunItemId);
 
   if (itemUpdateError) throw new Error(itemUpdateError.message);

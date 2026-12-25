@@ -128,6 +128,7 @@ export type YearEndEmployee = {
   citizenship: "citizen" | "pr" | "foreign" | null;
   joinDate: string | null;
   lastWorkingDate: string | null;
+  contractEndDate: string | null;
   dateOfBirth: string | null;
   employmentType: string | null;
   pcbCategory: 1 | 2 | 3;
@@ -158,9 +159,18 @@ const CP8D_EMPLOYEE_STATUS: Record<string, number> = {
   intern: 5,
 };
 
-/** Retirement / end date: termination in the year, else minimum retirement age 60 (Act 753). */
-export function cp8dEndDate(row: Pick<YearEndEmployee, "lastWorkingDate" | "dateOfBirth">, year: number): string {
+/**
+ * CP8D field 6 (C.P.8D Pin. 2025): termination date if the employee left in the year;
+ * otherwise the retirement or contract end date from the employment contract or written law.
+ * The 60th birthday is only a fallback when HR has not recorded a contract/retirement date.
+ * https://www.hasil.gov.my/wp-content/uploads/c.p.8d_information_layout_2.pdf
+ */
+export function cp8dEndDate(
+  row: Pick<YearEndEmployee, "lastWorkingDate" | "dateOfBirth"> & { contractEndDate?: string | null },
+  year: number,
+): string {
   if (row.lastWorkingDate && Number(row.lastWorkingDate.slice(0, 4)) <= year) return ddmmyyyy(row.lastWorkingDate);
+  if (row.contractEndDate) return ddmmyyyy(row.contractEndDate);
   if (row.dateOfBirth) {
     const retirementYear = Number(row.dateOfBirth.slice(0, 4)) + 60;
     return ddmmyyyy(`${retirementYear}${row.dateOfBirth.slice(4, 10)}`);
@@ -363,7 +373,7 @@ async function loadYearEndEmployees(
   let employeeQuery = supabase
     .from("employees")
     .select(
-      `id, employee_number, full_name, job_title, branch_id, join_date, last_working_date, employment_type,
+      `id, employee_number, full_name, job_title, branch_id, join_date, last_working_date, contract_end_date, employment_type,
        employee_profiles(ic_number, passport_number, tax_number, epf_number, socso_number, citizenship, date_of_birth, marital_status, is_disabled),
        employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload),
        employee_dependents(dependent_type, is_disabled, in_higher_education)`,
@@ -399,6 +409,7 @@ async function loadYearEndEmployees(
       citizenship: (profile?.citizenship as YearEndEmployee["citizenship"]) ?? null,
       joinDate: employee.join_date ?? null,
       lastWorkingDate: employee.last_working_date ?? null,
+      contractEndDate: (employee as { contract_end_date?: string | null }).contract_end_date ?? null,
       dateOfBirth: (profile?.date_of_birth as string | null) ?? null,
       employmentType: employee.employment_type ?? null,
       pcbCategory: tp1.pcbCategory,

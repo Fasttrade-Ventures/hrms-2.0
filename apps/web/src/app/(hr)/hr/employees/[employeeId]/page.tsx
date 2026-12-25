@@ -83,7 +83,15 @@ export default async function ViewEmployeePage({
         country={payroll.country}
         currency={payroll.currency}
         employeeId={employee.id}
-        service={{ joinDate: employee.joinDate, lastWorkingDate: employee.lastWorkingDate }}
+        service={{
+          joinDate: employee.joinDate,
+          lastWorkingDate: employee.lastWorkingDate,
+          firstScheduleManualWorker: employee.profile.firstScheduleManualWorker,
+          terminationKind: employee.terminationKind,
+          noticeMode: employee.noticeMode,
+          unusedLeaveDays: employee.unusedLeaveDays,
+          terminationIncludeBenefit: employee.terminationIncludeBenefit,
+        }}
         taxProfile={payroll.taxProfile}
       />
 

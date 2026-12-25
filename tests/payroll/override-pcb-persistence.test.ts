@@ -201,13 +201,13 @@ describe("overridePayrunPcb", () => {
     const message = `${operation} failed`;
     mockClient({ writeErrors: { [operation]: message } });
 
-    await expect(overridePayrunPcb("item-1", 100, "user-1")).rejects.toThrow(message);
+    await expect(overridePayrunPcb("item-1", 100, "user-1", "TP1 letter")).rejects.toThrow(message);
   });
 
   it("rejects a non-draft payrun before changing the sticky amount", async () => {
     mockClient({ payrunStatus: "approved" });
 
-    await expect(overridePayrunPcb("item-1", 100, "user-1")).rejects.toThrow(
+    await expect(overridePayrunPcb("item-1", 100, "user-1", "TP1 letter")).rejects.toThrow(
       "Only draft payrun lines can be edited.",
     );
 
@@ -221,9 +221,14 @@ describe("overridePayrunPcb", () => {
   ] as const)("%s the sticky amount before rebuilding compute input", async (_label, amount) => {
     mockClient();
 
-    await overridePayrunPcb("item-1", amount, "user-1");
+    await overridePayrunPcb("item-1", amount, "user-1", amount === null ? null : "TP1 letter");
 
-    expect(setEmployeePcbManualAmount).toHaveBeenCalledWith("employee-1", amount, "user-1");
+    expect(setEmployeePcbManualAmount).toHaveBeenCalledWith(
+      "employee-1",
+      amount,
+      "user-1",
+      amount === null ? null : "TP1 letter",
+    );
     expect(setEmployeePcbManualAmount).toHaveBeenCalledBefore(buildEmployeePayrunComputeInput);
   });
 
@@ -233,11 +238,11 @@ describe("overridePayrunPcb", () => {
       new Error("PCB amount must be zero or greater."),
     );
 
-    await expect(overridePayrunPcb("item-1", -1, "user-1")).rejects.toThrow(
+    await expect(overridePayrunPcb("item-1", -1, "user-1", "TP1 letter")).rejects.toThrow(
       "PCB amount must be zero or greater.",
     );
 
-    expect(setEmployeePcbManualAmount).toHaveBeenCalledWith("employee-1", -1, "user-1");
+    expect(setEmployeePcbManualAmount).toHaveBeenCalledWith("employee-1", -1, "user-1", "TP1 letter");
     expect(buildEmployeePayrunComputeInput).not.toHaveBeenCalled();
   });
 
@@ -245,7 +250,7 @@ describe("overridePayrunPcb", () => {
     const insertedRows: unknown[] = [];
     mockClient({ insertedRows });
 
-    await overridePayrunPcb("item-1", 100, "user-1");
+    await overridePayrunPcb("item-1", 100, "user-1", "TP1 letter");
 
     expect(insertedRows).toContainEqual([
       {

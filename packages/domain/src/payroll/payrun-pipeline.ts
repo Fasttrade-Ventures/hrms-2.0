@@ -64,6 +64,8 @@ export const MY_ADDITIONAL_REMUNERATION_CODES: ReadonlySet<string> = new Set([
   "COMMISSION",
   "GRATUITY",
   "LEAVE_ENCASHMENT",
+  "NOTICE_IN_LIEU",
+  "TERMINATION_BENEFIT",
 ]);
 
 function isAdditionalRemuneration(line: PayrunLine): boolean {

@@ -201,10 +201,15 @@ export async function saveOrganizationLetterContactsAction(
     await requireRole(...LETTER_ROLES);
     const companyEmail = String(formData.get("companyEmail") ?? "").trim() || null;
     const companyPhone = String(formData.get("companyPhone") ?? "").trim() || null;
+    const companyAddress = String(formData.get("companyAddress") ?? "").trim() || null;
     if (companyEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(companyEmail)) {
       return { error: "Enter a valid company email, or leave it blank." };
     }
-    await setOrganizationLetterContacts(await requireOrganizationId(), { companyEmail, companyPhone });
+    await setOrganizationLetterContacts(await requireOrganizationId(), {
+      companyEmail,
+      companyPhone,
+      companyAddress,
+    });
     revalidatePath("/hr/letters");
     return { success: "Company contacts saved." };
   } catch (error) {

@@ -332,6 +332,7 @@ export async function overridePayrunPcbAction(
   const clear =
     String(formData.get("clear") ?? "") === "1" || String(formData.get("pcbMode") ?? "") === "auto";
   const amountRaw = String(formData.get("amount") ?? "");
+  const reason = String(formData.get("pcbManualReason") ?? "");
   try {
     const session = await guardPayroll();
     const { overridePayrunPcb } = await import("@/lib/payroll/edit");
@@ -339,6 +340,7 @@ export async function overridePayrunPcbAction(
       payrunItemId,
       clear ? null : parsePcbAmount(amountRaw),
       session.user.id,
+      reason,
     );
     revalidatePath("/hr/payroll");
     if (payrunId) revalidatePath(`/hr/payroll/${payrunId}`);
@@ -533,6 +535,7 @@ export async function setEmployeePcbManualAmountAction(
   const employeeId = String(formData.get("employeeId") ?? "");
   const mode = String(formData.get("pcbMode") ?? "auto");
   const raw = String(formData.get("pcbManualAmount") ?? "");
+  const reason = String(formData.get("pcbManualReason") ?? "");
   try {
     const session = await guardPayroll();
     const { setEmployeePcbManualAmount } = await import("@/lib/payroll/compensation");
@@ -540,12 +543,39 @@ export async function setEmployeePcbManualAmountAction(
       await setEmployeePcbManualAmount(employeeId, null, session.user.id);
     } else {
       const amount = parsePcbAmount(raw);
-      await setEmployeePcbManualAmount(employeeId, amount, session.user.id);
+      await setEmployeePcbManualAmount(employeeId, amount, session.user.id, reason);
     }
     revalidateEmployee(employeeId);
     return { success: "PCB setting saved." };
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Failed to save PCB." };
+  }
+}
+
+export async function saveTerminationSettlementAction(
+  _prev: HrActionState,
+  formData: FormData,
+): Promise<HrActionState> {
+  const employeeId = String(formData.get("employeeId") ?? "");
+  try {
+    await guardPayroll();
+    const unusedRaw = String(formData.get("unusedLeaveDays") ?? "").trim();
+    const { saveTerminationSettlement } = await import("@/lib/payroll/termination-settlement");
+    await saveTerminationSettlement({
+      employeeId,
+      lastWorkingDate: String(formData.get("lastWorkingDate") ?? "").trim() || null,
+      terminationKind: String(formData.get("terminationKind") ?? "").trim() || null,
+      noticeMode: String(formData.get("noticeMode") ?? "").trim() || null,
+      unusedLeaveDays: unusedRaw === "" ? null : Number(unusedRaw),
+      includeBenefit: formData.get("includeBenefit") === "on",
+    });
+    revalidateEmployee(employeeId);
+    return {
+      success:
+        "Termination details saved. The Malaysian payrun covering the last working day will add unused leave, notice pay and any termination benefit.",
+    };
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Failed to save termination details." };
   }
 }
 
