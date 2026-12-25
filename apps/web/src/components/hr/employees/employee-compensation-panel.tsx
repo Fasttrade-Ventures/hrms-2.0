@@ -169,7 +169,32 @@ export function EmployeeCompensationPanel({
                   name="eisEligible"
                   type="checkbox"
                 />
-                <span className="text-muted-foreground">EIS eligible</span>
+                <span className="text-muted-foreground">
+                  EIS eligible (ages 18–59, citizens and PR only are applied automatically)
+                </span>
+              </label>
+              <input name="myStatutoryFlags" type="hidden" value="1" />
+              <label className="flex items-center gap-2 text-sm md:col-span-2">
+                <input
+                  className="size-4 rounded border border-input"
+                  defaultChecked={compensation.lindungOptedOut ?? false}
+                  name="lindungOptedOut"
+                  type="checkbox"
+                />
+                <span className="text-muted-foreground">
+                  Opted out of LINDUNG 24 Jam (Malaysians only, via Portal Lindung Faedah)
+                </span>
+              </label>
+              <label className="flex items-center gap-2 text-sm md:col-span-2">
+                <input
+                  className="size-4 rounded border border-input"
+                  defaultChecked={compensation.socsoFirstContributionAfter55 ?? false}
+                  name="socsoFirstContributionAfter55"
+                  type="checkbox"
+                />
+                <span className="text-muted-foreground">
+                  First SOCSO-covered job started at age 55 or older (Second Category only)
+                </span>
               </label>
               <label className="space-y-1 text-sm">
                 <span className="text-muted-foreground">SOCSO category override</span>

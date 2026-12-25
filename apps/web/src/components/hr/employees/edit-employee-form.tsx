@@ -30,6 +30,7 @@ import {
   HrSelect,
   HrTextInput,
 } from "@/components/hr/employees/form-fields";
+import { ChildReliefFields, MyStatutoryFields } from "@/components/hr/employees/my-statutory-fields";
 import { AuEmployeeFields } from "@/components/hr/employees/au-employee-fields";
 import { Label } from "@/components/ui/label";
 import { currencySymbolLabel, type DisplayCurrency } from "@/lib/money";
@@ -708,6 +709,16 @@ export function EditEmployeeForm({
                   </>
                 )}
               </div>
+              {isAu ? null : (
+                <MyStatutoryFields
+                  values={{
+                    citizenship: employee.profile.citizenship,
+                    taxResident: employee.profile.taxResident,
+                    isDisabled: employee.profile.isDisabled,
+                    lastWorkingDate: employee.lastWorkingDate,
+                  }}
+                />
+              )}
               {isAu ? (
                 <AuEmployeeFields
                   awardPacks={awardPacks}
@@ -822,6 +833,15 @@ export function EditEmployeeForm({
                         type="date"
                       />
                     </HrField>
+                    {isAu ? null : (
+                      <ChildReliefFields
+                        index={index}
+                        values={{
+                          isDisabled: child?.isDisabled,
+                          inHigherEducation: child?.inHigherEducation,
+                        }}
+                      />
+                    )}
                 </EmployeeFormRepeaterRow>
               );
             })}

@@ -21,6 +21,7 @@ import {
   HrSelect,
   HrTextInput,
 } from "@/components/hr/employees/form-fields";
+import { ChildReliefFields, MyStatutoryFields } from "@/components/hr/employees/my-statutory-fields";
 import { AuEmployeeFields } from "@/components/hr/employees/au-employee-fields";
 import { Button } from "@/components/ui/button";
 import { currencySymbolLabel, type DisplayCurrency } from "@/lib/money";
@@ -431,6 +432,7 @@ export function CreateEmployeeForm({
                   </HrField>
                 </div>
                 <HrCheckbox defaultChecked id="eisEligible" label="Eligible for EIS" name="eisEligible" />
+                <MyStatutoryFields />
               </>
             )}
         </EmployeeFormPayrollSection>
@@ -487,6 +489,7 @@ export function CreateEmployeeForm({
               <HrField id={`childDob_${index}`} label="DOB">
                 <HrTextInput id={`childDob_${index}`} name={`childDob_${index}`} type="date" />
               </HrField>
+              {isAu ? null : <ChildReliefFields index={index} />}
             </EmployeeFormRepeaterRow>
           ))}
           {childCount === 0 ? (

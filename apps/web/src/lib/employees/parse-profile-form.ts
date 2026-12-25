@@ -81,6 +81,8 @@ export function parseEmployeeProfileFormData(
       icNumber: String(formData.get(`childIc_${index}`) ?? "").trim() || null,
       isWorking: null,
       dateOfBirth: String(formData.get(`childDob_${index}`) ?? "").trim() || null,
+      isDisabled: readCheckbox(formData, `childDisabled_${index}`),
+      inHigherEducation: readCheckbox(formData, `childHigherEducation_${index}`),
     });
   }
 
@@ -136,6 +138,10 @@ export function parseEmployeeProfileFormData(
     epfEmployeeRate: isAu ? undefined : String(formData.get("epfEmployeeRate") ?? "").trim() || undefined,
     epfEmployerRate: isAu ? undefined : String(formData.get("epfEmployerRate") ?? "").trim() || undefined,
     eisEligible: isAu ? undefined : readCheckbox(formData, "eisEligible"),
+    citizenship: isAu ? undefined : emptyToNull(formData.get("citizenship")),
+    taxResident: isAu || !formData.has("taxResidentField") ? undefined : readCheckbox(formData, "taxResident"),
+    isDisabled: isAu || !formData.has("isDisabledField") ? undefined : readCheckbox(formData, "isDisabled"),
+    lastWorkingDate: emptyToNull(formData.get("lastWorkingDate")),
     voluntaryEpfExtraRate: isAu
       ? undefined
       : String(formData.get("voluntaryEpfExtraRate") ?? "").trim() || undefined,

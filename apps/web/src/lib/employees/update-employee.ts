@@ -1,3 +1,4 @@
+import { inferCitizenshipFromIc } from "@hrms/domain";
 import type { CreateEmployeeInput } from "@hrms/validation";
 
 import { logEmployeeEvent } from "@/lib/audit/log-employee-event";
@@ -61,6 +62,7 @@ export async function updateEmployeeFullProfile(
       annual_leave_entitlement: input.annualLeaveEntitlement ?? 14,
       annual_leave_carry_forward: input.annualLeaveCarryForward ?? 0,
       join_date: input.joinDate,
+      last_working_date: input.lastWorkingDate ?? null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", employeeId)
@@ -117,6 +119,11 @@ export async function updateEmployeeFullProfile(
       // send them, so a profile save must not reset a 12% rate back to 11%.
       ...(input.epfEmployeeRate != null ? { epf_employee_rate: input.epfEmployeeRate } : {}),
       ...(input.epfEmployerRate != null ? { epf_employer_rate: input.epfEmployerRate } : {}),
+      ...(input.citizenship !== undefined
+        ? { citizenship: input.citizenship ?? inferCitizenshipFromIc(input.icNumber) }
+        : {}),
+      ...(input.taxResident !== undefined ? { tax_resident: input.taxResident } : {}),
+      ...(input.isDisabled !== undefined ? { is_disabled: input.isDisabled } : {}),
       profile_photo_path: input.profilePhotoPath ?? null,
       employment_basis: input.employmentBasis ?? null,
       hourly_rate: input.hourlyRate ?? null,
@@ -162,6 +169,8 @@ export async function updateEmployeeFullProfile(
         ic_number: dependent.icNumber ?? null,
         is_working: dependent.isWorking ?? null,
         date_of_birth: dependent.dateOfBirth ?? null,
+        is_disabled: dependent.isDisabled ?? false,
+        in_higher_education: dependent.inHigherEducation ?? false,
       })),
     );
     if (error) throw new Error(error.message);

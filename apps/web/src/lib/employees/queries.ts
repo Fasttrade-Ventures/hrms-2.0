@@ -52,6 +52,7 @@ export type EmployeeDetail = {
   email: string;
   status: "active" | "inactive" | "terminated";
   joinDate: string;
+  lastWorkingDate: string | null;
   branchId: string | null;
   departmentId: string | null;
   managerEmployeeId: string | null;
@@ -97,6 +98,9 @@ export type EmployeeDetail = {
     epfEmployeeRate: number;
     epfEmployerRate: number;
     eisEligible: boolean;
+    citizenship: "citizen" | "pr" | "foreign" | null;
+    taxResident: boolean;
+    isDisabled: boolean;
     voluntaryEpfExtraRate: number;
     profilePhotoPath: string | null;
     profilePhotoUrl: string | null;
@@ -120,6 +124,8 @@ export type EmployeeDetail = {
     icNumber: string | null;
     isWorking: boolean | null;
     dateOfBirth: string | null;
+    isDisabled: boolean;
+    inHigherEducation: boolean;
   }>;
   emergencyContacts: Array<{
     id: string;
@@ -332,6 +338,7 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
       email,
       status,
       join_date,
+      last_working_date,
       branch_id,
       department_id,
       manager_employee_id,
@@ -375,6 +382,9 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         epf_employee_rate,
         epf_employer_rate,
         eis_eligible,
+        citizenship,
+        tax_resident,
+        is_disabled,
         profile_photo_path,
         employment_basis,
         hourly_rate,
@@ -389,7 +399,7 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         award_classification_code
       ),
       employee_emergency_contacts(id, name, relationship, phone),
-      employee_dependents(id, dependent_type, full_name, ic_number, is_working, date_of_birth),
+      employee_dependents(id, dependent_type, full_name, ic_number, is_working, date_of_birth, is_disabled, in_higher_education),
       employee_allowed_leave_types(leave_type_id, leave_types(name)),
       employee_compensation(voluntary_epf_extra_rate),
       organization_memberships(user_id, roles)
@@ -508,6 +518,7 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
     email: employee.email,
     status: employee.status,
     joinDate: employee.join_date,
+    lastWorkingDate: (employee as { last_working_date?: string | null }).last_working_date ?? null,
     branchId: employee.branch_id,
     departmentId: employee.department_id,
     managerEmployeeId: employee.manager_employee_id,
@@ -560,6 +571,10 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
       epfEmployeeRate: Number(profile?.epf_employee_rate ?? 11),
       epfEmployerRate: Number(profile?.epf_employer_rate ?? 13),
       eisEligible: profile?.eis_eligible ?? true,
+      citizenship:
+        ((profile as { citizenship?: "citizen" | "pr" | "foreign" | null } | null)?.citizenship ?? null),
+      taxResident: (profile as { tax_resident?: boolean } | null)?.tax_resident ?? true,
+      isDisabled: (profile as { is_disabled?: boolean } | null)?.is_disabled ?? false,
       voluntaryEpfExtraRate: Number(compensation?.voluntary_epf_extra_rate ?? 0),
       profilePhotoPath: profile?.profile_photo_path ?? null,
       profilePhotoUrl: getEmployeeProfilePhotoUrl(profile?.profile_photo_path ?? null),
@@ -584,6 +599,8 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         ic_number: string | null;
         is_working: boolean | null;
         date_of_birth: string | null;
+        is_disabled?: boolean | null;
+        in_higher_education?: boolean | null;
       }) => ({
         id: dependent.id,
         dependentType: dependent.dependent_type,
@@ -591,6 +608,8 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         icNumber: dependent.ic_number,
         isWorking: dependent.is_working,
         dateOfBirth: dependent.date_of_birth,
+        isDisabled: dependent.is_disabled ?? false,
+        inHigherEducation: dependent.in_higher_education ?? false,
       }),
     ),
     emergencyContacts: (employee.employee_emergency_contacts ?? []).map((contact) => ({

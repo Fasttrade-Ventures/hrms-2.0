@@ -13,6 +13,10 @@ export type EmployeeCompensation = {
   epfEmployeeRate: number;
   epfEmployerRate: number;
   eisEligible: boolean;
+  /** Malaysian employee opted out of LINDUNG 24 Jam (foreign workers cannot). */
+  lindungOptedOut?: boolean;
+  /** First SOCSO-covered job started at 55 or older: Second Category only, no EIS. */
+  socsoFirstContributionAfter55?: boolean;
 };
 
 export type RecurringAllowance = {
@@ -34,6 +38,7 @@ export type AllowanceComponentOption = {
 export type EmployeeTaxProfile = {
   maritalStatus: string | null;
   spouseWorking: boolean | null;
+  spouseDisabled: boolean;
   childCount: number;
   zakatAnnual: number;
   zakatMonthly: number;
@@ -73,7 +78,7 @@ export async function getEmployeeCompensation(
   const { data: employee } = await supabase
     .from("employees")
     .select(
-      `employee_profiles(pay_basis, basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible),
+      `employee_profiles(pay_basis, basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, lindung_opted_out, socso_first_contribution_after_55),
        employee_compensation(pay_basis, basic_salary, hourly_rate, daily_rate, ot_hourly_rate, voluntary_epf_extra_rate, socso_category_override)`,
     )
     .eq("organization_id", organizationId)
@@ -105,6 +110,8 @@ export async function getEmployeeCompensation(
     epfEmployeeRate: Number(profile?.epf_employee_rate ?? 11),
     epfEmployerRate: Number(profile?.epf_employer_rate ?? 13),
     eisEligible: profile?.eis_eligible ?? true,
+    lindungOptedOut: profile?.lindung_opted_out ?? false,
+    socsoFirstContributionAfter55: profile?.socso_first_contribution_after_55 ?? false,
   };
 }
 
@@ -172,6 +179,10 @@ export async function upsertEmployeeCompensation(
       epf_employee_rate: input.epfEmployeeRate,
       epf_employer_rate: input.epfEmployerRate,
       eis_eligible: input.eisEligible,
+      ...(input.lindungOptedOut !== undefined ? { lindung_opted_out: input.lindungOptedOut } : {}),
+      ...(input.socsoFirstContributionAfter55 !== undefined
+        ? { socso_first_contribution_after_55: input.socsoFirstContributionAfter55 }
+        : {}),
     })
     .eq("employee_id", employeeId);
 }
@@ -287,7 +298,7 @@ export async function getEmployeeTaxProfile(
     .from("employees")
     .select(
       `employee_profiles(marital_status),
-       employee_tax_profiles(marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
+       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
        employee_dependents(dependent_type, is_working)`,
     )
     .eq("organization_id", organizationId)
@@ -319,6 +330,7 @@ export async function getEmployeeTaxProfile(
   return {
     maritalStatus: tax?.marital_status ?? profile?.marital_status ?? null,
     spouseWorking: tax?.spouse_working ?? spouseDependent?.is_working ?? null,
+    spouseDisabled: tax?.spouse_disabled ?? false,
     childCount,
     zakatAnnual: Number(tax?.zakat_annual ?? 0),
     zakatMonthly: Number(tax?.zakat_monthly ?? 0),
@@ -339,6 +351,7 @@ export async function upsertEmployeeTaxProfile(
   input: {
     maritalStatus?: string | null;
     spouseWorking?: boolean | null;
+    spouseDisabled?: boolean;
     zakatAnnual: number;
     zakatMonthly?: number;
     otherReliefs?: number;
@@ -359,6 +372,7 @@ export async function upsertEmployeeTaxProfile(
     tp1_payload: { otherReliefs: number };
     updated_at: string;
     pcb_manual_amount?: number | null;
+    spouse_disabled?: boolean;
   } = {
     employee_id: employeeId,
     organization_id: organizationId,
@@ -372,6 +386,9 @@ export async function upsertEmployeeTaxProfile(
 
   if (input.pcbManualAmount !== undefined) {
     row.pcb_manual_amount = input.pcbManualAmount;
+  }
+  if (input.spouseDisabled !== undefined) {
+    row.spouse_disabled = input.spouseDisabled;
   }
 
   const { error } = await supabase.from("employee_tax_profiles").upsert(row);

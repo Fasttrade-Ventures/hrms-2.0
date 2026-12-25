@@ -1,0 +1,64 @@
+import { requireOrganizationId } from "@/lib/auth/organization-context";
+import { requireRole } from "@/lib/auth/session";
+import { loadOrganizationCountry } from "@/lib/payroll/organization-country";
+import { createClient } from "@/lib/supabase/server";
+
+export type StatutoryDataGap = {
+  employeeId: string;
+  employeeNumber: string | null;
+  fullName: string;
+  missing: string[];
+};
+
+type PrecheckRow = {
+  id: string;
+  employee_number: string | null;
+  full_name: string;
+  employee_profiles:
+    | {
+        date_of_birth: string | null;
+        citizenship: string | null;
+        ic_number: string | null;
+      }
+    | Array<{ date_of_birth: string | null; citizenship: string | null; ic_number: string | null }>
+    | null;
+};
+
+/** Pure check so it can be unit-tested: what a Malaysian payrun needs to compute EPF, SOCSO, EIS and PCB. */
+export function statutoryGapsFor(profile: {
+  date_of_birth: string | null;
+  citizenship: string | null;
+  ic_number: string | null;
+} | null): string[] {
+  const missing: string[] = [];
+  if (!profile?.date_of_birth) missing.push("Date of birth (EPF age rates, SOCSO category, EIS age limit)");
+  if (!profile?.citizenship) missing.push("Citizenship status (EPF schedule, EIS, HRDF)");
+  if (!profile?.ic_number?.trim()) missing.push("IC / passport number (KWSP, PERKESO, LHDN files)");
+  return missing;
+}
+
+/** Active employees of a Malaysian organisation whose statutory data is incomplete. */
+export async function listStatutoryDataGaps(): Promise<StatutoryDataGap[]> {
+  await requireRole("hr_administrator");
+  const organizationId = await requireOrganizationId();
+  const supabase = await createClient();
+  if ((await loadOrganizationCountry(supabase, organizationId)) !== "MY") return [];
+
+  const { data, error } = await supabase
+    .from("employees")
+    .select("id, employee_number, full_name, employee_profiles(date_of_birth, citizenship, ic_number)")
+    .eq("organization_id", organizationId)
+    .eq("status", "active")
+    .order("full_name");
+  if (error) throw new Error(error.message);
+
+  return ((data ?? []) as PrecheckRow[]).flatMap((row) => {
+    const profile = Array.isArray(row.employee_profiles)
+      ? (row.employee_profiles[0] ?? null)
+      : row.employee_profiles;
+    const missing = statutoryGapsFor(profile);
+    return missing.length
+      ? [{ employeeId: row.id, employeeNumber: row.employee_number, fullName: row.full_name, missing }]
+      : [];
+  });
+}

@@ -2,16 +2,21 @@ import Link from "next/link";
 
 import { HrLinkButton } from "@/components/hr/hr-ui.client";
 import { CreatePayrunWizard } from "@/components/hr/payroll/create-payrun-wizard";
+import { StatutoryPrecheckCard } from "@/components/hr/payroll/statutory-precheck-card";
 import { PortalSectionCard } from "@/components/portal/portal-section";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { requireRole } from "@/lib/auth/session";
 import { requireModule } from "@/lib/entitlements";
 import { listPayGroups } from "@/lib/payroll/queries";
+import { listStatutoryDataGaps } from "@/lib/payroll/statutory-precheck";
 
 export default async function NewPayrunPage() {
   await requireModule("payroll");
   await requireRole("hr_administrator");
-  const payGroups = await listPayGroups().catch(() => []);
+  const [payGroups, statutoryGaps] = await Promise.all([
+    listPayGroups().catch(() => []),
+    listStatutoryDataGaps().catch(() => []),
+  ]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -24,6 +29,8 @@ export default async function NewPayrunPage() {
         description="Configure scope, earning period, and pay date. Statutory amounts are computed from the domain pipeline."
         title="Create payrun"
       />
+
+      <StatutoryPrecheckCard gaps={statutoryGaps} />
 
       <PortalSectionCard title="Payrun setup">
         <CreatePayrunWizard payGroups={payGroups} />

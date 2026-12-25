@@ -136,6 +136,12 @@ export async function updateEmployeeCompensationAction(
       epfEmployeeRate: Number(formData.get("epfEmployeeRate") ?? 11),
       epfEmployerRate: Number(formData.get("epfEmployerRate") ?? 13),
       eisEligible: formData.get("eisEligible") === "on",
+      ...(formData.has("myStatutoryFlags")
+        ? {
+            lindungOptedOut: formData.get("lindungOptedOut") === "on",
+            socsoFirstContributionAfter55: formData.get("socsoFirstContributionAfter55") === "on",
+          }
+        : {}),
     });
     revalidateEmployee(employeeId);
     return { success: "Compensation saved." };
@@ -212,6 +218,7 @@ export async function updateEmployeeTaxProfileAction(
     await upsertEmployeeTaxProfile(employeeId, {
       maritalStatus: String(formData.get("maritalStatus") ?? "") || null,
       spouseWorking: spouseWorkingRaw === "yes" ? true : spouseWorkingRaw === "no" ? false : null,
+      spouseDisabled: formData.get("spouseDisabled") === "on",
       zakatAnnual: Number(formData.get("zakatAnnual") ?? 0),
       zakatMonthly: Number(formData.get("zakatMonthly") ?? 0),
       otherReliefs: Number(formData.get("otherReliefs") ?? 0),

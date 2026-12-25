@@ -1,4 +1,4 @@
-import { defaultAnnualLeaveDays } from "@hrms/domain";
+import { defaultAnnualLeaveDays, inferCitizenshipFromIc } from "@hrms/domain";
 import type { CreateEmployeeInput } from "@hrms/validation";
 import { sendEmployeeActivationEmail } from "@hrms/platform";
 
@@ -154,6 +154,9 @@ export async function createEmployeeRecord(
     epf_employee_rate: input.epfEmployeeRate ?? 11,
     epf_employer_rate: input.epfEmployerRate ?? 13,
     eis_eligible: input.eisEligible ?? true,
+    citizenship: input.citizenship ?? inferCitizenshipFromIc(input.icNumber),
+    tax_resident: input.taxResident ?? true,
+    is_disabled: input.isDisabled ?? false,
     profile_photo_path: input.profilePhotoPath ?? null,
     employment_basis: input.employmentBasis ?? null,
     hourly_rate: input.hourlyRate ?? null,
@@ -183,6 +186,8 @@ export async function createEmployeeRecord(
         ic_number: dependent.icNumber ?? null,
         is_working: dependent.isWorking ?? null,
         date_of_birth: dependent.dateOfBirth ?? null,
+        is_disabled: dependent.isDisabled ?? false,
+        in_higher_education: dependent.inHigherEducation ?? false,
       })),
     );
 

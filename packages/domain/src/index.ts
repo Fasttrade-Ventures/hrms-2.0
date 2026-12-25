@@ -9,6 +9,7 @@ export * from "./assets/status";
 export * from "./assets/custom-fields";
 export * from "./payroll/statutory-context";
 export * from "./payroll/employment-act-rules";
+export * from "./payroll/citizenship";
 export * from "./payroll/malaysia-statutory";
 export * from "./payroll/socso";
 export * from "./payroll/socso-bands";

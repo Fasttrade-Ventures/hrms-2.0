@@ -24,7 +24,12 @@ export const dependentSchema = z.object({
   icNumber: z.string().max(50).optional().nullable(),
   isWorking: z.boolean().optional().nullable(),
   dateOfBirth: optionalDate,
+  isDisabled: z.boolean().optional(),
+  inHigherEducation: z.boolean().optional(),
 });
+
+/** Malaysian statutory status: drives EPF Third Schedule part, EIS coverage and HRDF levy. */
+export const citizenshipSchema = z.enum(["citizen", "pr", "foreign"]);
 
 export const employmentBasisSchema = z.enum(["full_time", "part_time", "casual"]);
 
@@ -129,6 +134,10 @@ export const createEmployeeSchema = z.object({
   epfEmployeeRate: z.coerce.number().min(0).max(100).optional(),
   epfEmployerRate: z.coerce.number().min(0).max(100).optional(),
   eisEligible: z.boolean().optional(),
+  citizenship: citizenshipSchema.optional().nullable(),
+  taxResident: z.boolean().optional(),
+  isDisabled: z.boolean().optional(),
+  lastWorkingDate: optionalDate,
   voluntaryEpfExtraRate: z.coerce.number().min(0).max(100).optional(),
   profilePhotoPath: optionalText,
   removeProfilePhoto: z.boolean().optional(),

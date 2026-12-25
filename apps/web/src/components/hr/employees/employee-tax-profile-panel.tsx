@@ -106,6 +106,15 @@ export function EmployeeTaxProfilePanel({
               <option value="no">No</option>
             </select>
           </label>
+          <label className="flex items-center gap-2 text-sm md:col-span-2">
+            <input
+              className="size-4 rounded border border-input"
+              defaultChecked={taxProfile.spouseDisabled}
+              name="spouseDisabled"
+              type="checkbox"
+            />
+            <span className="text-muted-foreground">Spouse is disabled (OKU) – extra RM6,000 relief</span>
+          </label>
           <label className="space-y-1 text-sm md:col-span-2">
             <span className="text-muted-foreground">Qualifying children (from dependents)</span>
             <input

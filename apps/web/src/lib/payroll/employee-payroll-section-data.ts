@@ -69,6 +69,7 @@ export async function getEmployeePayrollSectionData(
       maritalStatus: employee.profile.maritalStatus,
       spouseWorking:
         employee.dependents.find((row) => row.dependentType === "spouse")?.isWorking ?? null,
+      spouseDisabled: false,
       childCount,
       zakatAnnual: 0,
       zakatMonthly: 0,
