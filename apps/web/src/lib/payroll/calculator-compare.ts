@@ -63,10 +63,10 @@ export async function spotCheckFirstPayrunLine(payrunId: string): Promise<Payrun
       `id, gross_pay, epf_employee, epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb, hrdf_employer, net_pay, payg_withholding, super_guarantee, ordinary_time_earnings, employee_id, branch_id,
        payroll_payruns(period_year, payrun_type, earning_period_start, earning_period_end, pay_date, pay_groups(cycle)),
        employees(employee_number, full_name,
-         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan, payg_scale),
+         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, tax_free_threshold, study_loan, payg_scale),
          employee_compensation(voluntary_epf_extra_rate, socso_category_override),
-         employee_tax_profiles(marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
-         employee_dependents(dependent_type)
+         employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
+         employee_dependents(dependent_type, is_disabled, in_higher_education)
        )`,
     )
     .eq("payrun_id", payrunId)
@@ -126,7 +126,7 @@ export async function spotCheckFirstPayrunLine(payrunId: string): Promise<Payrun
 
   const { data: ytd } = await supabase
     .from("payroll_ytd_balances")
-    .select("ytd_gross, ytd_epf_employee, ytd_socso_employee, ytd_eis_employee, ytd_pcb")
+    .select("ytd_gross, ytd_epf_employee, ytd_socso_employee, ytd_eis_employee, ytd_pcb, ytd_zakat")
     .eq("employee_id", item.employee_id)
     .eq("calendar_year", payrun?.period_year ?? new Date().getFullYear())
     .maybeSingle();

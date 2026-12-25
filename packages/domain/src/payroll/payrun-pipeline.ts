@@ -1,4 +1,4 @@
-import { money, roundCents, roundRinggit, type Money } from "../money";
+import { money, roundCents, type Money } from "../money";
 import {
   lookupPaygWithholding,
   requirePaygSchedule,
@@ -9,13 +9,19 @@ import { requireSuperRate, superGuaranteeAmount } from "./au/super";
 import {
   eisEmployee,
   eisEmployer,
-  epfContributableWage,
   epfEmployee,
   epfEmployer,
-  type EpfWageRounding,
+  epfSchedulePart,
+  epfThirdSchedule,
+  hrdfLevy,
+  isEisCovered,
+  isLindungCovered,
+  lindungEmployeeContribution,
+  statutoryAgeForMonth,
 } from "./malaysia-statutory";
-import { pcbMtdFull } from "./pcb-mtd";
-import { detectSocsoCategory, lookupSocsoContribution, type SocsoCategory } from "./socso";
+import type { Citizenship } from "./citizenship";
+import { pcbMtdBreakdown, type PcbCategory } from "./pcb-mtd";
+import { lookupSocsoContribution, type SocsoCategory } from "./socso";
 import type { StatutoryRuleContext } from "./statutory-context";
 import { DEFAULT_STATUTORY_RULES } from "./statutory-context";
 import type { PayFrequency } from "./ytd";
@@ -42,28 +48,54 @@ export type PayrunLine = {
   ordinaryTime?: boolean;
   /** Omitted means taxable. */
   taxable?: boolean;
+  /** Bonus, arrears, commission: LHDN additional remuneration. Omitted means decided by `code`. */
+  additionalRemuneration?: boolean;
 };
+
+/** Component codes LHDN treats as additional remuneration (Yt) rather than normal monthly pay. */
+export const MY_ADDITIONAL_REMUNERATION_CODES: ReadonlySet<string> = new Set([
+  "BONUS",
+  "BACKPAY",
+  "ARREARS",
+  "COMMISSION",
+  "GRATUITY",
+  "LEAVE_ENCASHMENT",
+]);
+
+function isAdditionalRemuneration(line: PayrunLine): boolean {
+  return line.additionalRemuneration ?? MY_ADDITIONAL_REMUNERATION_CODES.has(line.code);
+}
 
 export type EmployeePayrunInput = {
   lines: PayrunLine[];
-  dateOfBirth: string;
+  /** Null means unknown: computed as under 60 and flagged for review. */
+  dateOfBirth: string | null;
   asOf: string;
+  /** Profile opt-out only; age and citizenship rules still apply. */
   eisEligible: boolean;
+  /** Employee's elected EPF rate; only the part above the Third Schedule rate is added. */
   epfEmployeeRate: number;
+  /** Employer EPF rate; only the part above 13% is added on top of the Third Schedule. */
   epfEmployerRate: number;
   voluntaryEpfExtraRate: number;
   socsoCategoryOverride?: SocsoCategory;
+  /** First SOCSO-covered employment began at 55 or older: Second Category (employment injury) only. */
+  socsoFirstContributionAfter55?: boolean;
   frequency: PayFrequency;
-  ytd: { gross: Money; epf: Money; pcb: Money; socso?: Money; eis?: Money };
+  ytd: { gross: Money; epf: Money; pcb: Money; socso?: Money; eis?: Money; zakat?: Money };
   tp1: { zakatAnnual: Money; spouse: Money; children: Money; other: Money };
   zakatMonthly: Money;
   hrdfEnabled: boolean;
   hrdfRate: number;
-  lindungEnabled: boolean;
-  lindungRate: number;
-  lindungEmployerRate: number;
-  epfWageRounding?: EpfWageRounding;
+  /** Malaysian employee who opted out of LINDUNG 24 Jam on Portal Lindung Faedah. */
+  lindungOptedOut?: boolean;
   isForeignWorker?: boolean;
+  /** Omitted means foreign when `isForeignWorker`, otherwise citizen. Null means unknown: computed as citizen and flagged. */
+  citizenship?: Citizenship | null;
+  /** Omitted means resident for tax. */
+  taxResident?: boolean;
+  /** LHDN PCB category. Omitted means 3 when married, otherwise 1. */
+  pcbCategory?: PcbCategory;
   maritalCategory?: "single" | "married";
   statutoryRules?: StatutoryRuleContext;
   pcbManualAmount?: Money | null;
@@ -111,19 +143,35 @@ export type EmployeePayrunResult = {
   ordinaryTimeEarnings: Money;
 };
 
-function resolveEpfRates(
-  contributable: Money,
-  employeeRate: number,
-  employerRate: number,
-  isForeignWorker: boolean,
-): { employeeRate: number; employerRate: number } {
-  if (!isForeignWorker) {
-    return { employeeRate, employerRate };
-  }
+const STANDARD_EMPLOYEE_EPF_RATE = 11;
+const STANDARD_EMPLOYER_EPF_RATE = 13;
+
+/** Third Schedule amount plus any elected rate above the standard 11% / 13%. */
+function epfContribution(input: {
+  wage: Money;
+  normalWage: Money;
+  citizenship: Citizenship;
+  age: number;
+  employeeRate: number;
+  employerRate: number;
+  voluntaryExtraRate: number;
+}): { employee: Money; employer: Money } {
+  const part = epfSchedulePart(input.citizenship, input.age);
+  const statutory = epfThirdSchedule({ wage: input.wage, part, normalWage: input.normalWage });
+  const employeeExtra =
+    Math.max(0, input.employeeRate - STANDARD_EMPLOYEE_EPF_RATE) + Math.max(0, input.voluntaryExtraRate);
+  const employerExtra = Math.max(0, input.employerRate - STANDARD_EMPLOYER_EPF_RATE);
   return {
-    employeeRate: 2,
-    employerRate: contributable.gt(5000) ? 13 : 12,
+    employee: employeeExtra > 0 ? statutory.employee.add(epfEmployee(input.wage, employeeExtra)) : statutory.employee,
+    employer: employerExtra > 0 ? statutory.employer.add(epfEmployer(input.wage, employerExtra)) : statutory.employer,
   };
+}
+
+/** LHDN category: 2 needs a non-working spouse (spouse relief claimed), 3 covers other married cases. */
+function resolvePcbCategory(input: EmployeePayrunInput): PcbCategory {
+  if (input.pcbCategory) return input.pcbCategory;
+  if (input.maritalCategory === "married") return input.tp1.spouse.gt(0) ? 2 : 3;
+  return 1;
 }
 
 function detectAnomalies(input: { gross: Money; epfEmployee: Money; net: Money }): string[] {
@@ -233,60 +281,86 @@ export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayru
   const pcbWageBase = sumFlagged(input.lines, "isPcb");
   const hrdfWageBase = sumFlagged(input.lines, "isHrdf");
   const statutoryBase = epfWageBase.gt(0) ? epfWageBase : gross;
+  const citizenship: Citizenship = input.citizenship ?? (input.isForeignWorker ? "foreign" : "citizen");
+  const statutoryAge = input.dateOfBirth ? statutoryAgeForMonth(input.dateOfBirth, input.asOf) : 30;
+  const dataFlags: string[] = [];
+  if (!input.dateOfBirth) dataFlags.push("missing_date_of_birth");
+  if (input.citizenship === null) dataFlags.push("missing_citizenship");
 
-  const contributable = epfContributableWage(statutoryBase, input.epfWageRounding ?? "none");
-  const epfRates = resolveEpfRates(
-    contributable,
-    input.epfEmployeeRate + input.voluntaryEpfExtraRate,
-    input.epfEmployerRate,
-    input.isForeignWorker ?? false,
+  const additionalEpfWage = input.lines.reduce(
+    (total, line) => (line.flags.isEpf && isAdditionalRemuneration(line) ? total.add(line.amount) : total),
+    money(0),
   );
-  const epfEmp = epfEmployee(contributable, epfRates.employeeRate);
-  const epfEr = epfEmployer(contributable, epfRates.employerRate);
+  const normalEpfWage = epfWageBase.gt(0) ? statutoryBase.sub(additionalEpfWage) : statutoryBase;
+  const epfFor = (wage: Money) =>
+    epfContribution({
+      wage,
+      normalWage: normalEpfWage,
+      citizenship,
+      age: statutoryAge,
+      employeeRate: input.epfEmployeeRate,
+      employerRate: input.epfEmployerRate,
+      voluntaryExtraRate: input.voluntaryEpfExtraRate,
+    });
+  const epf = epfFor(statutoryBase);
+  const epfEmp = epf.employee;
+  const epfEr = epf.employer;
+  const epfOnNormal = additionalEpfWage.gt(0) ? epfFor(normalEpfWage).employee : epfEmp;
 
-  const socsoCategory =
-    input.socsoCategoryOverride ?? detectSocsoCategory(input.dateOfBirth, input.asOf);
+  const socsoCategory: SocsoCategory =
+    input.socsoCategoryOverride ??
+    (input.socsoFirstContributionAfter55 || statutoryAge >= 60 ? "cat2" : "cat1");
   const socsoWage = socsoWageBase.gt(0) ? socsoWageBase : statutoryBase;
   const socso = lookupSocsoContribution(socsoWage, socsoCategory, rules);
 
-  const eisWage = socsoWageBase.gt(0) ? socsoWageBase : statutoryBase;
-  const eisEmp = eisEmployee(eisWage, input.eisEligible, rules);
-  const eisEr = eisEmployer(eisWage, input.eisEligible, rules);
+  const eisCovered = isEisCovered({ citizenship, age: statutoryAge, profileEligible: input.eisEligible });
+  const eisEmp = eisEmployee(socsoWage, eisCovered, rules);
+  const eisEr = eisEmployer(socsoWage, eisCovered, rules);
+
+  const zakatDeduction = input.zakatMonthly.gt(0) ? roundCents(input.zakatMonthly) : money(0);
 
   const pcbGross = pcbWageBase.gt(0) ? pcbWageBase : statutoryBase;
-  const autoPcb = pcbMtdFull({
+  const additionalPcbWage = pcbWageBase.gt(0)
+    ? input.lines.reduce(
+        (total, line) => (line.flags.isPcb && isAdditionalRemuneration(line) ? total.add(line.amount) : total),
+        money(0),
+      )
+    : money(0);
+  const autoPcb = pcbMtdBreakdown({
     frequency: input.frequency,
-    periodGross: pcbGross,
-    periodEpf: epfEmp,
+    periodGross: pcbGross.sub(additionalPcbWage),
+    periodEpf: epfOnNormal,
+    periodAdditional: additionalPcbWage,
+    periodAdditionalEpf: epfEmp.sub(epfOnNormal),
     periodSocso: socso.employee,
     periodEis: eisEmp,
+    zakatCurrent: zakatDeduction,
     tp1: input.tp1,
     ytd: input.ytd,
     asOf: input.asOf,
-    maritalCategory: input.maritalCategory,
-  });
+    category: resolvePcbCategory(input),
+    resident: input.taxResident ?? true,
+  }).total;
   const pcb = input.pcbManualAmount != null ? input.pcbManualAmount : autoPcb;
 
-  const hrdfBase = hrdfWageBase.gt(0) ? hrdfWageBase : statutoryBase;
-  const hrdfEmployer = input.hrdfEnabled ? roundRinggit(hrdfBase.mul(input.hrdfRate)) : money(0);
+  const hrdfEmployer = input.hrdfEnabled ? hrdfLevy(hrdfWageBase, input.hrdfRate, citizenship) : money(0);
 
-  const lindungBase = socsoWage.gt(0) ? socsoWage : statutoryBase;
-  const lindungEmployee = input.lindungEnabled
-    ? roundRinggit(lindungBase.mul(input.lindungRate))
+  const lindungEmployee = isLindungCovered({
+    citizenship,
+    optedOut: input.lindungOptedOut ?? false,
+    asOf: input.asOf,
+  })
+    ? lindungEmployeeContribution(socsoWage, input.asOf)
     : money(0);
-  const lindungEmployer =
-    input.lindungEnabled && input.lindungEmployerRate > 0
-      ? roundRinggit(lindungBase.mul(input.lindungEmployerRate))
-      : money(0);
-  const zakatDeduction = input.zakatMonthly.gt(0) ? roundRinggit(input.zakatMonthly) : money(0);
+  const lindungEmployer = money(0);
 
   const baseDeductions = epfEmp
     .add(socso.employee)
     .add(eisEmp)
     .add(lindungEmployee)
     .add(zakatDeduction);
-  const net = roundRinggit(gross.sub(baseDeductions.add(pcb)));
-  const anomalyFlags = detectAnomalies({ gross, epfEmployee: epfEmp, net });
+  const net = roundCents(gross.sub(baseDeductions.add(pcb)));
+  const anomalyFlags = [...detectAnomalies({ gross, epfEmployee: epfEmp, net }), ...dataFlags];
 
   return {
     gross,
@@ -307,7 +381,7 @@ export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayru
     zakatDeduction,
     anomalyFlags,
     net,
-    requiresResolution: net.lt(0),
+    requiresResolution: net.lt(0) || dataFlags.length > 0,
     ...zeroAustralian(),
   };
 }

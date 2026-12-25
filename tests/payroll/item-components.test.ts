@@ -27,9 +27,7 @@ describe("buildPayrunItemComponentRows", () => {
       zakatMonthly: money(0),
       hrdfEnabled: false,
       hrdfRate: 0.01,
-      lindungEnabled: false,
-      lindungRate: 0.0075,
-      lindungEmployerRate: 0,
+      lindungOptedOut: true,
     });
 
     const componentIdByCode = new Map(

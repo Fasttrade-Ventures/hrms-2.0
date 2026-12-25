@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { money, roundRinggit } from "../money";
+import { money, roundCents } from "../money";
 import { computeEmployeePayrun, isMalaysia } from "./payrun-pipeline";
 
 const flags = { isEpf: true, isSocso: true, isEis: true, isPcb: true, isHrdf: true };
@@ -19,9 +19,7 @@ const baseInput = {
   zakatMonthly: money(0),
   hrdfEnabled: false,
   hrdfRate: 0.01,
-  lindungEnabled: false,
-  lindungRate: 0.0075,
-  lindungEmployerRate: 0,
+  lindungOptedOut: true,
 };
 
 function expectedNetWithPcb(
@@ -33,7 +31,7 @@ function expectedNetWithPcb(
     .add(result.eisEmployee)
     .add(result.lindungEmployee)
     .add(result.zakatDeduction);
-  return roundRinggit(result.gross.sub(baseDeductions.add(pcb)));
+  return roundCents(result.gross.sub(baseDeductions.add(pcb)));
 }
 
 describe("computeEmployeePayrun", () => {
@@ -47,12 +45,13 @@ describe("computeEmployeePayrun", () => {
     expect(result.net.lte(result.gross)).toBe(true);
   });
 
-  it("deducts LINDUNG at phase-1 rate on SOCSO wage base", () => {
+  it("deducts LINDUNG 24 Jam from the PERKESO band table on the SOCSO wage", () => {
     const without = computeEmployeePayrun(baseInput);
-    const withLindung = computeEmployeePayrun({ ...baseInput, lindungEnabled: true });
+    const withLindung = computeEmployeePayrun({ ...baseInput, lindungOptedOut: false });
 
-    expect(withLindung.lindungEmployee.toNumber()).toBe(38);
-    expect(withLindung.net.toNumber()).toBe(without.net.toNumber() - 38);
+    expect(withLindung.lindungEmployee.toNumber()).toBe(37.15);
+    expect(withLindung.lindungEmployer.toNumber()).toBe(0);
+    expect(withLindung.net.toNumber()).toBe(without.net.sub(37.15).toNumber());
   });
 
   it("deducts monthly zakat after statutory deductions", () => {
@@ -64,10 +63,10 @@ describe("computeEmployeePayrun", () => {
   });
 
   it("lowers PCB when child reliefs are applied", () => {
-    const withoutChildren = computeEmployeePayrun(baseInput);
+    const january = { ...baseInput, asOf: "2026-01-31", pcbCategory: 3 as const };
+    const withoutChildren = computeEmployeePayrun(january);
     const withChildren = computeEmployeePayrun({
-      ...baseInput,
-      lines: [{ code: "BASIC", amount: money(4000), flags }],
+      ...january,
       tp1: { ...baseInput.tp1, children: money(4000) },
     });
     expect(withChildren.pcb.lt(withoutChildren.pcb)).toBe(true);
@@ -111,7 +110,7 @@ describe("computeEmployeePayrun", () => {
     const result = computeEmployeePayrun({
       ...baseInput,
       country: "AU",
-      lindungEnabled: true,
+      lindungOptedOut: false,
       zakatMonthly: money(100),
     });
     expect(result.lindungEmployee.toNumber()).toBe(0);
@@ -132,6 +131,39 @@ describe("computeEmployeePayrun", () => {
     expect(result.pcbAuto.toNumber()).toBe(0);
     expect(result.hrdfEmployer.toNumber()).toBe(0);
     expect(result.gross.toNumber()).toBe(5000);
+  });
+
+  it("flags missing date of birth and citizenship for review instead of guessing", () => {
+    const result = computeEmployeePayrun({ ...baseInput, dateOfBirth: null, citizenship: null });
+    expect(result.anomalyFlags).toEqual(expect.arrayContaining(["missing_date_of_birth", "missing_citizenship"]));
+    expect(result.requiresResolution).toBe(true);
+  });
+
+  it("puts first-time SOCSO contributors aged 55+ in the Second Category (employer only)", () => {
+    const result = computeEmployeePayrun({ ...baseInput, socsoFirstContributionAfter55: true });
+    expect(result.socsoEmployee.toNumber()).toBe(0);
+    expect(result.socsoEmployer.toNumber()).toBeGreaterThan(0);
+  });
+
+  it("adds elected EPF above the Third Schedule amount", () => {
+    const statutory = computeEmployeePayrun({ ...baseInput, lines: [{ code: "BASIC", amount: money(4000), flags }] });
+    const elected = computeEmployeePayrun({
+      ...baseInput,
+      lines: [{ code: "BASIC", amount: money(4000), flags }],
+      epfEmployeeRate: 12,
+      voluntaryEpfExtraRate: 1,
+    });
+    expect(statutory.epfEmployee.toNumber()).toBe(440);
+    expect(elected.epfEmployee.toNumber()).toBe(520);
+    expect(elected.epfEmployer.toNumber()).toBe(statutory.epfEmployer.toNumber());
+  });
+
+  it("rounds net pay to the sen", () => {
+    const result = computeEmployeePayrun({ ...baseInput, lines: [{ code: "BASIC", amount: money(3333.33), flags }] });
+    expect(result.net.decimalPlaces()).toBeLessThanOrEqual(2);
+    expect(result.net.toNumber()).toBe(
+      result.gross.sub(result.epfEmployee).sub(result.socsoEmployee).sub(result.eisEmployee).sub(result.pcb).toNumber(),
+    );
   });
 
   it("treats an omitted country as MY", () => {

@@ -10,6 +10,15 @@ export const EARNING_FLAGS: ComponentFlags = {
   isHrdf: true,
 };
 
+/** Overtime is not EPF wages (EPF Act s.2) nor HRD levy wages, but is SOCSO/EIS wages and taxable. */
+export const MY_OVERTIME_FLAGS: ComponentFlags = {
+  isEpf: false,
+  isSocso: true,
+  isEis: true,
+  isPcb: true,
+  isHrdf: false,
+};
+
 export const REIMB_FLAGS: ComponentFlags = {
   isEpf: false,
   isSocso: false,
@@ -29,6 +38,8 @@ export const DEDUCTION_FLAGS: ComponentFlags = {
 export type EmployeePayInput = {
   employeeId: string;
   joinDate: string;
+  /** Malaysia: last day of service, prorated by calendar days. */
+  lastWorkingDate?: string | null;
   monthlyBasic: number;
   payBasis?: string;
   hourlyRate?: number | null;

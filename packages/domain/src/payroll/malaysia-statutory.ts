@@ -1,9 +1,11 @@
-import { ceilToNext5Sen, ceilToNextRinggit, money, roundRinggit, type Money } from "../money";
+import { ceilToNextRinggit, money, roundRinggit, type Money } from "../money";
+import type { Citizenship } from "./citizenship";
 import type { StatutoryRuleContext } from "./statutory-context";
 import { DEFAULT_STATUTORY_RULES } from "./statutory-context";
 
 export type EpfWageRounding = "none" | "ceil_rm50";
 
+/** Legacy BukuHR rounding, kept for migration reconciliation only. Not an EPF Act method. */
 export function epfContributableWage(gross: Money, rounding: EpfWageRounding): Money {
   if (rounding === "ceil_rm50") {
     return roundRinggit(gross.div(50).ceil().mul(50));
@@ -18,6 +20,88 @@ export function epfEmployee(contributableWage: Money, ratePercent: number): Mone
 export function epfEmployer(contributableWage: Money, ratePercent: number): Money {
   return ceilToNextRinggit(contributableWage.mul(ratePercent).div(100));
 }
+
+/** EPF Act 1991 Third Schedule part (wages from October 2025). */
+export type EpfSchedulePart = "A" | "C" | "E" | "F";
+
+/** Whole years of age on `asOf`. */
+export function ageOn(dateOfBirth: string, asOf: string): number {
+  const [by, bm, bd] = dateOfBirth.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const [ry, rm, rd] = asOf.slice(0, 10).split("-").map(Number) as [number, number, number];
+  let age = ry - by;
+  if (rm < bm || (rm === bm && rd < bd)) age -= 1;
+  return age;
+}
+
+/**
+ * Age used for EPF/EIS rate changes: the new rate starts the month after the employee turns 60,
+ * so age is taken on the last day of the previous month.
+ */
+export function statutoryAgeForMonth(dateOfBirth: string, asOf: string): number {
+  const [y, m] = asOf.slice(0, 10).split("-").map(Number) as [number, number];
+  const prev = new Date(Date.UTC(y, m - 1, 0));
+  return ageOn(dateOfBirth, prev.toISOString().slice(0, 10));
+}
+
+export function epfSchedulePart(citizenship: Citizenship, age: number): EpfSchedulePart {
+  if (citizenship === "foreign") return "F";
+  if (age >= 60) return citizenship === "citizen" ? "E" : "C";
+  return "A";
+}
+
+const EPF_PART_RATES: Record<Exclude<EpfSchedulePart, "F">, { low: [number, number]; high: [number, number] }> = {
+  // [employer, employee]; low = wages up to RM5,000, high = above RM5,000
+  A: { low: [13, 11], high: [12, 11] },
+  C: { low: [6.5, 5.5], high: [6, 5.5] },
+  E: { low: [4, 0], high: [4, 0] },
+};
+
+/**
+ * Third Schedule amount. Up to RM5,000 wages fall into RM20 bands, RM5,000.01-RM20,000 into RM100
+ * bands; the rate is applied to the band's upper limit and rounded up to the ringgit. Above RM20,000
+ * the rate applies to the exact wage. `normalWage` is the wage excluding bonus: when it is RM5,000 or
+ * less the employer keeps the lower-wage rate even if a bonus lifts the month above RM5,000.
+ */
+export function epfThirdSchedule(input: {
+  wage: Money;
+  part: EpfSchedulePart;
+  normalWage?: Money;
+}): { employee: Money; employer: Money } {
+  const wage = input.wage.toNumber();
+  if (wage <= 10) return { employee: money(0), employer: money(0) };
+  if (input.part === "F") {
+    const amount = ceilToNextRinggit(input.wage.mul(2).div(100));
+    return { employee: amount, employer: amount };
+  }
+  const rates = EPF_PART_RATES[input.part];
+  let base: Money;
+  let [er, ee] = rates.high;
+  if (wage <= 5000) {
+    base = money(Math.ceil(wage / 20) * 20);
+    [er, ee] = rates.low;
+  } else if (wage <= 20000) {
+    base = money(Math.ceil(wage / 100) * 100);
+  } else {
+    base = input.wage;
+  }
+  if (wage > 5000 && input.normalWage && input.normalWage.lte(5000)) {
+    er = rates.low[0];
+  }
+  return {
+    employee: ceilToNextRinggit(base.mul(ee).div(100)),
+    employer: ceilToNextRinggit(base.mul(er).div(100)),
+  };
+}
+
+/** Official EIS amounts for the lowest bands, where the midpoint method does not match the table. */
+const EIS_LOW_BANDS: Array<[number, number]> = [
+  [30, 0.05],
+  [50, 0.1],
+  [70, 0.15],
+  [100, 0.2],
+  [140, 0.25],
+  [200, 0.35],
+];
 
 /** EIS assumed wage from PERKESO SOCSO Cat 1 band midpoints. */
 const SOCSO_BAND_CAPS = [
@@ -38,13 +122,21 @@ function eisAssumedWage(wage: Money, rules: StatutoryRuleContext): Money {
   return money((rules.wageCeiling - 50 + rules.wageCeiling) / 2);
 }
 
+function eisAmount(wage: Money, eligible: boolean, rate: number, rules: StatutoryRuleContext): Money {
+  if (!eligible || wage.lte(0)) return money(0);
+  if (rate === 0.002) {
+    const low = EIS_LOW_BANDS.find(([cap]) => wage.lte(cap));
+    if (low) return money(low[1]);
+  }
+  return eisAssumedWage(wage, rules).mul(rate).toDecimalPlaces(2);
+}
+
 export function eisEmployee(
   statutoryWageBase: Money,
   eligible: boolean,
   rules: StatutoryRuleContext = DEFAULT_STATUTORY_RULES,
 ): Money {
-  if (!eligible) return money(0);
-  return eisAssumedWage(statutoryWageBase, rules).mul(rules.eisEmployeeRate).toDecimalPlaces(2);
+  return eisAmount(statutoryWageBase, eligible, rules.eisEmployeeRate, rules);
 }
 
 export function eisEmployer(
@@ -52,80 +144,65 @@ export function eisEmployer(
   eligible: boolean,
   rules: StatutoryRuleContext = DEFAULT_STATUTORY_RULES,
 ): Money {
-  if (!eligible) return money(0);
-  return eisAssumedWage(statutoryWageBase, rules).mul(rules.eisEmployerRate).toDecimalPlaces(2);
+  return eisAmount(statutoryWageBase, eligible, rules.eisEmployerRate, rules);
 }
 
-function residentTaxAnnual(chargeableIncome: Money): Money {
-  let x = chargeableIncome.lt(0) ? money(0) : chargeableIncome;
-  let tax = money(0);
-
-  const bands: Array<[number, number, number]> = [
-    [0, 5000, 0],
-    [5000, 20000, 0.01],
-    [20000, 35000, 0.03],
-    [35000, 50000, 0.08],
-    [50000, 70000, 0.13],
-    [70000, 100000, 0.21],
-    [100000, 250000, 0.24],
-    [250000, 400000, 0.245],
-    [400000, 600000, 0.25],
-    [600000, 1000000, 0.26],
-    [1000000, Infinity, 0.28],
-  ];
-
-  for (const [from, to, rate] of bands) {
-    if (x.lte(0)) break;
-    const bandWidth = money(to === Infinity ? x.toNumber() : to - from);
-    const slice = x.lt(bandWidth) ? x : bandWidth;
-    tax = tax.add(slice.mul(rate));
-    x = x.sub(slice);
-  }
-
-  if (chargeableIncome.gt(0) && chargeableIncome.lte(35000)) {
-    tax = tax.sub(400);
-    if (tax.lt(0)) tax = money(0);
-  }
-
-  return tax.toDecimalPlaces(2);
+/**
+ * Employment Insurance System Act 2017 coverage: ages 18 to under 60, Malaysian citizens and
+ * permanent residents only. Workers who reach 57 without any prior contribution are also excluded,
+ * which needs contribution history and is left to the `eis_eligible` profile flag.
+ */
+export function isEisCovered(input: { citizenship: Citizenship; age: number; profileEligible: boolean }): boolean {
+  if (!input.profileEligible) return false;
+  if (input.citizenship === "foreign") return false;
+  return input.age >= 18 && input.age < 60;
 }
 
-/** Progressive resident PCB — simplified annualisation scaffold. */
-export function pcbMtdComputerised(
-  monthlyGross: Money,
-  monthlyEpf: Money,
-  additionalReliefs: Money,
-  ytdGross: Money,
-  ytdEpf: Money,
-  ytdPcb: Money,
-  month: number,
-  ceil5Sen = false,
-): Money {
-  const projectedAnnualGross = ytdGross.gt(0)
-    ? ytdGross.add(monthlyGross.mul(13 - month))
-    : monthlyGross.mul(12);
-  const projectedAnnualEpf = ytdEpf.gt(0)
-    ? ytdEpf.add(monthlyEpf.mul(13 - month))
-    : monthlyEpf.mul(12);
+/** LINDUNG 24 Jam employee contribution at 0.75% (1 Jun 2026 - 31 May 2028), by PERKESO wage band. */
+const LINDUNG_BANDS_075: Array<[number, number]> = [
+  [30, 0.2], [50, 0.3], [70, 0.5], [100, 0.65], [140, 0.9], [200, 1.25], [300, 1.85], [400, 2.65],
+  [500, 3.35], [600, 4.15], [700, 4.85], [800, 5.65], [900, 6.35], [1000, 7.15], [1100, 7.85],
+  [1200, 8.65], [1300, 9.35], [1400, 10.15], [1500, 10.85], [1600, 11.65], [1700, 12.35], [1800, 13.15],
+  [1900, 13.85], [2000, 14.65], [2100, 15.35], [2200, 16.15], [2300, 16.85], [2400, 17.65], [2500, 18.35],
+  [2600, 19.15], [2700, 19.85], [2800, 20.65], [2900, 21.35], [3000, 22.15], [3100, 22.85], [3200, 23.65],
+  [3300, 24.35], [3400, 25.15], [3500, 25.85], [3600, 26.65], [3700, 27.35], [3800, 28.15], [3900, 28.85],
+  [4000, 29.65], [4100, 30.35], [4200, 31.15], [4300, 31.85], [4400, 32.65], [4500, 33.35], [4600, 34.15],
+  [4700, 34.85], [4800, 35.65], [4900, 36.35], [5000, 37.15], [5100, 37.85], [5200, 38.65], [5300, 39.35],
+  [5400, 40.15], [5500, 40.85], [5600, 41.65], [5700, 42.35], [5800, 43.15], [5900, 43.85], [6000, 44.65],
+];
 
-  const personalRelief = money(9000);
-  const epfReliefCap = money(4000);
-  const epfRelief = projectedAnnualEpf.gt(epfReliefCap) ? epfReliefCap : projectedAnnualEpf;
-  const chargeable = projectedAnnualGross.sub(personalRelief).sub(epfRelief).sub(additionalReliefs);
-  const taxable = chargeable.lt(0) ? money(0) : chargeable;
+export const LINDUNG_24_JAM_START = "2026-06-01";
 
-  const annualTax = residentTaxAnnual(taxable);
-
-  const noPriorPay = ytdGross.lte(0) && ytdEpf.lte(0);
-  let monthlyPcb: Money;
-  if (ytdPcb.gt(0) || !noPriorPay) {
-    const remainingMonths = Math.max(1, 13 - month);
-    monthlyPcb = annualTax.sub(ytdPcb).div(remainingMonths);
-  } else {
-    monthlyPcb = annualTax.div(12);
-  }
-
-  if (monthlyPcb.lt(0)) monthlyPcb = money(0);
-  const rounded = ceil5Sen ? ceilToNext5Sen(monthlyPcb) : monthlyPcb.toDecimalPlaces(2);
-  return rounded;
+/**
+ * Whether LINDUNG 24 Jam applies (PERKESO FAQ v2.2, Jun 2026): every employee covered by Act 4 for
+ * June 2026 wages; from July 2026 mandatory for foreign workers, and Malaysians are enrolled by default
+ * unless they opted out through Portal Lindung Faedah. No age limit.
+ */
+export function isLindungCovered(input: { citizenship: Citizenship; optedOut: boolean; asOf: string }): boolean {
+  if (input.asOf < LINDUNG_24_JAM_START) return false;
+  if (input.asOf < "2026-07-01") return true;
+  return input.citizenship === "foreign" || !input.optedOut;
 }
+
+/**
+ * LINDUNG 24 Jam (Skim Bencana Kerja / SKBBK) employee-only contribution; there is no employer share.
+ * From 1 Jun 2028 (1.00%) and 1 Jun 2031 (1.25%) the banded rate rises; until PERKESO publishes those
+ * tables the 0.75% table is scaled by band midpoint.
+ */
+export function lindungEmployeeContribution(wage: Money, asOf: string): Money {
+  if (asOf < LINDUNG_24_JAM_START || wage.lte(0)) return money(0);
+  const w = Math.min(wage.toNumber(), 6000);
+  const index = LINDUNG_BANDS_075.findIndex(([cap]) => w <= cap);
+  const [cap, amount] = LINDUNG_BANDS_075[index === -1 ? LINDUNG_BANDS_075.length - 1 : index]!;
+  if (asOf < "2028-06-01") return money(amount);
+  const prevCap = index > 0 ? LINDUNG_BANDS_075[index - 1]![0] : 0;
+  const rate = asOf < "2031-06-01" ? 0.01 : 0.0125;
+  return money((prevCap + cap) / 2).mul(rate).mul(20).ceil().div(20);
+}
+
+/** HRD Corp levy: Malaysian employees only, rounded to the sen. */
+export function hrdfLevy(levyWage: Money, rate: number, citizenship: Citizenship): Money {
+  if (citizenship === "foreign" || levyWage.lte(0)) return money(0);
+  return levyWage.mul(rate).toDecimalPlaces(2);
+}
+

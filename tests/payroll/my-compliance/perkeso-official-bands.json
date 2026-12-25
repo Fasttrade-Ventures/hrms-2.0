@@ -1,0 +1,590 @@
+{
+ "source": "PERKESO NewContributionRateIncludingSKBBK.pdf + Act 800 rate table (151124-Rate Contribution ACT 800.pdf)",
+ "bands": [
+  {
+   "no": 1,
+   "maxWage": 30,
+   "cat1Employer": 0.4,
+   "cat1Employee": 0.1,
+   "cat2Employer": 0.3,
+   "lindung24Employee": 0.2,
+   "eis": 0.05
+  },
+  {
+   "no": 2,
+   "maxWage": 50,
+   "cat1Employer": 0.7,
+   "cat1Employee": 0.2,
+   "cat2Employer": 0.5,
+   "lindung24Employee": 0.3,
+   "eis": 0.1
+  },
+  {
+   "no": 3,
+   "maxWage": 70,
+   "cat1Employer": 1.1,
+   "cat1Employee": 0.3,
+   "cat2Employer": 0.8,
+   "lindung24Employee": 0.5,
+   "eis": 0.15
+  },
+  {
+   "no": 4,
+   "maxWage": 100,
+   "cat1Employer": 1.5,
+   "cat1Employee": 0.4,
+   "cat2Employer": 1.1,
+   "lindung24Employee": 0.65,
+   "eis": 0.2
+  },
+  {
+   "no": 5,
+   "maxWage": 140,
+   "cat1Employer": 2.1,
+   "cat1Employee": 0.6,
+   "cat2Employer": 1.5,
+   "lindung24Employee": 0.9,
+   "eis": 0.25
+  },
+  {
+   "no": 6,
+   "maxWage": 200,
+   "cat1Employer": 2.95,
+   "cat1Employee": 0.85,
+   "cat2Employer": 2.1,
+   "lindung24Employee": 1.25,
+   "eis": 0.35
+  },
+  {
+   "no": 7,
+   "maxWage": 300,
+   "cat1Employer": 4.35,
+   "cat1Employee": 1.25,
+   "cat2Employer": 3.1,
+   "lindung24Employee": 1.85,
+   "eis": 0.5
+  },
+  {
+   "no": 8,
+   "maxWage": 400,
+   "cat1Employer": 6.15,
+   "cat1Employee": 1.75,
+   "cat2Employer": 4.4,
+   "lindung24Employee": 2.65,
+   "eis": 0.7
+  },
+  {
+   "no": 9,
+   "maxWage": 500,
+   "cat1Employer": 7.85,
+   "cat1Employee": 2.25,
+   "cat2Employer": 5.6,
+   "lindung24Employee": 3.35,
+   "eis": 0.9
+  },
+  {
+   "no": 10,
+   "maxWage": 600,
+   "cat1Employer": 9.65,
+   "cat1Employee": 2.75,
+   "cat2Employer": 6.9,
+   "lindung24Employee": 4.15,
+   "eis": 1.1
+  },
+  {
+   "no": 11,
+   "maxWage": 700,
+   "cat1Employer": 11.35,
+   "cat1Employee": 3.25,
+   "cat2Employer": 8.1,
+   "lindung24Employee": 4.85,
+   "eis": 1.3
+  },
+  {
+   "no": 12,
+   "maxWage": 800,
+   "cat1Employer": 13.15,
+   "cat1Employee": 3.75,
+   "cat2Employer": 9.4,
+   "lindung24Employee": 5.65,
+   "eis": 1.5
+  },
+  {
+   "no": 13,
+   "maxWage": 900,
+   "cat1Employer": 14.85,
+   "cat1Employee": 4.25,
+   "cat2Employer": 10.6,
+   "lindung24Employee": 6.35,
+   "eis": 1.7
+  },
+  {
+   "no": 14,
+   "maxWage": 1000,
+   "cat1Employer": 16.65,
+   "cat1Employee": 4.75,
+   "cat2Employer": 11.9,
+   "lindung24Employee": 7.15,
+   "eis": 1.9
+  },
+  {
+   "no": 15,
+   "maxWage": 1100,
+   "cat1Employer": 18.35,
+   "cat1Employee": 5.25,
+   "cat2Employer": 13.1,
+   "lindung24Employee": 7.85,
+   "eis": 2.1
+  },
+  {
+   "no": 16,
+   "maxWage": 1200,
+   "cat1Employer": 20.15,
+   "cat1Employee": 5.75,
+   "cat2Employer": 14.4,
+   "lindung24Employee": 8.65,
+   "eis": 2.3
+  },
+  {
+   "no": 17,
+   "maxWage": 1300,
+   "cat1Employer": 21.85,
+   "cat1Employee": 6.25,
+   "cat2Employer": 15.6,
+   "lindung24Employee": 9.35,
+   "eis": 2.5
+  },
+  {
+   "no": 18,
+   "maxWage": 1400,
+   "cat1Employer": 23.65,
+   "cat1Employee": 6.75,
+   "cat2Employer": 16.9,
+   "lindung24Employee": 10.15,
+   "eis": 2.7
+  },
+  {
+   "no": 19,
+   "maxWage": 1500,
+   "cat1Employer": 25.35,
+   "cat1Employee": 7.25,
+   "cat2Employer": 18.1,
+   "lindung24Employee": 10.85,
+   "eis": 2.9
+  },
+  {
+   "no": 20,
+   "maxWage": 1600,
+   "cat1Employer": 27.15,
+   "cat1Employee": 7.75,
+   "cat2Employer": 19.4,
+   "lindung24Employee": 11.65,
+   "eis": 3.1
+  },
+  {
+   "no": 21,
+   "maxWage": 1700,
+   "cat1Employer": 28.85,
+   "cat1Employee": 8.25,
+   "cat2Employer": 20.6,
+   "lindung24Employee": 12.35,
+   "eis": 3.3
+  },
+  {
+   "no": 22,
+   "maxWage": 1800,
+   "cat1Employer": 30.65,
+   "cat1Employee": 8.75,
+   "cat2Employer": 21.9,
+   "lindung24Employee": 13.15,
+   "eis": 3.5
+  },
+  {
+   "no": 23,
+   "maxWage": 1900,
+   "cat1Employer": 32.35,
+   "cat1Employee": 9.25,
+   "cat2Employer": 23.1,
+   "lindung24Employee": 13.85,
+   "eis": 3.7
+  },
+  {
+   "no": 24,
+   "maxWage": 2000,
+   "cat1Employer": 34.15,
+   "cat1Employee": 9.75,
+   "cat2Employer": 24.4,
+   "lindung24Employee": 14.65,
+   "eis": 3.9
+  },
+  {
+   "no": 25,
+   "maxWage": 2100,
+   "cat1Employer": 35.85,
+   "cat1Employee": 10.25,
+   "cat2Employer": 25.6,
+   "lindung24Employee": 15.35,
+   "eis": 4.1
+  },
+  {
+   "no": 26,
+   "maxWage": 2200,
+   "cat1Employer": 37.65,
+   "cat1Employee": 10.75,
+   "cat2Employer": 26.9,
+   "lindung24Employee": 16.15,
+   "eis": 4.3
+  },
+  {
+   "no": 27,
+   "maxWage": 2300,
+   "cat1Employer": 39.35,
+   "cat1Employee": 11.25,
+   "cat2Employer": 28.1,
+   "lindung24Employee": 16.85,
+   "eis": 4.5
+  },
+  {
+   "no": 28,
+   "maxWage": 2400,
+   "cat1Employer": 41.15,
+   "cat1Employee": 11.75,
+   "cat2Employer": 29.4,
+   "lindung24Employee": 17.65,
+   "eis": 4.7
+  },
+  {
+   "no": 29,
+   "maxWage": 2500,
+   "cat1Employer": 42.85,
+   "cat1Employee": 12.25,
+   "cat2Employer": 30.6,
+   "lindung24Employee": 18.35,
+   "eis": 4.9
+  },
+  {
+   "no": 30,
+   "maxWage": 2600,
+   "cat1Employer": 44.65,
+   "cat1Employee": 12.75,
+   "cat2Employer": 31.9,
+   "lindung24Employee": 19.15,
+   "eis": 5.1
+  },
+  {
+   "no": 31,
+   "maxWage": 2700,
+   "cat1Employer": 46.35,
+   "cat1Employee": 13.25,
+   "cat2Employer": 33.1,
+   "lindung24Employee": 19.85,
+   "eis": 5.3
+  },
+  {
+   "no": 32,
+   "maxWage": 2800,
+   "cat1Employer": 48.15,
+   "cat1Employee": 13.75,
+   "cat2Employer": 34.4,
+   "lindung24Employee": 20.65,
+   "eis": 5.5
+  },
+  {
+   "no": 33,
+   "maxWage": 2900,
+   "cat1Employer": 49.85,
+   "cat1Employee": 14.25,
+   "cat2Employer": 35.6,
+   "lindung24Employee": 21.35,
+   "eis": 5.7
+  },
+  {
+   "no": 34,
+   "maxWage": 3000,
+   "cat1Employer": 51.65,
+   "cat1Employee": 14.75,
+   "cat2Employer": 36.9,
+   "lindung24Employee": 22.15,
+   "eis": 5.9
+  },
+  {
+   "no": 35,
+   "maxWage": 3100,
+   "cat1Employer": 53.35,
+   "cat1Employee": 15.25,
+   "cat2Employer": 38.1,
+   "lindung24Employee": 22.85,
+   "eis": 6.1
+  },
+  {
+   "no": 36,
+   "maxWage": 3200,
+   "cat1Employer": 55.15,
+   "cat1Employee": 15.75,
+   "cat2Employer": 39.4,
+   "lindung24Employee": 23.65,
+   "eis": 6.3
+  },
+  {
+   "no": 37,
+   "maxWage": 3300,
+   "cat1Employer": 56.85,
+   "cat1Employee": 16.25,
+   "cat2Employer": 40.6,
+   "lindung24Employee": 24.35,
+   "eis": 6.5
+  },
+  {
+   "no": 38,
+   "maxWage": 3400,
+   "cat1Employer": 58.65,
+   "cat1Employee": 16.75,
+   "cat2Employer": 41.9,
+   "lindung24Employee": 25.15,
+   "eis": 6.7
+  },
+  {
+   "no": 39,
+   "maxWage": 3500,
+   "cat1Employer": 60.35,
+   "cat1Employee": 17.25,
+   "cat2Employer": 43.1,
+   "lindung24Employee": 25.85,
+   "eis": 6.9
+  },
+  {
+   "no": 40,
+   "maxWage": 3600,
+   "cat1Employer": 62.15,
+   "cat1Employee": 17.75,
+   "cat2Employer": 44.4,
+   "lindung24Employee": 26.65,
+   "eis": 7.1
+  },
+  {
+   "no": 41,
+   "maxWage": 3700,
+   "cat1Employer": 63.85,
+   "cat1Employee": 18.25,
+   "cat2Employer": 45.6,
+   "lindung24Employee": 27.35,
+   "eis": 7.3
+  },
+  {
+   "no": 42,
+   "maxWage": 3800,
+   "cat1Employer": 65.65,
+   "cat1Employee": 18.75,
+   "cat2Employer": 46.9,
+   "lindung24Employee": 28.15,
+   "eis": 7.5
+  },
+  {
+   "no": 43,
+   "maxWage": 3900,
+   "cat1Employer": 67.35,
+   "cat1Employee": 19.25,
+   "cat2Employer": 48.1,
+   "lindung24Employee": 28.85,
+   "eis": 7.7
+  },
+  {
+   "no": 44,
+   "maxWage": 4000,
+   "cat1Employer": 69.15,
+   "cat1Employee": 19.75,
+   "cat2Employer": 49.4,
+   "lindung24Employee": 29.65,
+   "eis": 7.9
+  },
+  {
+   "no": 45,
+   "maxWage": 4100,
+   "cat1Employer": 70.85,
+   "cat1Employee": 20.25,
+   "cat2Employer": 50.6,
+   "lindung24Employee": 30.35,
+   "eis": 8.1
+  },
+  {
+   "no": 46,
+   "maxWage": 4200,
+   "cat1Employer": 72.65,
+   "cat1Employee": 20.75,
+   "cat2Employer": 51.9,
+   "lindung24Employee": 31.15,
+   "eis": 8.3
+  },
+  {
+   "no": 47,
+   "maxWage": 4300,
+   "cat1Employer": 74.35,
+   "cat1Employee": 21.25,
+   "cat2Employer": 53.1,
+   "lindung24Employee": 31.85,
+   "eis": 8.5
+  },
+  {
+   "no": 48,
+   "maxWage": 4400,
+   "cat1Employer": 76.15,
+   "cat1Employee": 21.75,
+   "cat2Employer": 54.4,
+   "lindung24Employee": 32.65,
+   "eis": 8.7
+  },
+  {
+   "no": 49,
+   "maxWage": 4500,
+   "cat1Employer": 77.85,
+   "cat1Employee": 22.25,
+   "cat2Employer": 55.6,
+   "lindung24Employee": 33.35,
+   "eis": 8.9
+  },
+  {
+   "no": 50,
+   "maxWage": 4600,
+   "cat1Employer": 79.65,
+   "cat1Employee": 22.75,
+   "cat2Employer": 56.9,
+   "lindung24Employee": 34.15,
+   "eis": 9.1
+  },
+  {
+   "no": 51,
+   "maxWage": 4700,
+   "cat1Employer": 81.35,
+   "cat1Employee": 23.25,
+   "cat2Employer": 58.1,
+   "lindung24Employee": 34.85,
+   "eis": 9.3
+  },
+  {
+   "no": 52,
+   "maxWage": 4800,
+   "cat1Employer": 83.15,
+   "cat1Employee": 23.75,
+   "cat2Employer": 59.4,
+   "lindung24Employee": 35.65,
+   "eis": 9.5
+  },
+  {
+   "no": 53,
+   "maxWage": 4900,
+   "cat1Employer": 84.85,
+   "cat1Employee": 24.25,
+   "cat2Employer": 60.6,
+   "lindung24Employee": 36.35,
+   "eis": 9.7
+  },
+  {
+   "no": 54,
+   "maxWage": 5000,
+   "cat1Employer": 86.65,
+   "cat1Employee": 24.75,
+   "cat2Employer": 61.9,
+   "lindung24Employee": 37.15,
+   "eis": 9.9
+  },
+  {
+   "no": 55,
+   "maxWage": 5100,
+   "cat1Employer": 88.35,
+   "cat1Employee": 25.25,
+   "cat2Employer": 63.1,
+   "lindung24Employee": 37.85,
+   "eis": 10.1
+  },
+  {
+   "no": 56,
+   "maxWage": 5200,
+   "cat1Employer": 90.15,
+   "cat1Employee": 25.75,
+   "cat2Employer": 64.4,
+   "lindung24Employee": 38.65,
+   "eis": 10.3
+  },
+  {
+   "no": 57,
+   "maxWage": 5300,
+   "cat1Employer": 91.85,
+   "cat1Employee": 26.25,
+   "cat2Employer": 65.6,
+   "lindung24Employee": 39.35,
+   "eis": 10.5
+  },
+  {
+   "no": 58,
+   "maxWage": 5400,
+   "cat1Employer": 93.65,
+   "cat1Employee": 26.75,
+   "cat2Employer": 66.9,
+   "lindung24Employee": 40.15,
+   "eis": 10.7
+  },
+  {
+   "no": 59,
+   "maxWage": 5500,
+   "cat1Employer": 95.35,
+   "cat1Employee": 27.25,
+   "cat2Employer": 68.1,
+   "lindung24Employee": 40.85,
+   "eis": 10.9
+  },
+  {
+   "no": 60,
+   "maxWage": 5600,
+   "cat1Employer": 97.15,
+   "cat1Employee": 27.75,
+   "cat2Employer": 69.4,
+   "lindung24Employee": 41.65,
+   "eis": 11.1
+  },
+  {
+   "no": 61,
+   "maxWage": 5700,
+   "cat1Employer": 98.85,
+   "cat1Employee": 28.25,
+   "cat2Employer": 70.6,
+   "lindung24Employee": 42.35,
+   "eis": 11.3
+  },
+  {
+   "no": 62,
+   "maxWage": 5800,
+   "cat1Employer": 100.65,
+   "cat1Employee": 28.75,
+   "cat2Employer": 71.9,
+   "lindung24Employee": 43.15,
+   "eis": 11.5
+  },
+  {
+   "no": 63,
+   "maxWage": 5900,
+   "cat1Employer": 102.35,
+   "cat1Employee": 29.25,
+   "cat2Employer": 73.1,
+   "lindung24Employee": 43.85,
+   "eis": 11.7
+  },
+  {
+   "no": 64,
+   "maxWage": 6000,
+   "cat1Employer": 104.15,
+   "cat1Employee": 29.75,
+   "cat2Employer": 74.4,
+   "lindung24Employee": 44.65,
+   "eis": 11.9
+  },
+  {
+   "no": 65,
+   "maxWage": null,
+   "cat1Employer": 104.15,
+   "cat1Employee": 29.75,
+   "cat2Employer": 74.4,
+   "lindung24Employee": 44.65,
+   "eis": 11.9
+  }
+ ]
+}

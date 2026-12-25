@@ -82,13 +82,15 @@ export async function lockPayrun(payrunId: string, actorUserId: string): Promise
 
   const { data: items } = await supabase
     .from("payroll_payrun_items")
-    .select("employee_id, gross_pay, epf_employee, socso_employee, eis_employee, pcb")
+    .select(
+      "employee_id, gross_pay, pcb_wage_base, epf_employee, socso_employee, eis_employee, pcb, payroll_item_components(amount, payroll_components(code))",
+    )
     .eq("payrun_id", payrunId);
 
   for (const item of items ?? []) {
     const { data: existing } = await supabase
       .from("payroll_ytd_balances")
-      .select("ytd_gross, ytd_epf_employee, ytd_socso_employee, ytd_eis_employee, ytd_pcb")
+      .select("ytd_gross, ytd_epf_employee, ytd_socso_employee, ytd_eis_employee, ytd_pcb, ytd_zakat")
       .eq("employee_id", item.employee_id)
       .eq("calendar_year", payrun.period_year)
       .maybeSingle();
@@ -98,13 +100,27 @@ export async function lockPayrun(payrunId: string, actorUserId: string): Promise
         organization_id: organizationId,
         employee_id: item.employee_id,
         calendar_year: payrun.period_year,
-        ytd_gross: Number(existing?.ytd_gross ?? 0) + Number(item.gross_pay),
+        // LHDN Y: remuneration subject to PCB, not gross (reimbursements and exempt items excluded).
+        ytd_gross: Number(existing?.ytd_gross ?? 0) + Number(item.pcb_wage_base ?? item.gross_pay),
         ytd_epf_employee: Number(existing?.ytd_epf_employee ?? 0) + Number(item.epf_employee),
         ytd_socso_employee: Number(existing?.ytd_socso_employee ?? 0) + Number(item.socso_employee),
         ytd_eis_employee: Number(existing?.ytd_eis_employee ?? 0) + Number(item.eis_employee),
         ytd_pcb: Number(existing?.ytd_pcb ?? 0) + Number(item.pcb),
+        ytd_zakat: Number(existing?.ytd_zakat ?? 0) + zakatFromComponents(item.payroll_item_components),
       },
       { onConflict: "employee_id,calendar_year" },
     );
   }
+}
+
+type ItemComponentRow = {
+  amount: number | string;
+  payroll_components: { code: string } | Array<{ code: string }> | null;
+};
+
+function zakatFromComponents(rows: ItemComponentRow[] | null | undefined): number {
+  return (rows ?? []).reduce((total, row) => {
+    const component = Array.isArray(row.payroll_components) ? row.payroll_components[0] : row.payroll_components;
+    return component?.code === "DED_ZAKAT" ? total + Math.abs(Number(row.amount)) : total;
+  }, 0);
 }

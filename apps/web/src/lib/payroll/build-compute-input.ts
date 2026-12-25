@@ -1,6 +1,7 @@
 import {
   computeEmployeePayrun,
   money,
+  type Citizenship,
   type EmployeePayrunInput,
   type EmployeePayrunResult,
   type OrganizationCountry,
@@ -12,9 +13,6 @@ import { buildTp1InputFromEmployeeData } from "@/lib/payroll/tp1-profile";
 type BranchSettings = {
   hrdf_enabled?: boolean | null;
   hrdf_rate?: number | null;
-  lindung_enabled?: boolean | null;
-  lindung_employer_rate?: number | null;
-  epf_wage_rounding?: string | null;
 } | null;
 
 type ProfileRow = {
@@ -25,6 +23,11 @@ type ProfileRow = {
   date_of_birth?: string | null;
   marital_status?: string | null;
   is_foreign_worker?: boolean | null;
+  citizenship?: string | null;
+  tax_resident?: boolean | null;
+  is_disabled?: boolean | null;
+  lindung_opted_out?: boolean | null;
+  socso_first_contribution_after_55?: boolean | null;
 } | null;
 
 type CompensationRow = {
@@ -34,7 +37,12 @@ type CompensationRow = {
 
 type TaxProfileRow = Record<string, unknown> | null;
 
-type DependentRow = { dependent_type: string; is_working?: boolean | null };
+type DependentRow = {
+  dependent_type: string;
+  is_working?: boolean | null;
+  is_disabled?: boolean | null;
+  in_higher_education?: boolean | null;
+};
 
 type YtdRow = {
   ytd_gross?: number | null;
@@ -42,7 +50,15 @@ type YtdRow = {
   ytd_socso_employee?: number | null;
   ytd_eis_employee?: number | null;
   ytd_pcb?: number | null;
+  ytd_zakat?: number | null;
 } | null;
+
+/** Null when HR has not recorded it; the legacy foreign-worker flag still counts. */
+function citizenshipFromProfile(profile: ProfileRow | undefined): Citizenship | null {
+  const value = profile?.citizenship;
+  if (value === "citizen" || value === "pr" || value === "foreign") return value;
+  return profile?.is_foreign_worker ? "foreign" : null;
+}
 
 export function buildEmployeePayrunComputeInput(input: {
   lines: EmployeePayrunInput["lines"];
@@ -72,13 +88,14 @@ export function buildEmployeePayrunComputeInput(input: {
   return {
     country: input.country ?? "MY",
     lines: input.lines,
-    dateOfBirth: input.profile?.date_of_birth ?? "1990-01-01",
+    dateOfBirth: input.profile?.date_of_birth ?? null,
     asOf: input.asOf,
     eisEligible: input.profile?.eis_eligible ?? true,
     epfEmployeeRate: Number(input.profile?.epf_employee_rate ?? 11),
     epfEmployerRate: Number(input.profile?.epf_employer_rate ?? 13),
     voluntaryEpfExtraRate: Number(input.compensation?.voluntary_epf_extra_rate ?? 0),
     socsoCategoryOverride: (input.compensation?.socso_category_override as "cat1" | "cat2" | null) ?? undefined,
+    socsoFirstContributionAfter55: Boolean(input.profile?.socso_first_contribution_after_55),
     frequency: input.frequency,
     ytd: {
       gross: money(String(input.ytd?.ytd_gross ?? 0)),
@@ -86,6 +103,7 @@ export function buildEmployeePayrunComputeInput(input: {
       pcb: money(String(input.ytd?.ytd_pcb ?? 0)),
       socso: money(String(input.ytd?.ytd_socso_employee ?? 0)),
       eis: money(String(input.ytd?.ytd_eis_employee ?? 0)),
+      zakat: money(String(input.ytd?.ytd_zakat ?? 0)),
     },
     tp1: {
       zakatAnnual: money(tp1.tp1.zakatAnnual),
@@ -96,12 +114,12 @@ export function buildEmployeePayrunComputeInput(input: {
     zakatMonthly: money(tp1.tp1.zakatMonthly),
     hrdfEnabled: Boolean(input.branch?.hrdf_enabled),
     hrdfRate: Number(input.branch?.hrdf_rate ?? 0.01),
-    lindungEnabled: Boolean(input.branch?.lindung_enabled),
-    lindungRate: 0.0075,
-    lindungEmployerRate: Number(input.branch?.lindung_employer_rate ?? 0),
-    epfWageRounding: input.branch?.epf_wage_rounding === "ceil_rm50" ? "ceil_rm50" : "none",
+    lindungOptedOut: Boolean(input.profile?.lindung_opted_out),
     isForeignWorker: Boolean(input.profile?.is_foreign_worker),
+    citizenship: citizenshipFromProfile(input.profile),
+    taxResident: input.profile?.tax_resident ?? true,
     maritalCategory: tp1.maritalCategory,
+    pcbCategory: tp1.pcbCategory,
     pcbManualAmount:
       input.taxProfile &&
       input.taxProfile.pcb_manual_amount !== undefined &&

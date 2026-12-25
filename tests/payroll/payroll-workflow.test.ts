@@ -29,7 +29,7 @@ describe("payroll workflow calculations", () => {
     expect(result.anomalyFlags).toContain("negative_net");
   });
 
-  it("applies foreign worker EPF rates", () => {
+  it("applies foreign worker EPF rates (Part F)", () => {
     const base = {
       lines: [{ code: "BASIC", amount: money(6000), flags }],
       dateOfBirth: "1990-01-01",
@@ -44,15 +44,15 @@ describe("payroll workflow calculations", () => {
       zakatMonthly: money(0),
       hrdfEnabled: false,
       hrdfRate: 0.01,
-      lindungEnabled: false,
-      lindungRate: 0.0075,
-      lindungEmployerRate: 0,
+      lindungOptedOut: true,
     };
 
     const local = computeEmployeePayrun({ ...base, isForeignWorker: false });
     const foreign = computeEmployeePayrun({ ...base, isForeignWorker: true });
 
     expect(foreign.epfEmployee.lt(local.epfEmployee)).toBe(true);
-    expect(foreign.epfEmployer.toNumber()).toBe(780);
+    // EPF Third Schedule Part F: 2% employee and 2% employer.
+    expect(foreign.epfEmployee.toNumber()).toBe(120);
+    expect(foreign.epfEmployer.toNumber()).toBe(120);
   });
 });

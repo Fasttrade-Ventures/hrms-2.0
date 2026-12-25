@@ -1,135 +1,155 @@
-import { ceilToNext5Sen, money, type Money } from "../money";
-import { annualizePeriodGross, remainingPeriodsInYear, type PayFrequency } from "./ytd";
+import Decimal from "decimal.js";
+
+import { money, type Money } from "../money";
+import { remainingPeriodsInYear, type PayFrequency } from "./ytd";
+
+/**
+ * Monthly Tax Deduction (PCB/MTD) by LHDN's computerised calculation method:
+ * "Specification for Monthly Tax Deduction (MTD) Calculations Using Computerised Calculation for 2026".
+ *
+ * MTD = [(P - M) x R + B - (Z + X)] / (n + 1)
+ * P   = sum(Y - K) + (Y1 - K1) + (Y2 - K2) x n + (Yt - Kt) - (D + S + QC + sum(LP) + LP1)
+ */
 
 export type Tp1Reliefs = {
+  /** Spouse relief S (RM4,000 when the spouse has no income). */
   spouse: Money;
+  /** Child relief QC. */
   children: Money;
+  /** Other TP1 deductions claimed this year (sum LP + LP1). */
   other: Money;
+  /** Zakat paid outside payroll this year and declared on TP1. */
   zakatAnnual: Money;
 };
 
 export type PcbYtd = {
+  /** Taxable remuneration paid earlier this year (sum Y, normal and additional). */
   gross: Money;
+  /** EPF employee contributions paid earlier this year (sum K). */
   epf: Money;
+  /** MTD deducted earlier this year (X). */
   pcb: Money;
   socso?: Money;
   eis?: Money;
+  /** Zakat deducted through payroll earlier this year. */
+  zakat?: Money;
 };
+
+/** 1 = single; 2 = married, spouse not working; 3 = married with working spouse, divorced, widowed, or single with a child. */
+export type PcbCategory = 1 | 2 | 3;
 
 export type PcbMtdInput = {
   frequency: PayFrequency;
+  /** Normal remuneration this period (Y1). */
   periodGross: Money;
+  /** EPF employee contribution on normal remuneration (K1). */
   periodEpf: Money;
+  /** Additional remuneration this period: bonus, arrears, commission (Yt). */
+  periodAdditional?: Money;
+  /** EPF employee contribution on additional remuneration (Kt). */
+  periodAdditionalEpf?: Money;
   periodSocso?: Money;
   periodEis?: Money;
+  /** Zakat deducted through payroll this period. */
+  zakatCurrent?: Money;
   tp1: Tp1Reliefs;
   ytd: PcbYtd;
   asOf: string;
+  category?: PcbCategory;
+  /** Defaults to resident. Non-residents pay a flat 30%. */
+  resident?: boolean;
   ceil5Sen?: boolean;
-  /** LHDN simplified PCB threshold uses married vs single income-after-EPF limits. */
-  maritalCategory?: "single" | "married";
 };
 
-const PCB_MONTHLY_THRESHOLD_AFTER_EPF = {
-  single: 2851,
-  married: 3851,
-} as const;
+export type PcbMtdBreakdown = {
+  /** MTD on normal remuneration after the current zakat offset. */
+  normal: Money;
+  additional: Money;
+  total: Money;
+};
 
-function residentTaxAnnual(chargeableIncome: Money): Money {
-  let remaining = chargeableIncome.lt(0) ? money(0) : chargeableIncome;
-  let tax = money(0);
+const INDIVIDUAL_RELIEF = 9000;
+const EPF_RELIEF_CAP = 4000;
+const SOCSO_EIS_RELIEF_CAP = 350;
+const MINIMUM_MTD = 10;
 
-  const bands: Array<[number, number, number]> = [
-    [0, 5000, 0],
-    [5000, 20000, 0.01],
-    [20000, 35000, 0.03],
-    [35000, 50000, 0.08],
-    [50000, 70000, 0.13],
-    [70000, 100000, 0.21],
-    [100000, 250000, 0.24],
-    [250000, 400000, 0.245],
-    [400000, 600000, 0.25],
-    [600000, 1000000, 0.26],
-    [1000000, Infinity, 0.28],
-  ];
+/** LHDN Table 1 (YA2026): [M, R, B for categories 1 & 3, B for category 2]. */
+const TABLE_1: Array<[number, number, number, number]> = [
+  [5000, 0.01, -400, -800],
+  [20000, 0.03, -250, -650],
+  [35000, 0.06, 600, 600],
+  [50000, 0.11, 1500, 1500],
+  [70000, 0.19, 3700, 3700],
+  [100000, 0.25, 9400, 9400],
+  [400000, 0.26, 84400, 84400],
+  [600000, 0.28, 136400, 136400],
+  [2000000, 0.3, 528400, 528400],
+];
 
-  for (const [from, to, rate] of bands) {
-    if (remaining.lte(0)) break;
-    const width = money(to === Infinity ? remaining.toNumber() : to - from);
-    const slice = remaining.lt(width) ? remaining : width;
-    tax = tax.add(slice.mul(rate));
-    remaining = remaining.sub(slice);
+const trunc2 = (value: Money) => value.toDecimalPlaces(2, Decimal.ROUND_DOWN);
+const ceil5 = (value: Money) => value.mul(20).ceil().div(20);
+const max0 = (value: Money) => (value.lt(0) ? money(0) : value);
+const min = (a: Money, b: Money) => (a.lt(b) ? a : b);
+
+function taxOnChargeable(P: Money, category: PcbCategory): Money {
+  if (P.lte(5000)) return money(0);
+  let row = TABLE_1[0]!;
+  for (const candidate of TABLE_1) if (P.gt(candidate[0])) row = candidate;
+  const [M, R, B13, B2] = row;
+  return P.sub(M).mul(R).add(category === 2 ? B2 : B13);
+}
+
+export function pcbMtdBreakdown(input: PcbMtdInput): PcbMtdBreakdown {
+  const roundUp = input.ceil5Sen === false ? (value: Money) => value : ceil5;
+  const Y1 = input.periodGross;
+  const Yt = input.periodAdditional ?? money(0);
+
+  if (input.resident === false) {
+    const total = roundUp(trunc2(Y1.add(Yt).mul(0.3)));
+    return { normal: total, additional: money(0), total };
   }
 
-  if (chargeableIncome.gt(0) && chargeableIncome.lte(35000)) {
-    tax = tax.sub(400);
-    if (tax.lt(0)) tax = money(0);
-  }
+  const category = input.category ?? 1;
+  const n = Math.max(0, remainingPeriodsInYear(input.frequency, input.asOf) - 1);
+  const capRemaining = (used: Money) => max0(money(EPF_RELIEF_CAP).sub(used));
 
-  return tax.toDecimalPlaces(2);
+  const K = min(input.ytd.epf, money(EPF_RELIEF_CAP));
+  const K1 = min(input.periodEpf, capRemaining(K));
+  const KtRaw = input.periodAdditionalEpf ?? money(0);
+  const Kt = min(KtRaw, capRemaining(K.add(K1)));
+  const K2 = (kt: Money) =>
+    n > 0 ? min(input.periodEpf, trunc2(capRemaining(K.add(K1).add(kt)).div(n))) : money(0);
+
+  const socsoEisYtd = (input.ytd.socso ?? money(0)).add(input.ytd.eis ?? money(0));
+  const socsoEisCurrent = (input.periodSocso ?? money(0)).add(input.periodEis ?? money(0));
+  const socsoEisRelief = min(socsoEisYtd.add(socsoEisCurrent), money(SOCSO_EIS_RELIEF_CAP));
+  const children = category === 1 ? money(0) : input.tp1.children;
+  const spouse = category === 2 ? input.tp1.spouse : money(0);
+  const reliefs = money(INDIVIDUAL_RELIEF).add(spouse).add(children).add(input.tp1.other).add(socsoEisRelief);
+
+  const priorNet = input.ytd.gross.sub(K);
+  const X = input.ytd.pcb;
+  const Z = (input.ytd.zakat ?? money(0)).add(input.tp1.zakatAnnual);
+
+  const pNormal = trunc2(priorNet.add(Y1.sub(K1)).add(Y1.sub(K2(money(0))).mul(n)).sub(reliefs));
+  const mtdNormalRaw = max0(trunc2(taxOnChargeable(max0(pNormal), category).sub(Z.add(X)).div(n + 1)));
+  let normalBeforeZakat = roundUp(mtdNormalRaw);
+  if (normalBeforeZakat.lt(MINIMUM_MTD)) normalBeforeZakat = money(0);
+  const normal = max0(normalBeforeZakat.sub(input.zakatCurrent ?? money(0)));
+
+  if (Yt.lte(0)) return { normal, additional: money(0), total: normal };
+
+  const pFull = trunc2(
+    priorNet.add(Y1.sub(K1)).add(Y1.sub(K2(Kt)).mul(n)).add(Yt.sub(Kt)).sub(reliefs),
+  );
+  const totalTax = trunc2(taxOnChargeable(max0(pFull), category));
+  const mtdForYear = X.add(normalBeforeZakat.mul(n + 1));
+  let additional = roundUp(max0(totalTax.sub(mtdForYear.add(Z))));
+  if (additional.lt(MINIMUM_MTD)) additional = money(0);
+
+  return { normal, additional, total: normal.add(additional) };
 }
 
 export function pcbMtdFull(input: PcbMtdInput): Money {
-  const remaining = remainingPeriodsInYear(input.frequency, input.asOf);
-  const hasYtd = input.ytd.gross.gt(0) || input.ytd.epf.gt(0) || input.ytd.pcb.gt(0);
-
-  const projectedAnnualGross = hasYtd
-    ? input.ytd.gross.add(input.periodGross.mul(remaining))
-    : money(annualizePeriodGross(input.periodGross.toNumber(), input.frequency, false));
-
-  const projectedAnnualEpf = hasYtd
-    ? input.ytd.epf.add(input.periodEpf.mul(remaining))
-    : input.periodEpf.mul(input.frequency === "monthly" ? 12 : input.frequency === "weekly" ? 52 : 26);
-
-  const periodSocso = input.periodSocso ?? money(0);
-  const periodEis = input.periodEis ?? money(0);
-  const periodsPerYear =
-    input.frequency === "monthly" ? 12 : input.frequency === "weekly" ? 52 : 26;
-
-  const projectedAnnualSocso = input.ytd.socso?.gt(0)
-    ? input.ytd.socso.add(periodSocso.mul(remaining))
-    : periodSocso.mul(periodsPerYear);
-
-  const projectedAnnualEis = input.ytd.eis?.gt(0)
-    ? input.ytd.eis.add(periodEis.mul(remaining))
-    : periodEis.mul(periodsPerYear);
-
-  const personalRelief = money(9000);
-  const epfReliefCap = money(4000);
-  const epfRelief = projectedAnnualEpf.gt(epfReliefCap) ? epfReliefCap : projectedAnnualEpf;
-  const additionalReliefs = input.tp1.spouse.add(input.tp1.children).add(input.tp1.other);
-  const statutoryReliefs = projectedAnnualSocso.add(projectedAnnualEis);
-
-  const chargeable = projectedAnnualGross
-    .sub(personalRelief)
-    .sub(epfRelief)
-    .sub(additionalReliefs)
-    .sub(statutoryReliefs);
-  const taxable = chargeable.lt(0) ? money(0) : chargeable;
-
-  let annualTax = residentTaxAnnual(taxable);
-  if (input.tp1.zakatAnnual.gt(0)) {
-    annualTax = annualTax.sub(input.tp1.zakatAnnual);
-    if (annualTax.lt(0)) annualTax = money(0);
-  }
-
-  let monthlyPcb: Money;
-  if (input.ytd.pcb.gt(0) || hasYtd) {
-    monthlyPcb = annualTax.sub(input.ytd.pcb).div(remaining);
-  } else {
-    monthlyPcb = annualTax.div(input.frequency === "monthly" ? 12 : input.frequency === "weekly" ? 52 : 26);
-  }
-
-  if (monthlyPcb.lt(0)) monthlyPcb = money(0);
-
-  const maritalCategory = input.maritalCategory ?? "single";
-  const incomeAfterEpf = input.periodGross.sub(input.periodEpf);
-  const pcbThreshold = money(PCB_MONTHLY_THRESHOLD_AFTER_EPF[maritalCategory]);
-  if (!hasYtd && incomeAfterEpf.lt(pcbThreshold)) {
-    monthlyPcb = money(0);
-  }
-
-  return input.ceil5Sen === false
-    ? monthlyPcb.toDecimalPlaces(2)
-    : ceilToNext5Sen(monthlyPcb);
+  return pcbMtdBreakdown(input).total;
 }

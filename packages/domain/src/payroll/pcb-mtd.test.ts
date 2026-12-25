@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { money } from "../money";
-import { pcbMtdFull } from "./pcb-mtd";
+import { pcbMtdBreakdown, pcbMtdFull } from "./pcb-mtd";
 
 const zeroTp1 = { spouse: money(0), children: money(0), other: money(0), zakatAnnual: money(0) };
 const zeroYtd = { gross: money(0), epf: money(0), pcb: money(0) };
 
 describe("pcbMtdFull", () => {
-  it("matches golden case pcb-4000-no-ytd", () => {
+  it("RM4,000 single in January caps future EPF relief at RM4,000 (K2): P = 35,000", () => {
     const pcb = pcbMtdFull({
       frequency: "monthly",
       periodGross: money(4000),
@@ -17,7 +17,7 @@ describe("pcbMtdFull", () => {
       asOf: "2026-01-15",
       ceil5Sen: false,
     });
-    expect(pcb.toNumber()).toBeCloseTo(16.67, 1);
+    expect(pcb.toNumber()).toBe(16.66);
   });
 
   it("reduces PCB when zakat is declared on TP1", () => {
@@ -40,18 +40,44 @@ describe("pcbMtdFull", () => {
     expect(withZakat.lt(without)).toBe(true);
   });
 
-  it("waives PCB when married income after EPF is below RM3851", () => {
+  it("does not deduct MTD below RM10", () => {
     const pcb = pcbMtdFull({
       frequency: "monthly",
       periodGross: money(4000),
       periodEpf: money(440),
-      tp1: { ...zeroTp1, children: money(4000) },
+      tp1: { ...zeroTp1, spouse: money(4000), children: money(4000) },
       ytd: zeroYtd,
       asOf: "2026-06-15",
-      maritalCategory: "married",
-      ceil5Sen: false,
+      category: 2,
     });
     expect(pcb.toNumber()).toBe(0);
+  });
+
+  it("taxes non-residents at a flat 30%", () => {
+    const pcb = pcbMtdFull({
+      frequency: "monthly",
+      periodGross: money(8000),
+      periodEpf: money(160),
+      tp1: zeroTp1,
+      ytd: zeroYtd,
+      asOf: "2026-01-31",
+      resident: false,
+    });
+    expect(pcb.toNumber()).toBe(2400);
+  });
+
+  it("offsets the current month's payroll zakat against MTD", () => {
+    const input = {
+      frequency: "monthly" as const,
+      periodGross: money(6500),
+      periodEpf: money(715),
+      tp1: zeroTp1,
+      ytd: zeroYtd,
+      asOf: "2026-01-31",
+    };
+    const without = pcbMtdBreakdown(input);
+    const withZakat = pcbMtdBreakdown({ ...input, zakatCurrent: money(100) });
+    expect(without.total.sub(withZakat.total).toNumber()).toBe(100);
   });
 
   it("reduces PCB when SOCSO and EIS are annual reliefs", () => {
@@ -86,7 +112,7 @@ describe("pcbMtdFull", () => {
       tp1: zeroTp1,
       ytd: zeroYtd,
       asOf: "2026-01-15",
-      maritalCategory: "single",
+      category: 1,
     });
     expect(pcb.toNumber()).toBeGreaterThan(0);
   });

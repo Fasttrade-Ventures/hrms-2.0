@@ -194,8 +194,6 @@ export function buildIntegrationPayrunInput() {
     zakatMonthly: money(0),
     hrdfEnabled: false,
     hrdfRate: 0,
-    lindungEnabled: false,
-    lindungRate: 0,
-    lindungEmployerRate: 0,
+    lindungOptedOut: true,
   };
 }

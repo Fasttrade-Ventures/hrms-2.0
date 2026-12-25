@@ -52,7 +52,7 @@
     },
     {
       "id": "pcb-8100-aug-no-ytd",
-      "description": "Progressive annual tax ÷ 12 for RM8100 with no prior YTD",
+      "description": "LHDN computerised MTD for RM8100 first paid in August with no prior income: K2 caps EPF relief and the low projected P gives no tax",
       "inputs": {
         "monthlyGross": 8100,
         "monthlyEpf": 891,
@@ -63,7 +63,7 @@
         "month": 8
       },
       "expected": {
-        "pcb": 615.17,
+        "pcb": 0,
         "tolerance": 0.02
       }
     },

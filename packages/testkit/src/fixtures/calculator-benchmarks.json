@@ -26,8 +26,8 @@
         "socsoEmployer": 69.15,
         "eisEmployee": 7.9,
         "eisEmployer": 7.9,
-        "pcb": 15.85,
-        "netPay": 3517
+        "pcb": 16.6,
+        "netPay": 3515.75
       },
       "external": {
         "fincrew": {
@@ -67,7 +67,7 @@
         "eisEmployee": 7.9,
         "eisEmployer": 7.9,
         "pcb": 0,
-        "netPay": 3532
+        "netPay": 3532.35
       },
       "external": {
         "payrollMy": {
@@ -98,7 +98,9 @@
         "epfEmployee": 550,
         "socsoEmployee": 24.75,
         "eisEmployee": 9.9,
-        "pcbTolerance": 2
+        "epfEmployer": 650,
+        "pcb": 109.85,
+        "netPay": 4305.5
       },
       "external": {
         "malaysiaSalaryCalculator": {

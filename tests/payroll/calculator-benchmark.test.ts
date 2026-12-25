@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeEmployeePayrun, computeTp1AnnualReliefs, money } from "@hrms/domain";
+import { computeEmployeePayrun, computeTp1AnnualReliefs, money, pcbCategoryFor } from "@hrms/domain";
 import { getCalculatorBenchmarks } from "@hrms/testkit";
 
 const flags = { isEpf: true, isSocso: true, isEis: true, isPcb: true, isHrdf: true };
@@ -16,7 +16,7 @@ function runScenario(scenario: (typeof scenarios)[number]) {
   return computeEmployeePayrun({
     lines: [{ code: "BASIC", amount: money(scenario.inputs.gross), flags }],
     dateOfBirth: scenario.inputs.dateOfBirth,
-    asOf: "2026-06-30",
+    asOf: "2026-01-31",
     eisEligible: true,
     epfEmployeeRate: scenario.inputs.epfEmployeeRate,
     epfEmployerRate: scenario.inputs.epfEmployerRate,
@@ -32,10 +32,12 @@ function runScenario(scenario: (typeof scenarios)[number]) {
     zakatMonthly: money(0),
     hrdfEnabled: false,
     hrdfRate: 0.01,
-    lindungEnabled: false,
-    lindungRate: 0.0075,
-    lindungEmployerRate: 0,
-    maritalCategory: scenario.inputs.maritalCategory === "married" ? "married" : "single",
+    lindungOptedOut: true,
+    pcbCategory: pcbCategoryFor({
+      maritalStatus: scenario.inputs.maritalCategory === "married" ? "married" : "single",
+      spouseWorking: scenario.inputs.spouseWorking ?? null,
+      childCount: scenario.inputs.childCount,
+    }),
   });
 }
 

@@ -1,4 +1,6 @@
 import {
+  calendarDaysInPeriod,
+  employedCalendarDays,
   employedWorkingDays,
   money,
   prorateMonthlySalary,
@@ -16,6 +18,7 @@ import { aggregateOtPayByEmployee, fetchApprovedOtForPeriod } from "./overtime";
 import {
   DEDUCTION_FLAGS,
   EARNING_FLAGS,
+  MY_OVERTIME_FLAGS,
   REIMB_FLAGS,
   type EmployeePayInput,
   loadHolidayDates,
@@ -36,7 +39,9 @@ export async function buildEmployeePayLines(
 ): Promise<Map<string, PayrunLine[]>> {
   const supabase = await createClient();
   const holidays = await loadHolidayDates(organizationId);
+  const isMalaysia = country === "MY";
   const totalWorkingDays = workingDaysInPeriod(periodStart, periodEnd, holidays);
+  const prorationDivisor = isMalaysia ? calendarDaysInPeriod(periodStart, periodEnd) : totalWorkingDays;
   const linesByEmployee = new Map<string, PayrunLine[]>();
   const employeeIds = employees.map((employee) => employee.employeeId);
   if (employeeIds.length === 0) return linesByEmployee;
@@ -109,8 +114,10 @@ export async function buildEmployeePayLines(
       const hourlyPay = hourlyPayFromAttendance(hours, employee.hourlyRate);
       lines.push({ code: "BASIC", amount: money(hourlyPay), flags: EARNING_FLAGS });
     } else {
-      const employedDays = employedWorkingDays(employee.joinDate, periodStart, periodEnd, holidays);
-      const proratedBasic = prorateMonthlySalary(basic, employedDays, totalWorkingDays);
+      const employedDays = isMalaysia
+        ? employedCalendarDays(employee.joinDate, periodStart, periodEnd, employee.lastWorkingDate)
+        : employedWorkingDays(employee.joinDate, periodStart, periodEnd, holidays);
+      const proratedBasic = prorateMonthlySalary(basic, employedDays, prorationDivisor);
       lines.push({ code: "BASIC", amount: proratedBasic, flags: EARNING_FLAGS });
     }
 
@@ -120,7 +127,7 @@ export async function buildEmployeePayLines(
 
     const otPay = otByEmployee.get(employee.employeeId) ?? 0;
     if (otPay > 0) {
-      lines.push({ code: "OT_PAY", amount: money(otPay), flags: EARNING_FLAGS });
+      lines.push({ code: "OT_PAY", amount: money(otPay), flags: isMalaysia ? MY_OVERTIME_FLAGS : EARNING_FLAGS });
     }
 
     const claims = claimsByEmployee.get(employee.employeeId);
@@ -134,9 +141,15 @@ export async function buildEmployeePayLines(
     const basicLine = lines.find((line) => line.code === "BASIC")?.amount ?? money(0);
     const unpaidDays = unpaidByEmployee.get(employee.employeeId) ?? 0;
     if (unpaidDays > 0) {
-      const deduction = unpaidLeaveDeduction(basicLine, unpaidDays, totalWorkingDays);
+      const deduction = isMalaysia
+        ? unpaidLeaveDeduction(basic, unpaidDays, prorationDivisor)
+        : unpaidLeaveDeduction(basicLine, unpaidDays, totalWorkingDays);
       if (deduction.gt(0)) {
-        lines.push({ code: "DED_UNPAID_LEAVE", amount: deduction.mul(-1), flags: DEDUCTION_FLAGS });
+        lines.push({
+          code: "DED_UNPAID_LEAVE",
+          amount: deduction.mul(-1),
+          flags: isMalaysia ? EARNING_FLAGS : DEDUCTION_FLAGS,
+        });
       }
     }
 

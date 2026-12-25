@@ -133,14 +133,18 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
   let employeeQuery = supabase
     .from("employees")
     .select(
-      `id, full_name, branch_id, join_date, pay_group_id,
-       employee_profiles(basic_salary, hourly_rate, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, employment_basis, award_pack_id, award_classification_code, tax_free_threshold, study_loan, payg_scale),
+      `id, full_name, branch_id, join_date, last_working_date, status, pay_group_id,
+       employee_profiles(basic_salary, hourly_rate, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, employment_basis, award_pack_id, award_classification_code, tax_free_threshold, study_loan, payg_scale),
        employee_compensation(pay_basis, basic_salary, hourly_rate, daily_rate, ot_hourly_rate, voluntary_epf_extra_rate, socso_category_override),
-       employee_tax_profiles(marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
-       employee_dependents(dependent_type)`,
+       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
+       employee_dependents(dependent_type, is_disabled, in_higher_education)`,
     )
     .eq("organization_id", organizationId)
-    .eq("status", "active");
+    .or(
+      country === "MY"
+        ? `status.eq.active,last_working_date.gte.${input.earningPeriodStart}`
+        : "status.eq.active",
+    );
 
   if (input.scope === "pay_group" && input.payGroupId) {
     employeeQuery = employeeQuery.eq("pay_group_id", input.payGroupId);
@@ -168,6 +172,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
       return {
         employeeId: employee.id,
         joinDate: employee.join_date,
+        lastWorkingDate: country === "MY" ? (employee.last_working_date ?? null) : null,
         monthlyBasic: Number(compensation?.basic_salary ?? profile?.basic_salary ?? 0),
         payBasis: compensation?.pay_basis ?? "monthly",
         hourlyRate:
@@ -219,7 +224,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
   const { data: ytdRows } = await supabase
     .from("payroll_ytd_balances")
     .select(
-      "employee_id, ytd_gross, ytd_epf_employee, ytd_socso_employee, ytd_eis_employee, ytd_pcb",
+      "employee_id, ytd_gross, ytd_epf_employee, ytd_socso_employee, ytd_eis_employee, ytd_pcb, ytd_zakat",
     )
     .eq("organization_id", organizationId)
     .eq("calendar_year", input.periodYear);
