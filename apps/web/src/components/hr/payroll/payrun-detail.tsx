@@ -94,7 +94,7 @@ export function PayrunDetailView({
       {payrun.flaggedCount > 0 ? (
         <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-900">
           {payrun.flaggedCount} employee line{payrun.flaggedCount === 1 ? "" : "s"} need resolution before
-          approval (negative net pay).
+          approval. The reason is shown under each flagged employee.
         </div>
       ) : null}
 

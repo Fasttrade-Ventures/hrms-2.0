@@ -145,7 +145,12 @@ export function buildEmployeePayrunComputeInput(input: {
       ? {
           employmentAct: {
             ...input.employmentAct,
-            monthlyBasic: Number(input.compensation?.basic_salary ?? input.profile?.basic_salary ?? 0),
+            monthlyBasic: Math.max(
+              Number(input.compensation?.basic_salary ?? input.profile?.basic_salary ?? 0),
+              input.lines
+                .filter((line) => line.code === "BASIC")
+                .reduce((total, line) => total + line.amount.toNumber(), 0),
+            ),
             payBasis: input.compensation?.pay_basis ?? "monthly",
             hourlyRate: input.compensation?.hourly_rate != null ? Number(input.compensation.hourly_rate) : null,
             dailyRate: input.compensation?.daily_rate != null ? Number(input.compensation.daily_rate) : null,

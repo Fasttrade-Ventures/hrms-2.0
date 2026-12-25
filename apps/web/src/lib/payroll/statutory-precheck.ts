@@ -21,8 +21,14 @@ type PrecheckRow = {
         date_of_birth: string | null;
         citizenship: string | null;
         ic_number: string | null;
+        passport_number?: string | null;
       }
-    | Array<{ date_of_birth: string | null; citizenship: string | null; ic_number: string | null }>
+    | Array<{
+        date_of_birth: string | null;
+        citizenship: string | null;
+        ic_number: string | null;
+        passport_number?: string | null;
+      }>
     | null;
 };
 
@@ -31,11 +37,15 @@ export function statutoryGapsFor(profile: {
   date_of_birth: string | null;
   citizenship: string | null;
   ic_number: string | null;
+  passport_number?: string | null;
 } | null): string[] {
   const missing: string[] = [];
   if (!profile?.date_of_birth) missing.push("Date of birth (EPF age rates, SOCSO category, EIS age limit)");
   if (!profile?.citizenship) missing.push("Citizenship status (EPF schedule, EIS, HRDF)");
-  if (!profile?.ic_number?.trim()) missing.push("IC / passport number (KWSP, PERKESO, LHDN files)");
+  const identity = profile?.citizenship === "foreign" ? profile?.passport_number : profile?.ic_number;
+  if (!identity?.trim() && !profile?.ic_number?.trim()) {
+    missing.push("IC / passport number (KWSP, PERKESO, LHDN files)");
+  }
   return missing;
 }
 
@@ -48,7 +58,7 @@ export async function listStatutoryDataGaps(): Promise<StatutoryDataGap[]> {
 
   const { data, error } = await supabase
     .from("employees")
-    .select("id, employee_number, full_name, employee_profiles(date_of_birth, citizenship, ic_number)")
+    .select("id, employee_number, full_name, employee_profiles(date_of_birth, citizenship, ic_number, passport_number)")
     .eq("organization_id", organizationId)
     .eq("status", "active")
     .order("full_name");

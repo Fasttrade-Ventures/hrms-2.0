@@ -28,6 +28,13 @@ describe("Malaysian statutory employee data", () => {
     ).toEqual(["Date of birth", "Citizenship status"]);
   });
 
+  it("accepts a passport instead of an IC for foreign workers", () => {
+    const foreign = { date_of_birth: "1994-01-20", citizenship: "foreign", ic_number: null };
+    expect(statutoryGapsFor({ ...foreign, passport_number: "C1234567" })).toEqual([]);
+    expect(statutoryGapsFor({ ...foreign, passport_number: null })).toHaveLength(1);
+    expect(statutoryGapsFor({ date_of_birth: "1990-01-01", citizenship: "citizen", ic_number: null, passport_number: "A1" })).toHaveLength(1);
+  });
+
   it("accepts citizenship, residency and disability on the employee schema", () => {
     const parsed = createEmployeeSchema.safeParse({
       fullName: "Ali",
