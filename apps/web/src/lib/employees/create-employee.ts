@@ -155,6 +155,7 @@ export async function createEmployeeRecord(
     bank_account_number: input.bankAccountNumber ?? null,
     epf_number: input.epfNumber ?? null,
     socso_number: input.socsoNumber ?? null,
+    ssw_number: input.sswNumber ?? null,
     tax_number: input.taxNumber ?? null,
     epf_employee_rate: input.epfEmployeeRate ?? 11,
     epf_employer_rate: input.epfEmployerRate ?? 13,

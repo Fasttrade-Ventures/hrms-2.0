@@ -45,11 +45,8 @@ export function nextWorkingDay(iso: string, weekendMode: WeekendMode): string {
 }
 
 /**
- * Malaysia practice for KL/Selangor (and similar sat_sun branches):
- * when a gazetted public holiday falls on the weekend-end day (Sunday),
- * the following Monday is a replacement holiday.
- *
- * Saturday-only holidays do not get a Monday replacement under sat_sun.
+ * Employment Act s.60D: if a gazetted public holiday falls on a rest day,
+ * the next working day is a paid holiday in substitution.
  */
 export function expandMalaysiaReplacementHolidays<T extends MalaysiaHolidayInput>(
   holidays: T[],
@@ -60,12 +57,10 @@ export function expandMalaysiaReplacementHolidays<T extends MalaysiaHolidayInput
     byDate.set(holiday.holidayDate, holiday);
   }
 
-  const weekendEnd = weekendEndWeekday(weekendMode);
   const extras: T[] = [];
 
   for (const holiday of holidays) {
-    const weekday = parseLocalDate(holiday.holidayDate).getDay();
-    if (weekday !== weekendEnd) continue;
+    if (!isWeekendDate(holiday.holidayDate, weekendMode)) continue;
 
     const replacementDate = nextWorkingDay(holiday.holidayDate, weekendMode);
     if (byDate.has(replacementDate)) continue;

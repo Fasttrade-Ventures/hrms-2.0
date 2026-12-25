@@ -47,6 +47,7 @@ export type EmployeePayInput = {
   otHourlyRate?: number | null;
   /** Malaysia: branch rest days, to price rest-day overtime. */
   weekendMode?: WeekendMode;
+  firstScheduleManualWorker?: boolean;
 };
 
 export async function loadHolidayDates(organizationId: string): Promise<string[]> {
@@ -60,7 +61,13 @@ export async function loadHolidayDates(organizationId: string): Promise<string[]
   // even when the source calendar omitted it.
   if ((org?.country ?? "MY") === "MY") {
     const { expandMalaysiaReplacementHolidayDates } = await import("@hrms/domain");
-    return expandMalaysiaReplacementHolidayDates(dates, "sat_sun");
+    return [
+      ...new Set([
+        ...expandMalaysiaReplacementHolidayDates(dates, "sat_sun"),
+        ...expandMalaysiaReplacementHolidayDates(dates, "fri_sat"),
+        ...expandMalaysiaReplacementHolidayDates(dates, "sun_only"),
+      ]),
+    ].sort();
   }
   return dates;
 }

@@ -8,6 +8,7 @@ import { requireModule } from "@/lib/entitlements";
 import { lockPayrun } from "@/lib/hr/payroll";
 import {
   deleteRecurringAllowance,
+  saveEmployeeYearEndBenefits,
   setYtdOpeningBalance,
   upsertEmployeeCompensation,
   upsertEmployeeTaxProfile,
@@ -210,6 +211,15 @@ export async function updateEmployeeTaxProfileAction(
         gross: Number(formData.get("ytdGross") ?? 0),
         epf: Number(formData.get("ytdEpf") ?? 0),
         pcb: Number(formData.get("ytdPcb") ?? 0),
+        socso: Number(formData.get("ytdSocso") ?? 0),
+        eis: Number(formData.get("ytdEis") ?? 0),
+        zakat: Number(formData.get("ytdZakat") ?? 0),
+      });
+      await saveEmployeeYearEndBenefits(employeeId, {
+        bikAmount: Number(formData.get("bikAmount") ?? 0),
+        livingAccommodation: Number(formData.get("livingAccommodation") ?? 0),
+        esosBenefit: Number(formData.get("esosBenefit") ?? 0),
+        taxBorneByEmployer: Number(formData.get("taxBorneByEmployer") ?? 0),
       });
       revalidateEmployee(employeeId);
       return { success: "TP3 opening balances saved." };

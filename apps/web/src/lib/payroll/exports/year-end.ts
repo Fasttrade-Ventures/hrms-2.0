@@ -136,6 +136,10 @@ export type YearEndEmployee = {
   childRelief: number;
   tp1Reliefs: number;
   tp1Zakat: number;
+  bikAmount: number;
+  livingAccommodation: number;
+  esosBenefit: number;
+  taxBorneByEmployer: number;
   income: AnnualIncome;
 };
 
@@ -205,9 +209,9 @@ export function buildCp8dTxt(
       row.childCount > 0 ? String(row.childCount) : "",
       whole(row.childRelief),
       String(Math.trunc(row.income.totalRemuneration)),
-      "",
-      "",
-      "",
+      whole(row.bikAmount),
+      whole(row.livingAccommodation),
+      whole(row.esosBenefit),
       whole(row.income.taxExempt),
       whole(row.tp1Reliefs),
       sen(row.tp1Zakat),
@@ -215,7 +219,7 @@ export function buildCp8dTxt(
       sen(row.income.zakatSalary),
       row.income.mtd.toFixed(2),
       sen(row.income.cp38),
-      "",
+      sen(row.taxBorneByEmployer),
       String(Math.trunc(row.income.socsoEmployee + row.income.eisEmployee)),
     ].join("|");
   });
@@ -254,12 +258,12 @@ export function buildEaPdfLines(input: {
     `   1(a) Gross salary, wages or leave pay (including overtime pay)        ${rm(i.salary)}`,
     `   1(b) Fees (including director fees), commission or bonus              ${rm(i.feesCommissionBonus)}`,
     `   1(c) Gross tips, perquisites, awards / rewards or other allowances    ${rm(i.allowances)}`,
-    `   1(d) Income tax borne by the employer in respect of the employee      ${rm(0)}`,
-    `   1(e) Employee Share Option Scheme (ESOS) benefit                      ${rm(0)}`,
+    `   1(d) Income tax borne by the employer in respect of the employee      ${rm(e.taxBorneByEmployer)}`,
+    `   1(e) Employee Share Option Scheme (ESOS) benefit                      ${rm(e.esosBenefit)}`,
     `   1(f) Gratuity                                                         ${rm(i.gratuity)}`,
     `   2    Arrears and others for preceding years paid in current year      ${rm(i.arrearsPriorYears)}`,
-    `   3    Benefits in kind                                                 ${rm(0)}`,
-    `   4    Value of living accommodation provided                           ${rm(0)}`,
+    `   3    Benefits in kind                                                 ${rm(e.bikAmount)}`,
+    `   4    Value of living accommodation provided                           ${rm(e.livingAccommodation)}`,
     `   5    Refund from unapproved Provident / Pension Fund                  ${rm(0)}`,
     `   6    Compensation for loss of employment                              ${rm(i.compensation)}`,
     `        TOTAL                                                            ${rm(i.totalRemuneration)}`,
@@ -375,7 +379,7 @@ async function loadYearEndEmployees(
     .select(
       `id, employee_number, full_name, job_title, branch_id, join_date, last_working_date, contract_end_date, employment_type,
        employee_profiles(ic_number, passport_number, tax_number, epf_number, socso_number, citizenship, date_of_birth, marital_status, is_disabled),
-       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload),
+       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, bik_amount, living_accommodation, esos_benefit, tax_borne_by_employer),
        employee_dependents(dependent_type, is_disabled, in_higher_education)`,
     )
     .eq("organization_id", organizationId)
@@ -417,6 +421,10 @@ async function loadYearEndEmployees(
       childRelief: Number(tp1.tp1.children),
       tp1Reliefs: Number((taxProfile?.tp1_payload as { otherReliefs?: number } | null)?.otherReliefs ?? 0),
       tp1Zakat: Number(taxProfile?.zakat_annual ?? 0),
+      bikAmount: Number(taxProfile?.bik_amount ?? 0),
+      livingAccommodation: Number(taxProfile?.living_accommodation ?? 0),
+      esosBenefit: Number(taxProfile?.esos_benefit ?? 0),
+      taxBorneByEmployer: Number(taxProfile?.tax_borne_by_employer ?? 0),
       income,
     };
   });

@@ -8,7 +8,7 @@ export const EA_MAX_WEEKLY_HOURS = 45;
 export const EA_WAGE_PAYMENT_DEADLINE_DAYS = 7;
 
 /** Minimum Wages Order 2024: hourly rate, and daily rate by working days per week. */
-export const EA_MINIMUM_HOURLY_RM = 8.17;
+export const EA_MINIMUM_HOURLY_RM = 8.72;
 export const EA_MINIMUM_DAILY_RM: Record<number, number> = { 4: 98.08, 5: 78.46, 6: 65.38 };
 
 export type EaComplianceWarning = {
@@ -249,17 +249,31 @@ export function eaTerminationBenefit(input: {
   };
 }
 
+export type MalaysiaLabourRegime = "peninsular" | "sabah" | "sarawak";
+
+export function malaysiaLabourRegime(state: string | null | undefined): MalaysiaLabourRegime {
+  const value = (state ?? "").toLowerCase();
+  if (value.includes("sabah")) return "sabah";
+  if (value.includes("sarawak")) return "sarawak";
+  return "peninsular";
+}
+
+/** Peninsular EA s.60A is 45 hours. Sabah Cap. 67 and Sarawak Cap. 76 cap a week at 48 hours. */
+export function malaysiaMaxWeeklyHours(state: string | null | undefined): number {
+  return malaysiaLabourRegime(state) === "peninsular" ? EA_MAX_WEEKLY_HOURS : 48;
+}
+
 /**
  * The Employment Act 1955 covers Peninsular Malaysia and Labuan. Sabah and Sarawak have their own Labour
- * Ordinances, so the EA checks in payroll and leave are only a guide there.
+ * Ordinances. Leave floors of 8/12/16 and 14/18/22 with a 60-day sick aggregate match those Ordinances.
  */
 export function eaJurisdictionNote(branchName: string, state: string | null | undefined): string | null {
-  const value = (state ?? "").toLowerCase();
-  if (value.includes("sabah")) {
-    return `${branchName} is in Sabah: the Sabah Labour Ordinance (Cap. 67) applies instead of the Employment Act 1955. Confirm overtime, leave, holiday and termination amounts against it.`;
+  const regime = malaysiaLabourRegime(state);
+  if (regime === "sabah") {
+    return `${branchName} is in Sabah: the Sabah Labour Ordinance (Cap. 67) applies. Leave floors match the Ordinance; weekly hours are checked against 48.`;
   }
-  if (value.includes("sarawak")) {
-    return `${branchName} is in Sarawak: the Sarawak Labour Ordinance (Cap. 76) applies instead of the Employment Act 1955. Confirm overtime, leave, holiday and termination amounts against it.`;
+  if (regime === "sarawak") {
+    return `${branchName} is in Sarawak: the Sarawak Labour Ordinance (Cap. 76) applies. Leave floors match the Ordinance; weekly hours are checked against 48.`;
   }
   return null;
 }

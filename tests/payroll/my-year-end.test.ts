@@ -81,6 +81,10 @@ const employee: YearEndEmployee = {
   childRelief: 2000,
   tp1Reliefs: 2200,
   tp1Zakat: 1400.3,
+  bikAmount: 0,
+  livingAccommodation: 0,
+  esosBenefit: 0,
+  taxBorneByEmployer: 0,
   income: {
     salary: 45800.7,
     feesCommissionBonus: 4200,

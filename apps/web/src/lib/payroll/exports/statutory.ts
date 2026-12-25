@@ -53,6 +53,7 @@ export function mapStatutoryRows(
       employeeNumber: employee?.employee_number ?? "",
       epfNumber: profile?.epf_number ?? "",
       socsoNumber: profile?.socso_number ?? "",
+      sswNumber: (profile as { ssw_number?: string | null } | null)?.ssw_number ?? "",
       taxNumber: profile?.tax_number ?? "",
       citizenship: (profile as { citizenship?: StatutoryExportRow["citizenship"] } | null)?.citizenship ?? null,
       passportNumber: (profile as { passport_number?: string | null } | null)?.passport_number ?? "",
@@ -114,7 +115,7 @@ export function buildSocsoFile(rows: StatutoryExportRow[], employerCode: string,
     .map((row) => {
       const identifier = hasMyKad(row)
         ? digitsOnly(row.icNumber)
-        : (row.socsoNumber || row.passportNumber || row.icNumber).replace(/[\s-]/g, "");
+        : (row.sswNumber || row.socsoNumber || row.passportNumber || row.icNumber).replace(/[\s-]/g, "");
       return [
         padRight(employerCode, 12),
         padRight("", 20),

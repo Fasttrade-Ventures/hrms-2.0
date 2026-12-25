@@ -95,6 +95,7 @@ export type StatutoryExportRow = {
   employeeNumber: string;
   epfNumber: string;
   socsoNumber: string;
+  sswNumber?: string;
   taxNumber: string;
   citizenship?: "citizen" | "pr" | "foreign" | null;
   passportNumber?: string;
@@ -125,7 +126,7 @@ export async function loadPayrunBranchItems(payrunId: string, branchId: string |
     .from("payroll_payrun_items")
     .select(
       `gross_pay, net_pay, lindung_employee, epf_employee, epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb, hrdf_employer, epf_wage_base, socso_wage_base, pcb_wage_base,
-       employees(employee_number, full_name, employee_profiles(ic_number, bank_name, bank_account_number, epf_number, socso_number, tax_number, citizenship, passport_number, passport_country)),
+       employees(employee_number, full_name, employee_profiles(ic_number, bank_name, bank_account_number, epf_number, socso_number, ssw_number, tax_number, citizenship, passport_number, passport_country)),
        payroll_item_components(amount, payroll_components(code))`,
     )
     .eq("payrun_id", payrunId)

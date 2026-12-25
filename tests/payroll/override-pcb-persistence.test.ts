@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@hrms/domain", () => ({
   computeEmployeePayrun: vi.fn(() => ({})),
   money: vi.fn((value: unknown) => value),
+  buildStatutoryRuleContextFromPacks: vi.fn(() => ({})),
 }));
 
 vi.mock("@/lib/auth/session", () => ({
@@ -99,6 +100,14 @@ class MockQueryBuilder implements PromiseLike<{ data: unknown; error: { message:
   }
 
   lte() {
+    return this;
+  }
+
+  or() {
+    return this;
+  }
+
+  order() {
     return this;
   }
 

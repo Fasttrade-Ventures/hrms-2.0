@@ -257,6 +257,7 @@ export async function getCurrentEmployeeDetail(): Promise<EmployeeDetail | null>
       bankAccountNumber: profile?.bank_account_number ?? null,
       epfNumber: profile?.epf_number ?? null,
       socsoNumber: profile?.socso_number ?? null,
+      sswNumber: null,
       taxNumber: profile?.tax_number ?? null,
       basicSalary: Number(profile?.basic_salary ?? 0),
       epfEmployeeRate: Number(profile?.epf_employee_rate ?? 11),

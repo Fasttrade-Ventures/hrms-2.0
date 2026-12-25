@@ -1,5 +1,6 @@
 import { daysToHours } from "@hrms/domain";
 
+import { loadLeaveFloorContext, withStatutoryLeaveFloor } from "@/lib/leave/statutory-floor";
 import { loadLeaveUnits } from "@/lib/leave/units";
 import { createClient } from "@/lib/supabase/server";
 
@@ -62,7 +63,13 @@ export async function listLeaveBalanceRows(filters: ReportFilters): Promise<{
       const pendingDays = matching
         .filter((row) => row.status === "pending")
         .reduce((sum, row) => sum + Number(row.days), 0);
-      const entitlementDays = Number(leaveType.entitlement_days);
+      const floor = await loadLeaveFloorContext(supabase as never, organizationId, employee.id);
+      const entitlementDays = withStatutoryLeaveFloor(
+        { ...floor, joinDate: employee.joinDate },
+        leaveType.name,
+        Number(leaveType.entitlement_days),
+        filters.asOf,
+      );
       const remainingDays = leaveType.is_unpaid
         ? null
         : Math.max(0, entitlementDays - usedDays - pendingDays);

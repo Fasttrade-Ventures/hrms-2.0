@@ -214,6 +214,34 @@ export function EmployeeTaxProfilePanel({
               type="number"
             />
           </label>
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">YTD SOCSO employee (RM)</span>
+            <input className="flex h-9 w-full rounded-md border border-input bg-background px-3" defaultValue={taxProfile.ytdSocso} name="ytdSocso" step="0.01" type="number" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">YTD EIS employee (RM)</span>
+            <input className="flex h-9 w-full rounded-md border border-input bg-background px-3" defaultValue={taxProfile.ytdEis} name="ytdEis" step="0.01" type="number" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">YTD zakat (RM)</span>
+            <input className="flex h-9 w-full rounded-md border border-input bg-background px-3" defaultValue={taxProfile.ytdZakat} name="ytdZakat" step="0.01" type="number" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">Benefits in kind (RM)</span>
+            <input className="flex h-9 w-full rounded-md border border-input bg-background px-3" defaultValue={taxProfile.bikAmount} name="bikAmount" step="0.01" type="number" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">Living accommodation (RM)</span>
+            <input className="flex h-9 w-full rounded-md border border-input bg-background px-3" defaultValue={taxProfile.livingAccommodation} name="livingAccommodation" step="0.01" type="number" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">ESOS benefit (RM)</span>
+            <input className="flex h-9 w-full rounded-md border border-input bg-background px-3" defaultValue={taxProfile.esosBenefit} name="esosBenefit" step="0.01" type="number" />
+          </label>
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">Tax borne by employer (RM)</span>
+            <input className="flex h-9 w-full rounded-md border border-input bg-background px-3" defaultValue={taxProfile.taxBorneByEmployer} name="taxBorneByEmployer" step="0.01" type="number" />
+          </label>
           <div className="md:col-span-3 rounded-lg border bg-muted/30 p-3 text-sm">
             {taxProfile.openingBalance ? (
               <p className="text-muted-foreground">Opening balance recorded for {year}.</p>

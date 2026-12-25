@@ -115,6 +115,7 @@ export async function updateEmployeeFullProfile(
       bank_account_number: input.bankAccountNumber ?? null,
       epf_number: input.epfNumber ?? null,
       socso_number: input.socsoNumber ?? null,
+      ssw_number: input.sswNumber ?? null,
       tax_number: input.taxNumber ?? null,
       // EPF and EIS are edited on Payroll configuration. This form does not
       // send them, so a profile save must not reset a 12% rate back to 11%.
