@@ -1,3 +1,4 @@
+import { daysToHours } from "@hrms/domain";
 import { notFound } from "next/navigation";
 import { RequestDetail } from "@/components/employee/request-detail";
 import { DetailMetric, Fact, DetailCard } from "@/components/employee/detail";
@@ -10,6 +11,8 @@ import {
   getLinkedReplacementCredits,
   isReplacementLeaveType,
 } from "@/lib/leave/replacement-credit";
+import { loadLeaveUnits } from "@/lib/leave/units";
+import { createClient } from "@/lib/supabase/server";
 
 export default async function LeaveDetailPage({
   params,
@@ -27,13 +30,14 @@ export default async function LeaveDetailPage({
     notFound();
   }
 
-  const [timeline, linkedCredits] = await Promise.all([
+  const [timeline, linkedCredits, units] = await Promise.all([
     request.approvalRequestId
       ? getApprovalTimeline(request.approvalRequestId).catch(() => [])
       : Promise.resolve([]),
     isReplacementLeaveType(request.leaveTypeName)
       ? getLinkedReplacementCredits(organizationId, requestId).catch(() => [])
       : Promise.resolve([]),
+    createClient().then((client) => loadLeaveUnits(client, organizationId)),
   ]);
 
   const { startDate, endDate, days, halfDay } = request;
@@ -41,7 +45,12 @@ export default async function LeaveDetailPage({
     startDate === endDate
       ? workplaceDate(startDate)
       : `${startDate.slice(0, 4) === endDate.slice(0, 4) ? workDateLabel(startDate) : workplaceDate(startDate)} – ${workplaceDate(endDate)}`;
-  const duration = `${days} ${halfDay ? "" : "full "}${Number(days) === 1 ? "day" : "days"}`;
+  const hours =
+    units.country === "AU" ? daysToHours(Number(days), units.standardDayHours) : null;
+  const duration =
+    hours === null
+      ? `${days} ${halfDay ? "" : "full "}${Number(days) === 1 ? "day" : "days"}`
+      : `${hours} ${hours === 1 ? "hour" : "hours"}`;
   const full = (date: string) =>
     workDateLabel(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
   return (

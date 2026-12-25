@@ -79,6 +79,8 @@ export type ApprovalDetail = ApprovalInboxRow & {
   totalSteps?: number;
   /** Organization currency, for formatting amounts in the payload. */
   currency?: "MYR" | "AUD";
+  /** Set for Australian organizations, which show leave in hours. */
+  standardDayHours?: number;
   /** True when the viewing manager is the current pending approver. */
   canDecide?: boolean;
 };

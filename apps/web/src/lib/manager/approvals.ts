@@ -2,6 +2,7 @@ import { mapApprovalDetail, mapApprovalInboxRow } from "@/lib/approvals/inbox";
 import { escalateOverdueApprovalSteps } from "@/lib/approvals/escalation";
 import type { ApprovalDetail, ApprovalInboxRow } from "@/lib/approvals/types";
 import { expireOverduePendingLeaves } from "@/lib/leave/expiry";
+import { loadLeaveUnits } from "@/lib/leave/units";
 import { requireManagerContext } from "@/lib/manager/context";
 import { loadOrganizationCurrency } from "@/lib/organization-display";
 import { createClient } from "@/lib/supabase/server";
@@ -193,12 +194,14 @@ export async function getManagerApprovalDetail(stepId: string): Promise<Approval
 
   if (!canView) return null;
 
-  const detail = mapApprovalDetail(
-    row,
-    await loadOrganizationCurrency(supabase, organizationId),
-  );
+  const [currency, units] = await Promise.all([
+    loadOrganizationCurrency(supabase, organizationId),
+    loadLeaveUnits(supabase, organizationId),
+  ]);
+  const detail = mapApprovalDetail(row, currency);
   return {
     ...detail,
+    standardDayHours: units.country === "AU" ? units.standardDayHours : undefined,
     canDecide: detail.status === "pending" && approverId === employeeId,
   };
 }

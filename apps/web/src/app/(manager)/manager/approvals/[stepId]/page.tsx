@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { daysToHours } from "@hrms/domain";
 import { StatusPill } from "@hrms/ui";
 
 import { ApprovalActions } from "@/components/manager/approval-actions";
@@ -115,14 +116,24 @@ export default async function Page({ params }: { params: Promise<{ stepId: strin
         <dl className="mt-2 grid gap-4 text-sm sm:grid-cols-2">
           {Object.entries(detail.payload)
             .filter(([key]) => !["sourceTable", "sourceId", "attachmentFileId", "attachmentFileName", "answers"].includes(key))
-            .map(([key, value]) => (
-              <div className="rounded-[var(--radius-md)] bg-[var(--surface-muted)] px-3 py-2.5" key={key}>
-                <dt className="text-xs text-[var(--foreground-muted)]">{formatFieldLabel(key)}</dt>
-                <dd className="mt-1 font-medium text-[var(--foreground-primary)]">
-                  {formatFieldValue(key, value, detail.currency ?? "MYR")}
-                </dd>
-              </div>
-            ))}
+            .map(([key, value]) => {
+              const hours =
+                key === "days" && detail.standardDayHours !== undefined
+                  ? daysToHours(Number(value), detail.standardDayHours)
+                  : null;
+              return (
+                <div className="rounded-[var(--radius-md)] bg-[var(--surface-muted)] px-3 py-2.5" key={key}>
+                  <dt className="text-xs text-[var(--foreground-muted)]">
+                    {hours === null ? formatFieldLabel(key) : "Hours"}
+                  </dt>
+                  <dd className="mt-1 font-medium text-[var(--foreground-primary)]">
+                    {hours === null
+                      ? formatFieldValue(key, value, detail.currency ?? "MYR")
+                      : String(hours)}
+                  </dd>
+                </div>
+              );
+            })}
           {formAnswerRows(detail.payload) && <FormAnswers rows={formAnswerRows(detail.payload)!} />}
         </dl>
 
