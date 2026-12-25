@@ -21,7 +21,7 @@ type PolicyRow = {
   missingCount: number;
   missingNames: string[];
   requiresSignature: boolean;
-  kind: "policy" | "fair_work_information_statement";
+  kind: "policy" | "fair_work_information_statement" | "casual_employment_information_statement";
 };
 
 const pdfInputClassName =
@@ -69,6 +69,9 @@ export function PoliciesRegister({
                   <HrSelect defaultValue="policy" id="policy-kind" name="kind">
                     <option value="policy">Policy</option>
                     <option value="fair_work_information_statement">Fair Work Information Statement</option>
+                    <option value="casual_employment_information_statement">
+                      Casual Employment Information Statement
+                    </option>
                   </HrSelect>
                 </HrField>
               ) : (

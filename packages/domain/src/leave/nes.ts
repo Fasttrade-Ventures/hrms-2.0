@@ -17,6 +17,15 @@ export function paidAnnualLeaveDays(input: {
   return input.storedDays;
 }
 
+/** NES compassionate leave is 2 days per occasion, not a 2-day annual cap. */
+export function compassionateLeaveRemainingDays(input: {
+  country: "MY" | "AU";
+  requestedDaysThisOccasion: number;
+}): number {
+  if (input.country !== "AU") return Number.POSITIVE_INFINITY;
+  return Math.max(0, NES_COMPASSIONATE_DAYS_PER_OCCASION - input.requestedDaysThisOccasion);
+}
+
 export type LeaveLiabilityInput = {
   country: "MY" | "AU";
   remainingDays: number;

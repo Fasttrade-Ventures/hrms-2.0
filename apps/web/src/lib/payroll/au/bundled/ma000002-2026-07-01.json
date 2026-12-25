@@ -89,7 +89,30 @@
       "multiplier": 2.5
     }
   ],
-  "allowances": [],
+  "allowances": [
+    {
+      "code": "first_aid",
+      "name": "First aid allowance",
+      "amount": 16.79,
+      "ordinaryTime": true,
+      "taxable": true
+    },
+    {
+      "code": "laundry_ft",
+      "name": "Laundry allowance",
+      "amount": 3.64,
+      "ordinaryTime": false,
+      "taxable": true
+    },
+    {
+      "code": "meal_ot",
+      "name": "Meal allowance",
+      "amount": 20.75,
+      "ordinaryTime": false,
+      "taxable": true
+    }
+  ],
   "minimumEngagementHours": 3,
-  "checksum": "0864a37eafff089170168d170dd065a473745d61f3eb73a1bf5120a4fc9c0186"
+  "publicHolidayMinimumHours": 4,
+  "checksum": "dde5fa813dd9ea59fb47ba3d418cea055c938ee8eaf6264246cf9e5e5aada2a1"
 }

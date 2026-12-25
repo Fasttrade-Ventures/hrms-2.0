@@ -49,7 +49,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
   const supabase = await createClient();
   const country = await loadOrganizationCountry(supabase, organizationId);
   const australianStatutory =
-    country === "AU" ? await loadAustralianStatutory(supabase, input.earningPeriodEnd) : null;
+    country === "AU" ? await loadAustralianStatutory(supabase, input.payDate) : null;
 
   if (input.scope === "pay_group" && !input.payGroupId) {
     throw new Error("Pay group is required when scope is pay group.");
@@ -317,13 +317,26 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
       ...(australianStatutory
         ? {
             au: {
-              payDate: input.earningPeriodEnd,
+              payDate: input.payDate,
               taxFreeThreshold: Boolean(profile?.tax_free_threshold),
               studyLoan: Boolean(profile?.study_loan),
               paygScale: paygScaleOrStandard(profile?.payg_scale),
               paygSchedule: australianStatutory.paygSchedule,
               superRate: australianStatutory.superRate,
               priorPaymentsThisIncomeYear: priorPayments.get(employee.id),
+              hourlyRate: profile?.award_pack_id
+                ? null
+                : compensation?.hourly_rate != null
+                  ? Number(compensation.hourly_rate)
+                  : profile?.hourly_rate != null
+                    ? Number(profile.hourly_rate)
+                    : null,
+              weeklyPay:
+                compensation?.basic_salary != null
+                  ? (Number(compensation.basic_salary) * 12) / 52
+                  : profile?.basic_salary != null
+                    ? (Number(profile.basic_salary) * 12) / 52
+                    : null,
             },
           }
         : {}),

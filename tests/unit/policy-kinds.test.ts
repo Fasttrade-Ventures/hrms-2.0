@@ -4,13 +4,17 @@ import { assertPolicyKindAllowed, policyKind, policyKindsForCountry } from "@/li
 
 describe("policy kinds by country", () => {
   it("offers the Fair Work Information Statement to Australian organizations only", () => {
-    expect(policyKindsForCountry("AU")).toEqual(["policy", "fair_work_information_statement"]);
+    expect(policyKindsForCountry("AU")).toEqual([
+      "policy",
+      "fair_work_information_statement",
+      "casual_employment_information_statement",
+    ]);
     expect(policyKindsForCountry("MY")).toEqual(["policy"]);
   });
 
   it("rejects a Fair Work Information Statement for a Malaysian organization", () => {
     expect(() => assertPolicyKindAllowed("fair_work_information_statement", "MY")).toThrow(
-      "The Fair Work Information Statement is only for Australian organizations.",
+      "Fair Work information statements are only for Australian organizations.",
     );
     expect(() => assertPolicyKindAllowed("fair_work_information_statement", "AU")).not.toThrow();
     expect(() => assertPolicyKindAllowed("policy", "MY")).not.toThrow();

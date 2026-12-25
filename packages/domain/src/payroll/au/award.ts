@@ -71,6 +71,8 @@ export type AwardPack = {
     taxable: boolean;
   }>;
   minimumEngagementHours: number | null;
+  /** Clerks cl 24.4(d): public holiday work is paid for at least this many hours. */
+  publicHolidayMinimumHours?: number | null;
 };
 
 export type AwardWorkSlice = {
@@ -78,6 +80,8 @@ export type AwardWorkSlice = {
   startMinutes: number;
   endMinutes: number;
   isPublicHoliday: boolean;
+  /** Same key means one engagement, including a shift that crosses midnight. */
+  engagementKey?: string;
 };
 
 export type InterpretAwardInput = {
@@ -231,6 +235,9 @@ export function loadAwardPack(raw: unknown): AwardPack {
     penalties,
     allowances,
     minimumEngagementHours: minimum === null ? null : minimum,
+    ...(raw.publicHolidayMinimumHours === undefined || raw.publicHolidayMinimumHours === null
+      ? {}
+      : { publicHolidayMinimumHours: nonNegativeNumber(raw.publicHolidayMinimumHours) }),
   };
 }
 
@@ -295,6 +302,64 @@ function overlapMinutes(slice: AwardWorkSlice, penalty: AwardPenalty): number {
 
 const TIMED_PENALTY_CODES = new Set<AwardPenalty["code"]>(["evening_penalty", "night_penalty"]);
 
+/**
+ * Casual and part-time minimum engagement is per engagement, not per midnight slice.
+ * Full-time staff are not given the casual minimum. A public holiday minimum, when the
+ * pack sets one, applies to any employee who works that holiday.
+ */
+function applyAwardMinimums(
+  slices: AwardWorkSlice[],
+  pack: AwardPack,
+  basis: InterpretAwardInput["employmentBasis"],
+): AwardWorkSlice[] {
+  const next = slices.map((slice) => ({ ...slice }));
+  const groups = new Map<string, number[]>();
+  next.forEach((slice, index) => {
+    const key = slice.engagementKey ?? `${slice.date}:${slice.startMinutes}:${index}`;
+    const list = groups.get(key) ?? [];
+    list.push(index);
+    groups.set(key, list);
+  });
+
+  const topUpLast = (indexes: number[], extraHours: number) => {
+    if (extraHours <= 0 || indexes.length === 0) return;
+    let remaining = extraHours * 60;
+    const last = next[indexes[indexes.length - 1] as number] as AwardWorkSlice;
+    const room = Math.max(0, 24 * 60 - last.endMinutes);
+    const used = Math.min(room, remaining);
+    last.endMinutes += used;
+    remaining -= used;
+    if (remaining > 0) {
+      const { year, month, day } = utcDateParts(last.date);
+      const nextDay = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+      next.push({
+        date: nextDay,
+        startMinutes: 0,
+        endMinutes: remaining,
+        isPublicHoliday: last.isPublicHoliday,
+        engagementKey: last.engagementKey,
+      });
+    }
+  };
+
+  for (const indexes of groups.values()) {
+    const hours = indexes.reduce((sum, index) => {
+      const slice = next[index] as AwardWorkSlice;
+      return sum + (slice.endMinutes - slice.startMinutes) / 60;
+    }, 0);
+    const holiday = indexes.some((index) => (next[index] as AwardWorkSlice).isPublicHoliday);
+    let minimum = 0;
+    if (basis !== "full_time" && pack.minimumEngagementHours) {
+      minimum = Math.max(minimum, pack.minimumEngagementHours);
+    }
+    if (holiday && pack.publicHolidayMinimumHours) {
+      minimum = Math.max(minimum, pack.publicHolidayMinimumHours);
+    }
+    if (hours > 0 && hours < minimum) topUpLast(indexes, minimum - hours);
+  }
+  return next;
+}
+
 export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
   const classification = input.pack.classifications.find(
     (row) => row.code === input.classificationCode,
@@ -350,8 +415,12 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
   );
   const flatPenalties = input.pack.penalties.filter((row) => row.amountPerHour !== undefined);
   const dayOvertime = input.pack.overtimeOnDay ?? {};
-  const slices = [...input.slices].sort(
-    (a, b) => a.date.localeCompare(b.date) || a.startMinutes - b.startMinutes,
+  const slices = applyAwardMinimums(
+    [...input.slices].sort(
+      (a, b) => a.date.localeCompare(b.date) || a.startMinutes - b.startMinutes,
+    ),
+    input.pack,
+    input.employmentBasis,
   );
 
   for (const slice of slices) {
@@ -361,9 +430,8 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
       );
     }
     const worked = (slice.endMinutes - slice.startMinutes) / 60;
-    const minimum = input.pack.minimumEngagementHours;
-    const hours = minimum !== null && worked < minimum ? minimum : worked;
-    const topUp = hours - worked;
+    const hours = worked;
+    const topUp = 0;
     const weekday = utcWeekday(slice.date);
 
     if (slice.isPublicHoliday || weekday === 6 || weekday === 0) {
@@ -562,6 +630,7 @@ export function clockIntervalToAwardSlices(input: {
   }
 
   const slices: AwardWorkSlice[] = [];
+  const engagementKey = `${input.clockInAt}|${input.clockOutAt}`;
   let cursor = start.getTime();
   const endMs = end.getTime();
   while (cursor < endMs) {
@@ -584,8 +653,20 @@ export function clockIntervalToAwardSlices(input: {
     const isPublicHoliday = input.holidayDates.has(date);
     const holidayFrom = isPublicHoliday ? undefined : input.partHolidayFrom?.get(date);
     if (holidayFrom !== undefined && startMinutes < holidayFrom && endMinutes > holidayFrom) {
-      slices.push({ date, startMinutes, endMinutes: holidayFrom, isPublicHoliday: false });
-      slices.push({ date, startMinutes: holidayFrom, endMinutes, isPublicHoliday: true });
+      slices.push({
+        date,
+        startMinutes,
+        endMinutes: holidayFrom,
+        isPublicHoliday: false,
+        engagementKey,
+      });
+      slices.push({
+        date,
+        startMinutes: holidayFrom,
+        endMinutes,
+        isPublicHoliday: true,
+        engagementKey,
+      });
     } else if (endMinutes > startMinutes) {
       slices.push({
         date,
@@ -593,6 +674,7 @@ export function clockIntervalToAwardSlices(input: {
         endMinutes,
         isPublicHoliday:
           isPublicHoliday || (holidayFrom !== undefined && startMinutes >= holidayFrom),
+        engagementKey,
       });
     }
     cursor = sliceEnd;

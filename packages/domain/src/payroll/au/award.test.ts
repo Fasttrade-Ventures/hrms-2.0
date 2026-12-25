@@ -117,7 +117,7 @@ describe("interpretAward", () => {
     expect(holiday).toMatchObject({ hours: 8, rate: 75, amount: 600 });
   });
 
-  it("splits a weekday evening overlap and tops a short shift up to the minimum", () => {
+  it("splits a weekday evening overlap and tops a short casual shift up to the minimum", () => {
     const lines = interpretAward({
       pack: fixturePack,
       classificationCode: "L1",
@@ -139,7 +139,7 @@ describe("interpretAward", () => {
       {
         pack: fixturePack,
         classificationCode: "L1",
-        employmentBasis: "full_time",
+        employmentBasis: "casual",
         slices: [
           { date: "2026-12-07", startMinutes: 9 * 60, endMinutes: 10 * 60, isPublicHoliday: false },
         ],
@@ -149,6 +149,21 @@ describe("interpretAward", () => {
       "ordinary",
     );
     expect(short).toMatchObject({ hours: 2, amount: 60 });
+
+    const fullTimeShort = line(
+      {
+        pack: fixturePack,
+        classificationCode: "L1",
+        employmentBasis: "full_time",
+        slices: [
+          { date: "2026-12-07", startMinutes: 9 * 60, endMinutes: 10 * 60, isPublicHoliday: false },
+        ],
+        paidLeaveHours: [],
+        allowanceCodes: [],
+      },
+      "ordinary",
+    );
+    expect(fullTimeShort).toMatchObject({ hours: 1, amount: 30 });
   });
 
   it("moves hours past 38 in the Monday week to overtime", () => {
@@ -343,7 +358,13 @@ describe("clockIntervalToAwardSlices", () => {
         holidayDates: new Set(),
       }),
     ).toEqual([
-      { date: "2026-12-07", startMinutes: 9 * 60, endMinutes: 17 * 60, isPublicHoliday: false },
+      {
+        date: "2026-12-07",
+        startMinutes: 9 * 60,
+        endMinutes: 17 * 60,
+        isPublicHoliday: false,
+        engagementKey: "2026-12-07T09:00:00.000Z|2026-12-07T17:00:00.000Z",
+      },
     ]);
   });
 
@@ -355,8 +376,20 @@ describe("clockIntervalToAwardSlices", () => {
         holidayDates: new Set(["2026-12-08"]),
       }),
     ).toEqual([
-      { date: "2026-12-07", startMinutes: 22 * 60, endMinutes: 24 * 60, isPublicHoliday: false },
-      { date: "2026-12-08", startMinutes: 0, endMinutes: 6 * 60, isPublicHoliday: true },
+      {
+        date: "2026-12-07",
+        startMinutes: 22 * 60,
+        endMinutes: 24 * 60,
+        isPublicHoliday: false,
+        engagementKey: "2026-12-07T22:00:00.000Z|2026-12-08T06:00:00.000Z",
+      },
+      {
+        date: "2026-12-08",
+        startMinutes: 0,
+        endMinutes: 6 * 60,
+        isPublicHoliday: true,
+        engagementKey: "2026-12-07T22:00:00.000Z|2026-12-08T06:00:00.000Z",
+      },
     ]);
   });
 
@@ -369,7 +402,13 @@ describe("clockIntervalToAwardSlices", () => {
         timeZone: "Australia/Sydney",
       }),
     ).toEqual([
-      { date: "2026-12-07", startMinutes: 9 * 60, endMinutes: 17 * 60, isPublicHoliday: false },
+      {
+        date: "2026-12-07",
+        startMinutes: 9 * 60,
+        endMinutes: 17 * 60,
+        isPublicHoliday: false,
+        engagementKey: "2026-12-06T22:00:00.000Z|2026-12-07T06:00:00.000Z",
+      },
     ]);
     expect(
       clockIntervalToAwardSlices({
@@ -379,7 +418,13 @@ describe("clockIntervalToAwardSlices", () => {
         timeZone: "Australia/Sydney",
       }),
     ).toEqual([
-      { date: "2026-12-12", startMinutes: 9 * 60, endMinutes: 14 * 60, isPublicHoliday: true },
+      {
+        date: "2026-12-12",
+        startMinutes: 9 * 60,
+        endMinutes: 14 * 60,
+        isPublicHoliday: true,
+        engagementKey: "2026-12-11T22:00:00.000Z|2026-12-12T03:00:00.000Z",
+      },
     ]);
   });
 
@@ -393,8 +438,20 @@ describe("clockIntervalToAwardSlices", () => {
         partHolidayFrom,
       }),
     ).toEqual([
-      { date: "2026-12-24", startMinutes: 15 * 60, endMinutes: 19 * 60, isPublicHoliday: false },
-      { date: "2026-12-24", startMinutes: 19 * 60, endMinutes: 23 * 60, isPublicHoliday: true },
+      {
+        date: "2026-12-24",
+        startMinutes: 15 * 60,
+        endMinutes: 19 * 60,
+        isPublicHoliday: false,
+        engagementKey: "2026-12-24T15:00:00.000Z|2026-12-24T23:00:00.000Z",
+      },
+      {
+        date: "2026-12-24",
+        startMinutes: 19 * 60,
+        endMinutes: 23 * 60,
+        isPublicHoliday: true,
+        engagementKey: "2026-12-24T15:00:00.000Z|2026-12-24T23:00:00.000Z",
+      },
     ]);
     expect(
       clockIntervalToAwardSlices({
@@ -404,7 +461,13 @@ describe("clockIntervalToAwardSlices", () => {
         partHolidayFrom,
       }),
     ).toEqual([
-      { date: "2026-12-24", startMinutes: 9 * 60, endMinutes: 17 * 60, isPublicHoliday: false },
+      {
+        date: "2026-12-24",
+        startMinutes: 9 * 60,
+        endMinutes: 17 * 60,
+        isPublicHoliday: false,
+        engagementKey: "2026-12-24T09:00:00.000Z|2026-12-24T17:00:00.000Z",
+      },
     ]);
   });
 });

@@ -149,6 +149,7 @@ export async function publishPolicy(formData: FormData): Promise<void> {
   const kind = policyKind(String(formData.get("kind") ?? "policy"));
   const requiresSignature =
     kind === "fair_work_information_statement" ||
+    kind === "casual_employment_information_statement" ||
     formData.get("requiresSignature") === "true" ||
     formData.get("requiresSignature") === "on";
   if (!title && !policyId) throw new Error("Enter a policy title.");

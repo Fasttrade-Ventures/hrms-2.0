@@ -86,7 +86,22 @@
       "multiplier": 2.25
     }
   ],
-  "allowances": [],
+  "allowances": [
+    {
+      "code": "meal_ot",
+      "name": "Meal allowance",
+      "amount": 17.42,
+      "ordinaryTime": false,
+      "taxable": true
+    },
+    {
+      "code": "laundry_ft",
+      "name": "Laundry allowance",
+      "amount": 6.16,
+      "ordinaryTime": false,
+      "taxable": true
+    }
+  ],
   "minimumEngagementHours": 2,
-  "checksum": "adbaaf642b0e63c09e8b638d2af6f905a7962377da253c46250bc45946a4b61c"
+  "checksum": "693208f35f5a863490dbb152a9892faae3aa90e9a6ab8f1a4de28d46c1870cc2"
 }
