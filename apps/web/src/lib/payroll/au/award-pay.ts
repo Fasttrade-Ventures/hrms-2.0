@@ -153,39 +153,39 @@ function addDays(isoDate: string, days: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-const PART_TIME_PATTERN_WEEKS = 4;
-const PART_TIME_PATTERN_MIN_WEEKS = 3;
+const USUAL_PATTERN_WEEKS = 4;
+const USUAL_PATTERN_MIN_WEEKS = 3;
 
 /**
- * Hours a part-time employee would ordinarily have worked on each weekday: the rostered shift
- * when there is one, otherwise the same weekday's hours when they worked it in at least three
- * of the four weeks before.
+ * Hours an employee would ordinarily have worked on each day: the rostered shift when there is
+ * one, otherwise the same weekday's hours when they worked it in at least three of the four
+ * weeks before.
  */
-export function partTimeUsualHours(input: {
+export function usualWorkHours(input: {
   dates: Iterable<string>;
   rosteredHoursByDate: ReadonlyMap<string, number>;
   workedHoursByDate: ReadonlyMap<string, number>;
 }): Map<string, number> {
   const result = new Map<string, number>();
   for (const date of input.dates) {
-    if (!isWeekday(date)) continue;
     const rostered = input.rosteredHoursByDate.get(date);
     if (rostered && rostered > 0) {
       result.set(date, rostered);
       continue;
     }
-    const prior = Array.from({ length: PART_TIME_PATTERN_WEEKS }, (_, index) =>
+    const prior = Array.from({ length: USUAL_PATTERN_WEEKS }, (_, index) =>
       input.workedHoursByDate.get(addDays(date, -7 * (index + 1))),
     ).filter((hours): hours is number => hours !== undefined && hours > 0);
-    if (prior.length >= PART_TIME_PATTERN_MIN_WEEKS) result.set(date, prior[0] as number);
+    if (prior.length >= USUAL_PATTERN_MIN_WEEKS) result.set(date, prior[0] as number);
   }
   return result;
 }
 
 /**
- * Ordinary hours paid without a timesheet: approved paid leave on weekdays and unworked weekday
- * public holidays. Part-time staff are paid their usual hours from `partTimeUsualHours`, and only
- * for holidays on a day they usually work. Casuals get neither.
+ * Ordinary hours paid without a timesheet: approved paid leave on weekdays and unworked public
+ * holidays on a day the employee would ordinarily work. Part-time staff are paid their usual
+ * hours from `usualWorkHours`. Full-time staff are paid a standard day, on weekdays unless their
+ * usual pattern includes weekend work, in which case on their usual days. Casuals get neither.
  */
 export function awardPaidLeaveHours(input: {
   periodStart: string;
@@ -195,7 +195,7 @@ export function awardPaidLeaveHours(input: {
   holidayDates: ReadonlySet<string>;
   workedDates: ReadonlySet<string>;
   leave: Array<{ startDate: string; endDate: string; halfDay: boolean; annual?: boolean }>;
-  partTimeUsualHours?: ReadonlyMap<string, number>;
+  usualHours?: ReadonlyMap<string, number>;
 }): Array<{ hours: number; kind: "leave" | "annual_leave" | "public_holiday" }> {
   if (input.employmentBasis === "casual") return [];
   const paid: Array<{ hours: number; kind: "leave" | "annual_leave" | "public_holiday" }> = [];
@@ -207,7 +207,7 @@ export function awardPaidLeaveHours(input: {
       if (!isWeekday(date) || input.holidayDates.has(date) || leaveDates.has(date)) continue;
       leaveDates.add(date);
       const dayHours =
-        (input.employmentBasis === "part_time" ? input.partTimeUsualHours?.get(date) : undefined) ??
+        (input.employmentBasis === "part_time" ? input.usualHours?.get(date) : undefined) ??
         input.standardDayHours;
       paid.push({
         hours: request.halfDay ? dayHours / 2 : dayHours,
@@ -215,12 +215,16 @@ export function awardPaidLeaveHours(input: {
       });
     }
   }
+  const usualDates = [...(input.usualHours?.keys() ?? [])];
+  const worksWeekends = usualDates.some((date) => !isWeekday(date));
   for (const date of isoDates(input.periodStart, input.periodEnd)) {
-    if (!input.holidayDates.has(date) || !isWeekday(date) || input.workedDates.has(date)) continue;
+    if (!input.holidayDates.has(date) || input.workedDates.has(date)) continue;
     const hours =
       input.employmentBasis === "full_time"
-        ? input.standardDayHours
-        : input.partTimeUsualHours?.get(date);
+        ? (worksWeekends ? input.usualHours?.has(date) : isWeekday(date))
+          ? input.standardDayHours
+          : undefined
+        : input.usualHours?.get(date);
     if (hours) paid.push({ hours, kind: "public_holiday" });
   }
   return paid;
@@ -262,7 +266,7 @@ export async function loadAwardLinesByEmployee(
     .from("attendance_records")
     .select("employee_id, work_date, clock_in_at, clock_out_at")
     .eq("organization_id", organizationId)
-    .gte("work_date", addDays(periodStart, -7 * PART_TIME_PATTERN_WEEKS))
+    .gte("work_date", addDays(periodStart, -7 * USUAL_PATTERN_WEEKS))
     .lte("work_date", periodEnd)
     .in(
       "employee_id",
@@ -358,18 +362,18 @@ export async function loadAwardLinesByEmployee(
     sessionsByEmployee.set(row.employee_id, list);
   }
 
-  const partTimeIds = assigned
-    .filter((employee) => employee.employmentBasis === "part_time")
+  const permanentIds = assigned
+    .filter((employee) => employee.employmentBasis !== "casual")
     .map((employee) => employee.employeeId);
   const rosteredHoursByEmployee = new Map<string, Map<string, number>>();
-  if (partTimeIds.length > 0) {
+  if (permanentIds.length > 0) {
     const { data: rosterRows, error: rosterError } = await supabase
       .from("roster_entries")
       .select("employee_id, work_date, shifts(start_time, end_time)")
       .eq("organization_id", organizationId)
       .gte("work_date", periodStart)
       .lte("work_date", periodEnd)
-      .in("employee_id", partTimeIds);
+      .in("employee_id", permanentIds);
     if (rosterError) throw new Error(rosterError.message);
     for (const row of rosterRows ?? []) {
       const shift = (Array.isArray(row.shifts) ? row.shifts[0] : row.shifts) as {
@@ -428,14 +432,14 @@ export async function loadAwardLinesByEmployee(
         holidayDates: holidays,
         workedDates: new Set(slices.map((slice) => slice.date)),
         leave: leaveByEmployee.get(employee.employeeId) ?? [],
-        partTimeUsualHours:
-          basis === "part_time"
-            ? partTimeUsualHours({
+        usualHours:
+          basis === "casual"
+            ? undefined
+            : usualWorkHours({
                 dates: isoDates(periodStart, periodEnd),
                 rosteredHoursByDate: rosteredHoursByEmployee.get(employee.employeeId) ?? new Map(),
                 workedHoursByDate: workedHoursByEmployee.get(employee.employeeId) ?? new Map(),
-              })
-            : undefined,
+              }),
       }),
       allowanceCodes: [],
     });

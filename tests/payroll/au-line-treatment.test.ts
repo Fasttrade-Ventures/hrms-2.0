@@ -5,8 +5,8 @@ import {
   awardPaidLeaveHours,
   markRecomputedAuLines,
   markStoredRateLines,
-  partTimeUsualHours,
   replaceBasicWithAward,
+  usualWorkHours,
 } from "../../apps/web/src/lib/payroll/au/award-pay";
 
 const flags = { isEpf: false, isSocso: false, isEis: false, isPcb: false, isHrdf: false };
@@ -103,7 +103,7 @@ describe("Australian pay line treatment", () => {
   });
 
   it("pays part-time staff for a public holiday they are rostered on or usually work", () => {
-    const holidays = partTimeUsualHours({
+    const holidays = usualWorkHours({
       dates: ["2026-12-25", "2026-12-28", "2026-12-26"],
       rosteredHoursByDate: new Map([["2026-12-28", 5]]),
       workedHoursByDate: new Map([
@@ -125,7 +125,7 @@ describe("Australian pay line treatment", () => {
       holidayDates: new Set(["2026-12-25", "2026-12-28"]),
       workedDates: new Set(),
       leave: [],
-      partTimeUsualHours: holidays,
+      usualHours: holidays,
     });
     expect(rows).toEqual([
       { hours: 6, kind: "public_holiday" },
@@ -139,13 +139,48 @@ describe("Australian pay line treatment", () => {
       holidayDates: new Set(),
       workedDates: new Set(),
       leave: [{ startDate: "2026-12-25", endDate: "2026-12-25", halfDay: true }],
-      partTimeUsualHours: holidays,
+      usualHours: holidays,
     });
     expect(leave).toEqual([{ hours: 3, kind: "leave" }]);
   });
 
+  it("pays a full-time employee who works weekends for holidays on their usual days only", () => {
+    const usualHours = usualWorkHours({
+      dates: ["2026-12-25", "2026-12-26", "2026-12-28"],
+      rosteredHoursByDate: new Map(),
+      workedHoursByDate: new Map(
+        ["04", "05", "11", "12", "18", "19"].map((day) => [`2026-12-${day}`, 8]),
+      ),
+    });
+    const rows = awardPaidLeaveHours({
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+      employmentBasis: "full_time",
+      standardDayHours: 7.6,
+      holidayDates: new Set(["2026-12-25", "2026-12-26", "2026-12-28"]),
+      workedDates: new Set(),
+      leave: [],
+      usualHours,
+    });
+    expect(rows).toEqual([
+      { hours: 7.6, kind: "public_holiday" },
+      { hours: 7.6, kind: "public_holiday" },
+    ]);
+    const weekdayOnly = awardPaidLeaveHours({
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+      employmentBasis: "full_time",
+      standardDayHours: 7.6,
+      holidayDates: new Set(["2026-12-25", "2026-12-26", "2026-12-28"]),
+      workedDates: new Set(),
+      leave: [],
+      usualHours: new Map([["2026-12-25", 8]]),
+    });
+    expect(weekdayOnly).toHaveLength(2);
+  });
+
   it("does not pay a part-time holiday on a day they only worked twice in four weeks", () => {
-    const holidays = partTimeUsualHours({
+    const holidays = usualWorkHours({
       dates: ["2026-12-25"],
       rosteredHoursByDate: new Map(),
       workedHoursByDate: new Map([
