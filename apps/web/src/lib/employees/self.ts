@@ -80,6 +80,7 @@ export async function getCurrentEmployeeDetail(): Promise<EmployeeDetail | null>
         super_member_number,
         tax_free_threshold,
         study_loan,
+        payg_scale,
         award_pack_id,
         award_classification_code
       ),
@@ -266,6 +267,7 @@ export async function getCurrentEmployeeDetail(): Promise<EmployeeDetail | null>
       superMemberNumber: profile?.super_member_number ?? null,
       taxFreeThreshold: profile?.tax_free_threshold ?? false,
       studyLoan: profile?.study_loan ?? false,
+      paygScale: profile?.payg_scale ?? "standard",
       awardPackId,
       awardPackName,
       awardClassificationCode: profile?.award_classification_code ?? null,

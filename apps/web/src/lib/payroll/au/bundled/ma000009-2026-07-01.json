@@ -53,7 +53,24 @@
       "multiplier": 2
     }
   ],
+  "overtimeOnDay": {
+    "saturday": 2,
+    "sunday": 2,
+    "publicHoliday": 2.25
+  },
   "penalties": [
+    {
+      "code": "evening_penalty",
+      "amountPerHour": 2.95,
+      "fromMinutes": 1140,
+      "toMinutes": 1440
+    },
+    {
+      "code": "night_penalty",
+      "amountPerHour": 4.42,
+      "fromMinutes": 0,
+      "toMinutes": 420
+    },
     {
       "code": "saturday_penalty",
       "multiplier": 1.25
@@ -69,5 +86,5 @@
   ],
   "allowances": [],
   "minimumEngagementHours": 2,
-  "checksum": "bfb25bbbbe07283c2f232753ca3ffbe7cba044c93d65dc10e5a9010621d9b425"
+  "checksum": "c24be11b45e85ffe5b6d26c4ef69dfd0a24d032ffcbc3da62b299b5a4668663c"
 }

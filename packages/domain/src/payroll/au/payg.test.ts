@@ -67,6 +67,70 @@ describe("PAYG lookup", () => {
     );
   });
 
+  it("calculates every scale from ATO coefficients with no earnings cap", () => {
+    const formulaSchedule = loadPaygSchedule({
+      sourceUrl: "https://example.test/coefficients",
+      effectiveFrom: "2026-07-01",
+      effectiveTo: "2027-06-30",
+      checksum: "formulas",
+      formulas: {
+        scales: {
+          no_tax_free_threshold: [
+            { lessThan: 371, a: 0.2084, b: 11.0185 },
+            { lessThan: null, a: 0.32, b: 71.6508 },
+          ],
+          tax_free_threshold: [
+            { lessThan: 2596, a: 0.32, b: 181.7319 },
+            { lessThan: null, a: 0.47, b: 655.7704 },
+          ],
+          foreign_resident: [{ lessThan: null, a: 0.3, b: 0.3 }],
+          full_medicare_exemption: [{ lessThan: null, a: 0.3, b: 181.7308 }],
+          half_medicare_exemption: [{ lessThan: null, a: 0.31, b: 181.7308 }],
+        },
+        studyLoan: {
+          taxFreeThreshold: [
+            { lessThan: 1337, a: 0, b: 0 },
+            { lessThan: null, a: 0.15, b: 200.5615 },
+          ],
+          noTaxFreeThreshold: [{ lessThan: null, a: 0, b: 0 }],
+        },
+        noTfnRate: { resident: 0.47, foreignResident: 0.45 },
+      },
+    });
+    const withhold = (
+      taxableEarnings: number,
+      frequency: "weekly" | "biweekly" | "monthly",
+      extra: Partial<Parameters<typeof lookupPaygWithholding>[0]> = {},
+    ) =>
+      lookupPaygWithholding({
+        taxableEarnings,
+        frequency,
+        taxFreeThreshold: true,
+        studyLoan: false,
+        schedule: formulaSchedule,
+        ...extra,
+      });
+
+    expect(withhold(10_000, "monthly")).toBe(2414);
+    expect(withhold(7212.39, "monthly", { studyLoan: true })).toBe(1733);
+    expect(withhold(1308.78, "monthly", { taxFreeThreshold: false })).toBe(225);
+    expect(withhold(15_000, "weekly")).toBe(6395);
+    expect(withhold(2000, "biweekly")).toBe(2 * 139);
+    expect(withhold(1000, "weekly", { scale: "foreign_resident" })).toBe(300);
+    expect(withhold(1000.75, "weekly", { scale: "no_tfn_resident", studyLoan: true })).toBe(470);
+    expect(withhold(1000.75, "weekly", { scale: "no_tfn_foreign_resident" })).toBe(450);
+    expect(() =>
+      lookupPaygWithholding({
+        taxableEarnings: 1000,
+        frequency: "weekly",
+        taxFreeThreshold: true,
+        studyLoan: false,
+        schedule,
+        scale: "foreign_resident",
+      }),
+    ).toThrow("This PAYG schedule only covers scales 1 and 2.");
+  });
+
   it("rejects a schedule file with no source", () => {
     expect(() => loadPaygSchedule({ ...schedule, sourceUrl: "" })).toThrow("PAYG schedule is missing sourceUrl.");
   });

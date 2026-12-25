@@ -16,7 +16,17 @@ export type AuEmployeeFieldValues = {
   superMemberNumber?: string | null;
   taxFreeThreshold?: boolean;
   studyLoan?: boolean;
+  paygScale?: string | null;
 };
+
+export const PAYG_SCALE_OPTIONS = [
+  { value: "standard", label: "Resident (scale 1 or 2 from the tax-free threshold)" },
+  { value: "foreign_resident", label: "Foreign resident (scale 3)" },
+  { value: "full_medicare_exemption", label: "Full Medicare levy exemption (scale 5)" },
+  { value: "half_medicare_exemption", label: "Half Medicare levy exemption (scale 6)" },
+  { value: "no_tfn_resident", label: "No TFN provided, resident (scale 4)" },
+  { value: "no_tfn_foreign_resident", label: "No TFN provided, foreign resident (scale 4)" },
+] as const;
 
 /**
  * Australian tax, bank and super fields for the employee form.
@@ -133,6 +143,15 @@ export function AuEmployeeFields({
             name="superMemberNumber"
             required
           />
+        </HrField>
+        <HrField id="paygScale" label="PAYG withholding scale">
+          <HrSelect defaultValue={values.paygScale ?? "standard"} id="paygScale" name="paygScale">
+            {PAYG_SCALE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </HrSelect>
         </HrField>
       </div>
       <div className="flex flex-wrap gap-6">

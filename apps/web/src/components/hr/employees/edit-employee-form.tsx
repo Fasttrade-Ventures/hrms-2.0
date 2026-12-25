@@ -724,6 +724,7 @@ export function EditEmployeeForm({
                     superMemberNumber: employee.profile.superMemberNumber,
                     taxFreeThreshold: employee.profile.taxFreeThreshold,
                     studyLoan: employee.profile.studyLoan,
+                    paygScale: employee.profile.paygScale,
                   }}
                 />
               ) : null}

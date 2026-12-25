@@ -65,7 +65,7 @@ export async function spotCheckFirstPayrunLine(payrunId: string): Promise<Payrun
       `id, gross_pay, epf_employee, epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb, hrdf_employer, net_pay, payg_withholding, super_guarantee, ordinary_time_earnings, employee_id, branch_id,
        payroll_payruns(period_year, earning_period_end, pay_groups(cycle)),
        employees(employee_number, full_name,
-         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan),
+         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan, payg_scale),
          employee_compensation(voluntary_epf_extra_rate, socso_category_override),
          employee_tax_profiles(marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
          employee_dependents(dependent_type)

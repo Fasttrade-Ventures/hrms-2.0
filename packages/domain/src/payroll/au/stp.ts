@@ -4,6 +4,8 @@ export type StpPayee = {
   employmentBasis: "full_time" | "part_time" | "casual";
   taxFreeThreshold: boolean;
   studyLoan: boolean;
+  /** ATO Schedule 1 scale; `standard` is scale 1 or 2 from the tax-free threshold claim. */
+  paygScale: string;
   ordinaryTimeEarnings: number;
   overtime: number;
   allowances: number;
@@ -26,7 +28,7 @@ export type StpPayEvent = {
   payees: StpPayee[];
 };
 
-const PAID_LEAVE_NAMES = new Set(["Annual leave", "Personal leave"]);
+const PAID_LEAVE_NAMES = new Set(["Annual leave", "Personal leave", "Paid leave"]);
 
 /** Overtime, allowances, and paid leave from stored earning lines. Ordinary work stays in ordinary time. */
 export function stpEarningBuckets(

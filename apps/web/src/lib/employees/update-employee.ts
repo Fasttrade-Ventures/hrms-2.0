@@ -128,6 +128,7 @@ export async function updateEmployeeFullProfile(
       super_member_number: input.superMemberNumber ?? null,
       tax_free_threshold: input.taxFreeThreshold ?? false,
       study_loan: input.studyLoan ?? false,
+      payg_scale: input.paygScale ?? "standard",
     })
     .eq("employee_id", employeeId)
     .eq("organization_id", organizationId);

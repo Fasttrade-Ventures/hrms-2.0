@@ -25,6 +25,7 @@ const AU_FIELD_ERRORS: Record<string, string> = {
   superFundName: "Enter the super fund name.",
   superUsi: "Enter the super fund USI.",
   superMemberNumber: "Enter the super member number.",
+  paygScale: "Choose a PAYG withholding scale.",
 };
 
 function australianFieldError(field: PropertyKey | undefined): string {
@@ -150,6 +151,7 @@ export function parseEmployeeProfileFormData(
           superMemberNumber: emptyToNull(formData.get("superMemberNumber")),
           taxFreeThreshold: readCheckbox(formData, "taxFreeThreshold"),
           studyLoan: readCheckbox(formData, "studyLoan"),
+          paygScale: String(formData.get("paygScale") ?? "").trim() || undefined,
         }
       : {}),
     profilePhotoPath: emptyToNull(formData.get("profilePhotoPath")),
@@ -174,6 +176,7 @@ export function parseEmployeeProfileFormData(
       superMemberNumber: parsed.data.superMemberNumber ?? undefined,
       taxFreeThreshold: parsed.data.taxFreeThreshold ?? false,
       studyLoan: parsed.data.studyLoan ?? false,
+      paygScale: parsed.data.paygScale ?? "standard",
     });
     if (!au.success) {
       return { success: false, error: australianFieldError(au.error.issues[0]?.path[0]) };

@@ -143,6 +143,30 @@ export function australianHolidays2026(state: AustralianState): AustralianHolida
     .sort((a, b) => a.holidayDate.localeCompare(b.holidayDate));
 }
 
+/** A public holiday that starts part-way through the day and runs to midnight. */
+export type AustralianPartDayHoliday = AustralianHoliday & { fromMinutes: number };
+
+/** Fair Work Ombudsman 2026 list: QLD from 6 pm, SA and NT from 7 pm. */
+const PART_DAY_2026: Partial<Record<AustralianState, readonly AustralianPartDayHoliday[]>> = {
+  QLD: [{ holidayDate: "2026-12-24", name: "Christmas Eve (from 6 pm)", fromMinutes: 18 * 60 }],
+  SA: [
+    { holidayDate: "2026-12-24", name: "Christmas Eve (from 7 pm)", fromMinutes: 19 * 60 },
+    { holidayDate: "2026-12-31", name: "New Year's Eve (from 7 pm)", fromMinutes: 19 * 60 },
+  ],
+  NT: [
+    { holidayDate: "2026-12-24", name: "Christmas Eve (from 7 pm)", fromMinutes: 19 * 60 },
+    { holidayDate: "2026-12-31", name: "New Year's Eve (from 7 pm)", fromMinutes: 19 * 60 },
+  ],
+};
+
+/**
+ * Part-day public holidays for 2026. They are not stored as holiday rows because the rest
+ * of the app treats a holiday row as a whole day off; only award pay applies them.
+ */
+export function australianPartDayHolidays2026(state: AustralianState): AustralianPartDayHoliday[] {
+  return (PART_DAY_2026[state] ?? []).map((row) => ({ ...row }));
+}
+
 /**
  * Returns the incoming rows that are not already stored, so loading twice adds nothing.
  * A row is a duplicate when the branch, date and name match. The `holidays` table also has

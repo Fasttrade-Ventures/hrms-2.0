@@ -5,6 +5,7 @@ export type AwardEarningCode =
   | "casual_loading"
   | "overtime"
   | "evening_penalty"
+  | "night_penalty"
   | "saturday_penalty"
   | "sunday_penalty"
   | "public_holiday_penalty"
@@ -20,12 +21,26 @@ export type AwardEarningLine = {
   taxable: boolean;
 };
 
+/**
+ * A multiplier replaces the base rate for the hours it covers. An amount per hour is paid on
+ * top of ordinary pay for each hour or part of an hour in the window, Monday to Friday.
+ * Casual employees get the multiplier plus the casual loading.
+ */
 export type AwardPenalty = {
-  code: "evening_penalty" | "saturday_penalty" | "sunday_penalty" | "public_holiday_penalty";
-  multiplier: number;
+  code:
+    | "evening_penalty"
+    | "night_penalty"
+    | "saturday_penalty"
+    | "sunday_penalty"
+    | "public_holiday_penalty";
+  multiplier?: number;
+  amountPerHour?: number;
   fromMinutes?: number;
   toMinutes?: number;
 };
+
+/** Overtime rates for hours past the weekly ordinary hours on these days, instead of the tiers. */
+export type AwardDayOvertime = { saturday?: number; sunday?: number; publicHoliday?: number };
 
 export type AwardPack = {
   id: string;
@@ -37,7 +52,9 @@ export type AwardPack = {
   classifications: Array<{ code: string; name: string; hourlyRate: number }>;
   casualLoadingRate: number;
   casualLoadingAppliesTo: "ordinary_only";
+  /** Daily overtime tiers: each applies from `afterHours` of overtime that day. */
   overtime: Array<{ afterHours: number; multiplier: number }>;
+  overtimeOnDay?: AwardDayOvertime;
   penalties: AwardPenalty[];
   allowances: Array<{
     code: string;
@@ -61,12 +78,14 @@ export type InterpretAwardInput = {
   classificationCode: string;
   employmentBasis: "full_time" | "part_time" | "casual";
   slices: AwardWorkSlice[];
-  paidLeaveHours: Array<{ hours: number }>;
+  /** Leave is paid on its own ordinary line; unworked public holidays join ordinary hours. */
+  paidLeaveHours: Array<{ hours: number; kind?: "leave" | "public_holiday" }>;
   allowanceCodes: string[];
 };
 
 const PENALTY_CODES = new Set<AwardPenalty["code"]>([
   "evening_penalty",
+  "night_penalty",
   "saturday_penalty",
   "sunday_penalty",
   "public_holiday_penalty",
@@ -135,10 +154,11 @@ export function loadAwardPack(raw: unknown): AwardPack {
     if (!isRecord(row)) invalidRate();
     const code = row.code;
     if (typeof code !== "string" || !PENALTY_CODES.has(code as AwardPenalty["code"])) invalidRate();
-    const penalty: AwardPenalty = {
-      code: code as AwardPenalty["code"],
-      multiplier: positiveNumber(row.multiplier),
-    };
+    if ((row.multiplier === undefined) === (row.amountPerHour === undefined)) invalidRate();
+    const penalty: AwardPenalty = { code: code as AwardPenalty["code"] };
+    if (row.multiplier !== undefined) penalty.multiplier = positiveNumber(row.multiplier);
+    if (row.amountPerHour !== undefined) penalty.amountPerHour = positiveNumber(row.amountPerHour);
+    if (penalty.amountPerHour !== undefined && row.fromMinutes === undefined) invalidRate();
     if (row.fromMinutes !== undefined) penalty.fromMinutes = nonNegativeNumber(row.fromMinutes);
     if (row.toMinutes !== undefined) penalty.toMinutes = nonNegativeNumber(row.toMinutes);
     return penalty;
@@ -156,6 +176,16 @@ export function loadAwardPack(raw: unknown): AwardPack {
       taxable: row.taxable,
     };
   });
+
+  let overtimeOnDay: AwardDayOvertime | undefined;
+  if (raw.overtimeOnDay !== undefined) {
+    const days = raw.overtimeOnDay;
+    if (!isRecord(days)) invalidRate();
+    overtimeOnDay = {};
+    for (const day of ["saturday", "sunday", "publicHoliday"] as const) {
+      if (days[day] !== undefined) overtimeOnDay[day] = positiveNumber(days[day]);
+    }
+  }
 
   const minimum = raw.minimumEngagementHours;
   if (
@@ -176,6 +206,7 @@ export function loadAwardPack(raw: unknown): AwardPack {
     casualLoadingRate: nonNegativeNumber(raw.casualLoadingRate),
     casualLoadingAppliesTo: "ordinary_only",
     overtime,
+    ...(overtimeOnDay ? { overtimeOnDay } : {}),
     penalties,
     allowances,
     minimumEngagementHours: minimum === null ? null : minimum,
@@ -191,6 +222,7 @@ const LINE_NAMES: Record<Exclude<AwardEarningCode, "allowance">, string> = {
   casual_loading: "Casual loading",
   overtime: "Overtime",
   evening_penalty: "Evening penalty",
+  night_penalty: "Night penalty",
   saturday_penalty: "Saturday penalty",
   sunday_penalty: "Sunday penalty",
   public_holiday_penalty: "Public holiday penalty",
@@ -228,6 +260,17 @@ function utcWeekday(isoDate: string): number {
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
+function overlapMinutes(slice: AwardWorkSlice, penalty: AwardPenalty): number {
+  if (penalty.fromMinutes === undefined || penalty.toMinutes === undefined) return 0;
+  return Math.max(
+    0,
+    Math.min(slice.endMinutes, penalty.toMinutes) -
+      Math.max(slice.startMinutes, penalty.fromMinutes),
+  );
+}
+
+const TIMED_PENALTY_CODES = new Set<AwardPenalty["code"]>(["evening_penalty", "night_penalty"]);
+
 export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
   const classification = input.pack.classifications.find(
     (row) => row.code === input.classificationCode,
@@ -236,12 +279,53 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
     throw new Error(`Unknown classification ${input.classificationCode} on pack ${input.pack.id}.`);
   }
   const base = classification.hourlyRate;
+  const casual = input.employmentBasis === "casual";
   const buckets = new Map<AwardEarningCode, number>();
   const add = (code: AwardEarningCode, hours: number) => {
     if (hours <= 0) return;
     buckets.set(code, (buckets.get(code) ?? 0) + hours);
   };
+  const flatHours = new Map<AwardPenalty["code"], number>();
+  const overtimeByMultiplier = new Map<number, number>();
+  const addOvertimeAt = (multiplier: number, hours: number) => {
+    if (hours <= 0) return;
+    overtimeByMultiplier.set(multiplier, (overtimeByMultiplier.get(multiplier) ?? 0) + hours);
+  };
+
   const ordinaryByWeek = new Map<string, number>();
+  const takeOrdinary = (date: string, hours: number): number => {
+    const week = weekStart(date);
+    const used = ordinaryByWeek.get(week) ?? 0;
+    const ordinary = Math.min(Math.max(0, input.pack.ordinaryHoursPerWeek - used), hours);
+    ordinaryByWeek.set(week, used + ordinary);
+    return ordinary;
+  };
+
+  const tiers = [...input.pack.overtime].sort((a, b) => a.afterHours - b.afterHours);
+  const overtimeByDate = new Map<string, number>();
+  const addOvertime = (date: string, hours: number, dayMultiplier: number | undefined) => {
+    if (hours <= 0) return;
+    if (dayMultiplier !== undefined || tiers.length === 0) {
+      addOvertimeAt(dayMultiplier ?? 1.5, hours);
+      return;
+    }
+    const done = overtimeByDate.get(date) ?? 0;
+    overtimeByDate.set(date, done + hours);
+    tiers.forEach((tier, index) => {
+      const from = index === 0 ? 0 : tier.afterHours;
+      const to = tiers[index + 1]?.afterHours ?? Number.POSITIVE_INFINITY;
+      addOvertimeAt(
+        tier.multiplier,
+        Math.max(0, Math.min(to, done + hours) - Math.max(from, done)),
+      );
+    });
+  };
+
+  const timedPenalties = input.pack.penalties.filter(
+    (row) => TIMED_PENALTY_CODES.has(row.code) && row.multiplier !== undefined,
+  );
+  const flatPenalties = input.pack.penalties.filter((row) => row.amountPerHour !== undefined);
+  const dayOvertime = input.pack.overtimeOnDay ?? {};
   const slices = [...input.slices].sort(
     (a, b) => a.date.localeCompare(b.date) || a.startMinutes - b.startMinutes,
   );
@@ -258,82 +342,117 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
     const topUp = hours - worked;
     const weekday = utcWeekday(slice.date);
 
-    if (slice.isPublicHoliday) {
-      add("public_holiday_penalty", hours);
-      continue;
-    }
-    if (weekday === 6) {
-      add("saturday_penalty", hours);
-      continue;
-    }
-    if (weekday === 0) {
-      add("sunday_penalty", hours);
+    if (slice.isPublicHoliday || weekday === 6 || weekday === 0) {
+      const code = slice.isPublicHoliday
+        ? "public_holiday_penalty"
+        : weekday === 6
+          ? "saturday_penalty"
+          : "sunday_penalty";
+      const ordinary = takeOrdinary(slice.date, hours);
+      add(code, ordinary);
+      addOvertime(
+        slice.date,
+        hours - ordinary,
+        slice.isPublicHoliday
+          ? dayOvertime.publicHoliday
+          : weekday === 6
+            ? dayOvertime.saturday
+            : dayOvertime.sunday,
+      );
       continue;
     }
 
-    const evening = input.pack.penalties.find((row) => row.code === "evening_penalty");
-    let eveningHours = 0;
-    if (evening?.fromMinutes !== undefined && evening.toMinutes !== undefined) {
-      const overlap =
-        Math.min(slice.endMinutes, evening.toMinutes) -
-        Math.max(slice.startMinutes, evening.fromMinutes);
-      if (overlap > 0) eveningHours = overlap / 60;
+    for (const penalty of flatPenalties) {
+      const minutes = overlapMinutes(slice, penalty);
+      if (minutes > 0) {
+        flatHours.set(penalty.code, (flatHours.get(penalty.code) ?? 0) + Math.ceil(minutes / 60));
+      }
     }
-    const dayOrdinary = Math.max(0, worked - eveningHours) + topUp;
-    const used = ordinaryByWeek.get(weekStart(slice.date)) ?? 0;
-    const room = Math.max(0, input.pack.ordinaryHoursPerWeek - used);
-    const ordinaryHours = Math.min(room, dayOrdinary);
-    ordinaryByWeek.set(weekStart(slice.date), used + ordinaryHours);
-    add("ordinary", ordinaryHours);
-    add("overtime", dayOrdinary - ordinaryHours);
-    add("evening_penalty", eveningHours);
+
+    let timedHours = 0;
+    const timed: Array<{ code: AwardEarningCode; hours: number }> = [];
+    for (const penalty of timedPenalties) {
+      const penaltyHours = overlapMinutes(slice, penalty) / 60;
+      if (penaltyHours > 0) {
+        timed.push({ code: penalty.code, hours: penaltyHours });
+        timedHours += penaltyHours;
+      }
+    }
+    const plainHours = Math.max(0, worked - timedHours) + topUp;
+    const plainOrdinary = takeOrdinary(slice.date, plainHours);
+    add("ordinary", plainOrdinary);
+    let overtimeHours = plainHours - plainOrdinary;
+    for (const row of timed) {
+      const ordinary = takeOrdinary(slice.date, row.hours);
+      add(row.code, ordinary);
+      overtimeHours += row.hours - ordinary;
+    }
+    addOvertime(slice.date, overtimeHours, undefined);
   }
 
-  for (const leave of input.paidLeaveHours) add("ordinary", leave.hours);
+  let leaveHours = 0;
+  for (const leave of input.paidLeaveHours) {
+    if (leave.kind === "public_holiday") add("ordinary", leave.hours);
+    else leaveHours += leave.hours;
+  }
 
-  const overtimeMultiplier = input.pack.overtime[0]?.multiplier ?? 1.5;
-  const penaltyMultiplier = new Map(input.pack.penalties.map((row) => [row.code, row.multiplier]));
+  const penaltyMultiplier = new Map(
+    input.pack.penalties
+      .filter((row) => row.multiplier !== undefined)
+      .map((row) => [row.code, row.multiplier as number]),
+  );
   const lines: AwardEarningLine[] = [];
+  const push = (
+    code: Exclude<AwardEarningCode, "allowance">,
+    hours: number,
+    rate: number,
+    name?: string,
+  ) => {
+    const roundedHours = round2(hours);
+    if (roundedHours === 0) return;
+    const roundedRate = round2(rate);
+    lines.push({
+      code,
+      name: name ?? LINE_NAMES[code],
+      hours: roundedHours,
+      rate: roundedRate,
+      amount: round2(roundedHours * roundedRate),
+      ordinaryTime: code !== "overtime",
+      taxable: true,
+    });
+  };
+
+  push("ordinary", buckets.get("ordinary") ?? 0, base);
+  push("ordinary", leaveHours, base, "Paid leave");
+  const overtimeRates = [...overtimeByMultiplier.keys()].sort((a, b) => a - b);
+  for (const multiplier of overtimeRates) {
+    push(
+      "overtime",
+      overtimeByMultiplier.get(multiplier) ?? 0,
+      base * multiplier,
+      overtimeRates.length > 1
+        ? `${LINE_NAMES.overtime} (${Math.round(multiplier * 100)}%)`
+        : undefined,
+    );
+  }
   for (const code of [
-    "ordinary",
-    "overtime",
     "evening_penalty",
+    "night_penalty",
     "saturday_penalty",
     "sunday_penalty",
     "public_holiday_penalty",
   ] as const) {
-    const hrs = round2(buckets.get(code) ?? 0);
-    if (hrs === 0) continue;
     const multiplier =
-      code === "ordinary"
-        ? 1
-        : code === "overtime"
-          ? overtimeMultiplier
-          : (penaltyMultiplier.get(code) ?? 1);
-    const rate = round2(base * multiplier);
-    lines.push({
-      code,
-      name: LINE_NAMES[code],
-      hours: hrs,
-      rate,
-      amount: round2(hrs * rate),
-      ordinaryTime: code !== "overtime",
-      taxable: true,
-    });
+      (penaltyMultiplier.get(code) ?? 1) + (casual ? input.pack.casualLoadingRate : 0);
+    push(code, buckets.get(code) ?? 0, base * multiplier);
+  }
+  for (const penalty of flatPenalties) {
+    push(penalty.code, flatHours.get(penalty.code) ?? 0, penalty.amountPerHour as number);
   }
 
   const ordinaryHours = lines.find((row) => row.code === "ordinary")?.hours ?? 0;
-  if (input.employmentBasis === "casual" && ordinaryHours > 0) {
-    const rate = round2(base * input.pack.casualLoadingRate);
-    lines.push({
-      code: "casual_loading",
-      name: LINE_NAMES.casual_loading,
-      hours: ordinaryHours,
-      rate,
-      amount: round2(ordinaryHours * rate),
-      ordinaryTime: true,
-      taxable: true,
-    });
+  if (casual && ordinaryHours > 0) {
+    push("casual_loading", ordinaryHours, base * input.pack.casualLoadingRate);
   }
 
   for (const code of input.allowanceCodes) {
@@ -385,6 +504,8 @@ export function clockIntervalToAwardSlices(input: {
   clockInAt: string;
   clockOutAt: string;
   holidayDates: ReadonlySet<string>;
+  /** Minutes after midnight a part-day holiday starts, keyed by date. */
+  partHolidayFrom?: ReadonlyMap<string, number>;
   timeZone?: string;
 }): AwardWorkSlice[] {
   const rawStart = new Date(input.clockInAt).getTime();
@@ -421,12 +542,18 @@ export function clockIntervalToAwardSlices(input: {
     const startMinutes = (cursor - dayStart) / 60_000;
     const endMinutes =
       sliceEnd === nextMidnight ? 24 * 60 : startMinutes + (sliceEnd - cursor) / 60_000;
-    if (endMinutes > startMinutes) {
+    const isPublicHoliday = input.holidayDates.has(date);
+    const holidayFrom = isPublicHoliday ? undefined : input.partHolidayFrom?.get(date);
+    if (holidayFrom !== undefined && startMinutes < holidayFrom && endMinutes > holidayFrom) {
+      slices.push({ date, startMinutes, endMinutes: holidayFrom, isPublicHoliday: false });
+      slices.push({ date, startMinutes: holidayFrom, endMinutes, isPublicHoliday: true });
+    } else if (endMinutes > startMinutes) {
       slices.push({
         date,
         startMinutes,
         endMinutes,
-        isPublicHoliday: input.holidayDates.has(date),
+        isPublicHoliday:
+          isPublicHoliday || (holidayFrom !== undefined && startMinutes >= holidayFrom),
       });
     }
     cursor = sliceEnd;

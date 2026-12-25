@@ -28,6 +28,16 @@ export const dependentSchema = z.object({
 
 export const employmentBasisSchema = z.enum(["full_time", "part_time", "casual"]);
 
+/** ATO Schedule 1 scale. `standard` is scale 1 or 2, set by the tax-free threshold claim. */
+export const paygScaleSchema = z.enum([
+  "standard",
+  "foreign_resident",
+  "full_medicare_exemption",
+  "half_medicare_exemption",
+  "no_tfn_resident",
+  "no_tfn_foreign_resident",
+]);
+
 /**
  * Australian employee tax, bank and super details. Required when the organization is Australian.
  * A missing tax-free-threshold or study-loan checkbox means false.
@@ -43,6 +53,7 @@ export const auEmployeeSchema = z.object({
   superMemberNumber: z.string().min(1).max(30),
   taxFreeThreshold: z.coerce.boolean(),
   studyLoan: z.coerce.boolean(),
+  paygScale: paygScaleSchema.default("standard"),
 });
 
 export type AuEmployeeInput = z.infer<typeof auEmployeeSchema>;
@@ -131,6 +142,7 @@ export const createEmployeeSchema = z.object({
   superMemberNumber: z.string().max(30).optional().nullable(),
   taxFreeThreshold: z.boolean().optional(),
   studyLoan: z.boolean().optional(),
+  paygScale: paygScaleSchema.optional(),
 
   // Family
   dependents: z.array(dependentSchema).optional(),

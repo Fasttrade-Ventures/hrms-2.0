@@ -1,5 +1,10 @@
 import { money, roundCents, roundRinggit, type Money } from "../money";
-import { lookupPaygWithholding, requirePaygSchedule, type PaygSchedule } from "./au/payg";
+import {
+  lookupPaygWithholding,
+  requirePaygSchedule,
+  type PaygScale,
+  type PaygSchedule,
+} from "./au/payg";
 import { requireSuperRate, superGuaranteeAmount } from "./au/super";
 import {
   eisEmployee,
@@ -72,6 +77,8 @@ export type AuPayInput = {
   payDate: string;
   taxFreeThreshold: boolean;
   studyLoan: boolean;
+  /** Omitted means scale 1 or 2 from the tax-free threshold claim. */
+  paygScale?: PaygScale;
   paygSchedule: PaygSchedule;
   superRate: number;
 };
@@ -164,6 +171,7 @@ function australianTotals(input: EmployeePayrunInput): {
     frequency: input.frequency,
     taxFreeThreshold: au.taxFreeThreshold,
     studyLoan: au.studyLoan,
+    scale: au.paygScale,
     schedule,
   });
   const superRate = requireSuperRate(

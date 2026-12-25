@@ -1,15 +1,16 @@
 import {
+  australianPartDayHolidays2026,
   clockIntervalToAwardSlices,
   interpretAward,
   loadAwardPack,
   money,
+  normalizeAustralianState,
   type AwardEarningLine,
   type AwardWorkSlice,
   type PayrunLine,
 } from "@hrms/domain";
 
 import { requireOrganizationId } from "@/lib/auth/organization-context";
-import { loadHolidayDates } from "@/lib/payroll/feeds/shared";
 import { createClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
@@ -27,6 +28,7 @@ const AWARD_EARNING_COMPONENTS = [
   { code: "casual_loading", name: "Casual loading", sortOrder: 16 },
   { code: "overtime", name: "Overtime", sortOrder: 17 },
   { code: "evening_penalty", name: "Evening penalty", sortOrder: 18 },
+  { code: "night_penalty", name: "Night penalty", sortOrder: 18 },
   { code: "saturday_penalty", name: "Saturday penalty", sortOrder: 19 },
   { code: "sunday_penalty", name: "Sunday penalty", sortOrder: 20 },
   { code: "public_holiday_penalty", name: "Public holiday penalty", sortOrder: 21 },
@@ -70,6 +72,7 @@ const AU_ORDINARY_CODES = new Set([
   "ordinary",
   "casual_loading",
   "evening_penalty",
+  "night_penalty",
   "saturday_penalty",
   "sunday_penalty",
   "public_holiday_penalty",
@@ -88,10 +91,16 @@ export function markRecomputedAuLines(lines: PayrunLine[]): PayrunLine[] {
   }));
 }
 
-/** Award lines take the place of the single basic line. Other lines stay. */
+const TIMESHEET_REPLACED_CODES = new Set(["BASIC", "OT_PAY", "DED_UNPAID_LEAVE"]);
+
+/**
+ * Award lines take the place of the single basic line. Approved overtime requests and
+ * the unpaid-leave deduction are dropped because the award pays from the timesheet, so
+ * overtime is already paid and unpaid leave was never paid. Other lines stay.
+ */
 export function replaceBasicWithAward(lines: PayrunLine[], awardLines: PayrunLine[]): PayrunLine[] {
   const others = lines
-    .filter((line) => line.code !== "BASIC")
+    .filter((line) => !TIMESHEET_REPLACED_CODES.has(line.code))
     .map((line) => ({ ...line, taxable: !AU_NOT_TAXABLE_CODES.has(line.code) }));
   return [...awardLines, ...others];
 }
@@ -100,6 +109,7 @@ export function slicesFromSessions(
   sessions: Array<{ clockInAt: string | null; clockOutAt: string | null }>,
   holidayDates: ReadonlySet<string>,
   timeZone?: string,
+  partHolidayFrom?: ReadonlyMap<string, number>,
 ): AwardWorkSlice[] {
   return sessions.flatMap((session) => {
     if (!session.clockInAt || !session.clockOutAt) return [];
@@ -107,9 +117,64 @@ export function slicesFromSessions(
       clockInAt: session.clockInAt,
       clockOutAt: session.clockOutAt,
       holidayDates,
+      partHolidayFrom,
       timeZone,
     });
   });
+}
+
+function isoDates(from: string, to: string): string[] {
+  const dates: string[] = [];
+  const cursor = new Date(`${from}T00:00:00Z`);
+  const end = new Date(`${to}T00:00:00Z`);
+  while (cursor <= end) {
+    dates.push(cursor.toISOString().slice(0, 10));
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return dates;
+}
+
+function isWeekday(isoDate: string): boolean {
+  const day = new Date(`${isoDate}T00:00:00Z`).getUTCDay();
+  return day !== 0 && day !== 6;
+}
+
+/**
+ * Ordinary hours paid without a timesheet: approved paid leave on weekdays, and for
+ * full-time staff, weekday public holidays they did not work. Casuals get neither.
+ */
+export function awardPaidLeaveHours(input: {
+  periodStart: string;
+  periodEnd: string;
+  employmentBasis: "full_time" | "part_time" | "casual";
+  standardDayHours: number;
+  holidayDates: ReadonlySet<string>;
+  workedDates: ReadonlySet<string>;
+  leave: Array<{ startDate: string; endDate: string; halfDay: boolean }>;
+}): Array<{ hours: number; kind: "leave" | "public_holiday" }> {
+  if (input.employmentBasis === "casual") return [];
+  const paid: Array<{ hours: number; kind: "leave" | "public_holiday" }> = [];
+  const leaveDates = new Set<string>();
+  for (const request of input.leave) {
+    const from = request.startDate > input.periodStart ? request.startDate : input.periodStart;
+    const to = request.endDate < input.periodEnd ? request.endDate : input.periodEnd;
+    for (const date of isoDates(from, to)) {
+      if (!isWeekday(date) || input.holidayDates.has(date) || leaveDates.has(date)) continue;
+      leaveDates.add(date);
+      paid.push({
+        hours: request.halfDay ? input.standardDayHours / 2 : input.standardDayHours,
+        kind: "leave",
+      });
+    }
+  }
+  if (input.employmentBasis === "full_time") {
+    for (const date of isoDates(input.periodStart, input.periodEnd)) {
+      if (!input.holidayDates.has(date) || !isWeekday(date) || input.workedDates.has(date))
+        continue;
+      paid.push({ hours: input.standardDayHours, kind: "public_holiday" });
+    }
+  }
+  return paid;
 }
 
 function employmentBasis(
@@ -158,13 +223,67 @@ export async function loadAwardLinesByEmployee(
 
   const { data: organization, error: organizationError } = await supabase
     .from("organizations")
-    .select("timezone")
+    .select("timezone, standard_day_hours")
     .eq("id", organizationId)
     .maybeSingle();
   if (organizationError) throw new Error(organizationError.message);
   const timeZone = (organization?.timezone as string | null) ?? undefined;
+  const standardDayHours = Number(organization?.standard_day_hours ?? 7.6);
 
-  const holidays = new Set(await loadHolidayDates(organizationId));
+  const { data: leaveRows, error: leaveError } = await supabase
+    .from("leave_requests")
+    .select("employee_id, start_date, end_date, half_day, leave_types(is_unpaid)")
+    .eq("organization_id", organizationId)
+    .eq("status", "approved")
+    .lte("start_date", periodEnd)
+    .gte("end_date", periodStart)
+    .in(
+      "employee_id",
+      assigned.map((employee) => employee.employeeId),
+    );
+  if (leaveError) throw new Error(leaveError.message);
+  const leaveByEmployee = new Map<
+    string,
+    Array<{ startDate: string; endDate: string; halfDay: boolean }>
+  >();
+  for (const row of leaveRows ?? []) {
+    const leaveType = (Array.isArray(row.leave_types) ? row.leave_types[0] : row.leave_types) as {
+      is_unpaid?: boolean;
+    } | null;
+    if (leaveType?.is_unpaid) continue;
+    const list = leaveByEmployee.get(row.employee_id) ?? [];
+    list.push({ startDate: row.start_date, endDate: row.end_date, halfDay: Boolean(row.half_day) });
+    leaveByEmployee.set(row.employee_id, list);
+  }
+
+  const { data: employeeRows, error: employeeError } = await supabase
+    .from("employees")
+    .select("id, branch_id, branches(state)")
+    .eq("organization_id", organizationId)
+    .in(
+      "id",
+      assigned.map((employee) => employee.employeeId),
+    );
+  if (employeeError) throw new Error(employeeError.message);
+  const branchByEmployee = new Map(
+    (employeeRows ?? []).map((row) => {
+      const branch = (Array.isArray(row.branches) ? row.branches[0] : row.branches) as {
+        state?: string | null;
+      } | null;
+      return [
+        row.id as string,
+        { branchId: row.branch_id as string | null, state: branch?.state ?? null },
+      ];
+    }),
+  );
+
+  const { data: holidayRows, error: holidayError } = await supabase
+    .from("holidays")
+    .select("holiday_date, branch_id")
+    .eq("organization_id", organizationId)
+    .gte("holiday_date", periodStart)
+    .lte("holiday_date", periodEnd);
+  if (holidayError) throw new Error(holidayError.message);
   const sessionsByEmployee = new Map<
     string,
     Array<{ clockInAt: string | null; clockOutAt: string | null }>
@@ -179,16 +298,40 @@ export async function loadAwardLinesByEmployee(
     const pack = packById.get(employee.awardPackId as string);
     const name = employee.employeeName ?? "this employee";
     if (!pack) throw new Error(`Award pack for ${name} could not be loaded.`);
+    const basis = employmentBasis(employee.employmentBasis, name);
+    const branch = branchByEmployee.get(employee.employeeId);
+    const holidays = new Set(
+      (holidayRows ?? [])
+        .filter((row) => !row.branch_id || row.branch_id === branch?.branchId)
+        .map((row) => row.holiday_date as string),
+    );
+    const state = normalizeAustralianState(branch?.state);
+    const partHolidayFrom = new Map(
+      (state ? australianPartDayHolidays2026(state) : []).map((row) => [
+        row.holidayDate,
+        row.fromMinutes,
+      ]),
+    );
+    const slices = slicesFromSessions(
+      sessionsByEmployee.get(employee.employeeId) ?? [],
+      holidays,
+      timeZone,
+      partHolidayFrom,
+    );
     const lines = interpretAward({
       pack,
       classificationCode: employee.classificationCode as string,
-      employmentBasis: employmentBasis(employee.employmentBasis, name),
-      slices: slicesFromSessions(
-        sessionsByEmployee.get(employee.employeeId) ?? [],
-        holidays,
-        timeZone,
-      ),
-      paidLeaveHours: [],
+      employmentBasis: basis,
+      slices,
+      paidLeaveHours: awardPaidLeaveHours({
+        periodStart,
+        periodEnd,
+        employmentBasis: basis,
+        standardDayHours,
+        holidayDates: holidays,
+        workedDates: new Set(slices.map((slice) => slice.date)),
+        leave: leaveByEmployee.get(employee.employeeId) ?? [],
+      }),
       allowanceCodes: [],
     });
     result.set(employee.employeeId, lines);

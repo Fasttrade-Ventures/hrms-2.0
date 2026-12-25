@@ -8,6 +8,7 @@ const payee = {
   employmentBasis: "full_time" as const,
   taxFreeThreshold: true,
   studyLoan: false,
+  paygScale: "standard",
   ordinaryTimeEarnings: 1000,
   overtime: 90,
   allowances: 15,

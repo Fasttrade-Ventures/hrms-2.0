@@ -201,6 +201,96 @@ describe("interpretAward", () => {
     });
   });
 
+  it("adds the casual loading to weekend and evening penalty rates", () => {
+    const lines = interpretAward({
+      pack: fixturePack,
+      classificationCode: "L1",
+      employmentBasis: "casual",
+      slices: [
+        { date: "2026-12-12", startMinutes: 9 * 60, endMinutes: 13 * 60, isPublicHoliday: false },
+        { date: "2026-12-13", startMinutes: 9 * 60, endMinutes: 13 * 60, isPublicHoliday: false },
+        { date: "2026-12-08", startMinutes: 17 * 60, endMinutes: 20 * 60, isPublicHoliday: false },
+      ],
+      paidLeaveHours: [],
+      allowanceCodes: [],
+    });
+    const byCode = (code: string) => lines.find((row) => row.code === code);
+    expect(byCode("saturday_penalty")).toMatchObject({ hours: 4, rate: 45, amount: 180 });
+    expect(byCode("sunday_penalty")).toMatchObject({ hours: 4, rate: 52.5, amount: 210 });
+    expect(byCode("evening_penalty")).toMatchObject({ hours: 2, rate: 42, amount: 84 });
+    expect(byCode("casual_loading")).toMatchObject({ hours: 1, rate: 7.5, amount: 7.5 });
+  });
+
+  it("splits daily overtime into tiers and pays weekend hours past the week as overtime", () => {
+    const pack: AwardPack = {
+      ...fixturePack,
+      overtime: [
+        { afterHours: 0, multiplier: 1.5 },
+        { afterHours: 2, multiplier: 2 },
+      ],
+      overtimeOnDay: { sunday: 2 },
+    };
+    const weekdays = ["2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10"].map((date) => ({
+      date,
+      startMinutes: 8 * 60,
+      endMinutes: 17 * 60 + 30,
+      isPublicHoliday: false,
+    }));
+    const lines = interpretAward({
+      pack,
+      classificationCode: "L1",
+      employmentBasis: "full_time",
+      slices: [
+        ...weekdays,
+        { date: "2026-12-11", startMinutes: 8 * 60, endMinutes: 12 * 60, isPublicHoliday: false },
+        { date: "2026-12-13", startMinutes: 9 * 60, endMinutes: 12 * 60, isPublicHoliday: false },
+      ],
+      paidLeaveHours: [],
+      allowanceCodes: [],
+    });
+    expect(lines.find((row) => row.code === "ordinary")).toMatchObject({ hours: 38 });
+    expect(lines.filter((row) => row.code === "overtime")).toEqual([
+      expect.objectContaining({ name: "Overtime (150%)", hours: 2, rate: 45 }),
+      expect.objectContaining({ name: "Overtime (200%)", hours: 5, rate: 60, ordinaryTime: false }),
+    ]);
+    expect(lines.find((row) => row.code === "sunday_penalty")).toBeUndefined();
+  });
+
+  it("pays a flat amount for each hour or part of an hour in a flat penalty window", () => {
+    const pack: AwardPack = {
+      ...fixturePack,
+      penalties: [
+        { code: "evening_penalty", amountPerHour: 2.95, fromMinutes: 19 * 60, toMinutes: 24 * 60 },
+        { code: "night_penalty", amountPerHour: 4.42, fromMinutes: 0, toMinutes: 7 * 60 },
+      ],
+    };
+    const lines = interpretAward({
+      pack,
+      classificationCode: "L1",
+      employmentBasis: "full_time",
+      slices: [
+        {
+          date: "2026-12-08",
+          startMinutes: 16 * 60,
+          endMinutes: 21 * 60 + 30,
+          isPublicHoliday: false,
+        },
+      ],
+      paidLeaveHours: [],
+      allowanceCodes: [],
+    });
+    expect(lines.find((row) => row.code === "ordinary")).toMatchObject({ hours: 5.5, amount: 165 });
+    expect(lines.find((row) => row.code === "evening_penalty")).toMatchObject({
+      hours: 3,
+      rate: 2.95,
+      amount: 8.85,
+      ordinaryTime: true,
+    });
+    expect(() =>
+      loadAwardPack({ ...pack, penalties: [{ code: "evening_penalty", amountPerHour: 2.95 }] }),
+    ).toThrow("Award pack has an invalid classification rate.");
+  });
+
   it("rejects an unknown classification, a midnight crossing, a bad pack, and an unknown allowance", () => {
     expect(() =>
       interpretAward({
@@ -289,6 +379,31 @@ describe("clockIntervalToAwardSlices", () => {
       }),
     ).toEqual([
       { date: "2026-12-12", startMinutes: 9 * 60, endMinutes: 14 * 60, isPublicHoliday: true },
+    ]);
+  });
+
+  it("flags only the hours after a part-day holiday starts", () => {
+    const partHolidayFrom = new Map([["2026-12-24", 19 * 60]]);
+    expect(
+      clockIntervalToAwardSlices({
+        clockInAt: "2026-12-24T15:00:00.000Z",
+        clockOutAt: "2026-12-24T23:00:00.000Z",
+        holidayDates: new Set(),
+        partHolidayFrom,
+      }),
+    ).toEqual([
+      { date: "2026-12-24", startMinutes: 15 * 60, endMinutes: 19 * 60, isPublicHoliday: false },
+      { date: "2026-12-24", startMinutes: 19 * 60, endMinutes: 23 * 60, isPublicHoliday: true },
+    ]);
+    expect(
+      clockIntervalToAwardSlices({
+        clockInAt: "2026-12-24T09:00:00.000Z",
+        clockOutAt: "2026-12-24T17:00:00.000Z",
+        holidayDates: new Set(),
+        partHolidayFrom,
+      }),
+    ).toEqual([
+      { date: "2026-12-24", startMinutes: 9 * 60, endMinutes: 17 * 60, isPublicHoliday: false },
     ]);
   });
 });

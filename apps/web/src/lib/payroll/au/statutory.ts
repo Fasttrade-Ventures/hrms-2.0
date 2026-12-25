@@ -1,5 +1,6 @@
 import {
   loadPaygSchedule,
+  paygScaleOrStandard,
   requirePaygSchedule,
   requireSuperRate,
   type AuPayInput,
@@ -66,7 +67,11 @@ export async function australianPayInput(
   supabase: ServerClient,
   country: "MY" | "AU",
   payDate: string,
-  profile: { tax_free_threshold?: boolean | null; study_loan?: boolean | null } | null,
+  profile: {
+    tax_free_threshold?: boolean | null;
+    study_loan?: boolean | null;
+    payg_scale?: string | null;
+  } | null,
 ): Promise<AuPayInput | undefined> {
   if (country !== "AU") return undefined;
   const loaded = await loadAustralianStatutory(supabase, payDate);
@@ -74,6 +79,7 @@ export async function australianPayInput(
     payDate,
     taxFreeThreshold: Boolean(profile?.tax_free_threshold),
     studyLoan: Boolean(profile?.study_loan),
+    paygScale: paygScaleOrStandard(profile?.payg_scale),
     paygSchedule: loaded.paygSchedule,
     superRate: loaded.superRate,
   };

@@ -6,7 +6,8 @@
  *
  * PAYG: ATO Schedule 1 (NAT 1004) and Schedule 8 (NAT 3539), payments from 1 July 2026.
  * Awards: Fair Work Commission Annual Wage Review 2026 wage determinations,
- * first full pay period on or after 1 July 2026.
+ * first full pay period on or after 1 July 2026. Casual penalty rates are the full-time
+ * multiplier plus the casual loading, as in each determination's casual rate tables.
  */
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -15,7 +16,6 @@ import path from "node:path";
 type Coefficient = { lessThan: number | null; a: number; b: number };
 
 const OUT_DIR = path.resolve(__dirname, "../apps/web/src/lib/payroll/au/bundled");
-const MAX_WEEKLY_EARNINGS = 10_000;
 
 const SCHEDULE_1_URL =
   "https://www.ato.gov.au/tax-rates-and-codes/payg-withholding-schedule-1-statement-of-formulas-for-calculating-amounts-to-be-withheld/coefficients-to-use-in-formulas-for-withholding-from-weekly-payments";
@@ -44,6 +44,34 @@ const SCALE_2_TAX_FREE_THRESHOLD: Coefficient[] = [
   { lessThan: null, a: 0.47, b: 655.7704 },
 ];
 
+const SCALE_3_FOREIGN_RESIDENT: Coefficient[] = [
+  { lessThan: 2596, a: 0.3, b: 0.3 },
+  { lessThan: 3653, a: 0.37, b: 181.7308 },
+  { lessThan: null, a: 0.45, b: 474.0385 },
+];
+
+const SCALE_5_FULL_MEDICARE_EXEMPTION: Coefficient[] = [
+  { lessThan: 362, a: 0, b: 0 },
+  { lessThan: 721, a: 0.15, b: 54.3462 },
+  { lessThan: 865, a: 0.159, b: 60.8365 },
+  { lessThan: 1282, a: 0.3027, b: 185.1923 },
+  { lessThan: 2596, a: 0.3, b: 181.7308 },
+  { lessThan: 3653, a: 0.37, b: 363.4615 },
+  { lessThan: null, a: 0.45, b: 655.7692 },
+];
+
+const SCALE_6_HALF_MEDICARE_EXEMPTION: Coefficient[] = [
+  { lessThan: 362, a: 0, b: 0 },
+  { lessThan: 721, a: 0.15, b: 54.3462 },
+  { lessThan: 865, a: 0.159, b: 60.8365 },
+  { lessThan: 908, a: 0.3027, b: 185.1923 },
+  { lessThan: 1135, a: 0.3527, b: 230.6135 },
+  { lessThan: 1282, a: 0.3127, b: 185.1923 },
+  { lessThan: 2596, a: 0.31, b: 181.7308 },
+  { lessThan: 3653, a: 0.38, b: 363.4615 },
+  { lessThan: null, a: 0.46, b: 655.7692 },
+];
+
 const STSL_TAX_FREE_THRESHOLD: Coefficient[] = [
   { lessThan: 1337, a: 0, b: 0 },
   { lessThan: 2494, a: 0.15, b: 200.5615 },
@@ -58,71 +86,6 @@ const STSL_NO_TAX_FREE_THRESHOLD: Coefficient[] = [
   { lessThan: null, a: 0.1, b: 0 },
 ];
 
-/** Weekly withholding in whole dollars: y = a·x − b, x = whole dollars + 99c, rounded half up. */
-function weeklyAmount(coefficients: Coefficient[], wholeDollars: number): number {
-  const row = coefficients.find((c) => c.lessThan === null || wholeDollars < c.lessThan);
-  if (!row) throw new Error(`No coefficient for ${wholeDollars}.`);
-  const a = Math.round(row.a * 10_000);
-  const b = Math.round(row.b * 10_000);
-  const x = wholeDollars * 100 + 99;
-  const scaled = a * x - b * 100;
-  if (scaled <= 0) return 0;
-  return Math.floor((scaled + 500_000) / 1_000_000);
-}
-
-type Band = { upTo: number; withholding: number };
-
-function mergeBands(rows: Band[]): Band[] {
-  const merged: Band[] = [];
-  for (const row of rows) {
-    const last = merged[merged.length - 1];
-    if (last && last.withholding === row.withholding) {
-      last.upTo = row.upTo;
-    } else {
-      merged.push({ ...row });
-    }
-  }
-  return merged;
-}
-
-function cents(value: number): number {
-  return Math.round(value) / 100;
-}
-
-function weeklyBands(coefficients: Coefficient[]): Band[] {
-  const rows: Band[] = [];
-  for (let w = 0; w <= MAX_WEEKLY_EARNINGS; w += 1) {
-    rows.push({ upTo: cents(w * 100 + 99), withholding: weeklyAmount(coefficients, w) });
-  }
-  return mergeBands(rows);
-}
-
-/** Fortnightly: half the earnings, ignore cents, then double the weekly amount. */
-function fortnightlyBands(coefficients: Coefficient[]): Band[] {
-  const rows: Band[] = [];
-  for (let w = 0; w <= MAX_WEEKLY_EARNINGS; w += 1) {
-    rows.push({ upTo: cents(w * 200 + 199), withholding: weeklyAmount(coefficients, w) * 2 });
-  }
-  return mergeBands(rows);
-}
-
-/** Monthly: add 1c to amounts ending in 33c, ×3 ÷13, ignore cents; weekly amount ×13 ÷3 rounded. */
-function monthlyWeeklyDollars(monthlyCents: number): number {
-  const adjusted = monthlyCents % 100 === 33 ? monthlyCents + 1 : monthlyCents;
-  return Math.floor((adjusted * 3) / 1300);
-}
-
-function monthlyBands(coefficients: Coefficient[]): Band[] {
-  const rows: Band[] = [];
-  for (let w = 0; w <= MAX_WEEKLY_EARNINGS; w += 1) {
-    let top = Math.ceil(((w + 1) * 1300) / 3);
-    while (monthlyWeeklyDollars(top) > w) top -= 1;
-    const weekly = weeklyAmount(coefficients, w);
-    rows.push({ upTo: cents(top), withholding: Math.floor((weekly * 13 * 2 + 3) / 6) });
-  }
-  return mergeBands(rows);
-}
-
 function withChecksum<T extends Record<string, unknown>>(payload: T): T & { checksum: string } {
   const checksum = createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   return { ...payload, checksum };
@@ -134,25 +97,19 @@ function buildPaygSchedule() {
     studyLoanSourceUrl: SCHEDULE_8_URL,
     effectiveFrom: "2026-07-01",
     effectiveTo: "2027-06-30",
-    weekly: {
-      withTaxFreeThreshold: weeklyBands(SCALE_2_TAX_FREE_THRESHOLD),
-      noTaxFreeThreshold: weeklyBands(SCALE_1_NO_TAX_FREE_THRESHOLD),
-    },
-    biweekly: {
-      withTaxFreeThreshold: fortnightlyBands(SCALE_2_TAX_FREE_THRESHOLD),
-      noTaxFreeThreshold: fortnightlyBands(SCALE_1_NO_TAX_FREE_THRESHOLD),
-    },
-    monthly: {
-      withTaxFreeThreshold: monthlyBands(SCALE_2_TAX_FREE_THRESHOLD),
-      noTaxFreeThreshold: monthlyBands(SCALE_1_NO_TAX_FREE_THRESHOLD),
-    },
-    studyLoanWeeklyExtra: weeklyBands(STSL_TAX_FREE_THRESHOLD),
-    studyLoanBiweeklyExtra: fortnightlyBands(STSL_TAX_FREE_THRESHOLD),
-    studyLoanMonthlyExtra: monthlyBands(STSL_TAX_FREE_THRESHOLD),
-    studyLoanNoTaxFreeThreshold: {
-      weekly: weeklyBands(STSL_NO_TAX_FREE_THRESHOLD),
-      biweekly: fortnightlyBands(STSL_NO_TAX_FREE_THRESHOLD),
-      monthly: monthlyBands(STSL_NO_TAX_FREE_THRESHOLD),
+    formulas: {
+      scales: {
+        no_tax_free_threshold: SCALE_1_NO_TAX_FREE_THRESHOLD,
+        tax_free_threshold: SCALE_2_TAX_FREE_THRESHOLD,
+        foreign_resident: SCALE_3_FOREIGN_RESIDENT,
+        full_medicare_exemption: SCALE_5_FULL_MEDICARE_EXEMPTION,
+        half_medicare_exemption: SCALE_6_HALF_MEDICARE_EXEMPTION,
+      },
+      studyLoan: {
+        taxFreeThreshold: STSL_TAX_FREE_THRESHOLD,
+        noTaxFreeThreshold: STSL_NO_TAX_FREE_THRESHOLD,
+      },
+      noTfnRate: { resident: 0.47, foreignResident: 0.45 },
     },
   };
   return withChecksum(payload);
@@ -195,6 +152,7 @@ const AWARD_PACKS = [
         { afterHours: 0, multiplier: 1.5 },
         { afterHours: 2, multiplier: 2 },
       ],
+      overtimeOnDay: { sunday: 2, publicHoliday: 2.5 },
       penalties: WEEKEND_AND_HOLIDAY(1.25, 2, 2.5),
       allowances: [],
       minimumEngagementHours: 3,
@@ -224,6 +182,7 @@ const AWARD_PACKS = [
         { afterHours: 0, multiplier: 1.5 },
         { afterHours: 3, multiplier: 2 },
       ],
+      overtimeOnDay: { sunday: 2, publicHoliday: 2.5 },
       penalties: [
         { code: "evening_penalty", multiplier: 1.25, fromMinutes: 18 * 60, toMinutes: 24 * 60 },
         ...WEEKEND_AND_HOLIDAY(1.25, 1.5, 2.25),
@@ -255,7 +214,12 @@ const AWARD_PACKS = [
         { afterHours: 0, multiplier: 1.5 },
         { afterHours: 2, multiplier: 2 },
       ],
-      penalties: WEEKEND_AND_HOLIDAY(1.25, 1.5, 2.25),
+      overtimeOnDay: { saturday: 2, sunday: 2, publicHoliday: 2.25 },
+      penalties: [
+        { code: "evening_penalty", amountPerHour: 2.95, fromMinutes: 19 * 60, toMinutes: 24 * 60 },
+        { code: "night_penalty", amountPerHour: 4.42, fromMinutes: 0, toMinutes: 7 * 60 },
+        ...WEEKEND_AND_HOLIDAY(1.25, 1.5, 2.25),
+      ],
       allowances: [],
       minimumEngagementHours: 2,
     },
@@ -269,7 +233,7 @@ function main() {
     checksums[file] = createHash("sha256").update(body).digest("hex");
   };
 
-  write("ato-payg-2026-07-01.json", JSON.stringify(buildPaygSchedule()));
+  write("ato-payg-2026-07-01.json", `${JSON.stringify(buildPaygSchedule(), null, 2)}\n`);
   for (const pack of AWARD_PACKS) {
     write(pack.file, `${JSON.stringify(withChecksum(pack.payload), null, 2)}\n`);
   }

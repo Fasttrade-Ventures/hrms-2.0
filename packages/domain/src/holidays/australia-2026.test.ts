@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AUSTRALIAN_STATES,
   australianHolidays2026,
+  australianPartDayHolidays2026,
   holidayRowsToInsert,
   normalizeAustralianState,
 } from "./australia-2026";
@@ -180,5 +181,16 @@ describe("holidayRowsToInsert", () => {
   it("removes duplicates inside the incoming list", () => {
     const doubled = [...incoming, ...incoming];
     expect(holidayRowsToInsert([], doubled)).toHaveLength(incoming.length);
+  });
+});
+
+describe("australianPartDayHolidays2026", () => {
+  it("lists evening holidays only for QLD, SA and NT", () => {
+    expect(australianPartDayHolidays2026("QLD")).toEqual([
+      { holidayDate: "2026-12-24", name: "Christmas Eve (from 6 pm)", fromMinutes: 1080 },
+    ]);
+    expect(australianPartDayHolidays2026("SA").map((row) => row.fromMinutes)).toEqual([1140, 1140]);
+    expect(australianPartDayHolidays2026("NT")).toHaveLength(2);
+    expect(australianPartDayHolidays2026("NSW")).toEqual([]);
   });
 });

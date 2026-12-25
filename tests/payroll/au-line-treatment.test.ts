@@ -2,6 +2,7 @@ import { money, type PayrunLine } from "@hrms/domain";
 import { describe, expect, it } from "vitest";
 
 import {
+  awardPaidLeaveHours,
   markRecomputedAuLines,
   markStoredRateLines,
   replaceBasicWithAward,
@@ -43,12 +44,36 @@ describe("Australian pay line treatment", () => {
 
   it("keeps reimbursed claims out of PAYG for award employees", () => {
     const lines = replaceBasicWithAward(
-      [line("BASIC", 1000), line("CLAIM_REIMB", 50)],
+      [
+        line("BASIC", 1000),
+        line("OT_PAY", 90),
+        line("DED_UNPAID_LEAVE", -40),
+        line("CLAIM_REIMB", 50),
+      ],
       [{ ...line("ordinary", 1200), ordinaryTime: true, taxable: true }],
     );
     expect(lines.map((row) => [row.code, row.taxable])).toEqual([
       ["ordinary", true],
       ["CLAIM_REIMB", false],
     ]);
+  });
+
+  it("pays award staff for approved leave and, if full-time, unworked weekday public holidays", () => {
+    const base = {
+      periodStart: "2026-12-01",
+      periodEnd: "2026-12-31",
+      standardDayHours: 7.6,
+      holidayDates: new Set(["2026-12-25", "2026-12-26", "2026-12-28"]),
+      workedDates: new Set(["2026-12-28"]),
+      leave: [
+        { startDate: "2026-11-30", endDate: "2026-12-02", halfDay: false },
+        { startDate: "2026-12-24", endDate: "2026-12-24", halfDay: true },
+      ],
+    };
+    const hours = (employmentBasis: "full_time" | "part_time" | "casual") =>
+      awardPaidLeaveHours({ ...base, employmentBasis }).reduce((sum, row) => sum + row.hours, 0);
+    expect(hours("full_time")).toBeCloseTo(7.6 * 2 + 3.8 + 7.6);
+    expect(hours("part_time")).toBeCloseTo(7.6 * 2 + 3.8);
+    expect(hours("casual")).toBe(0);
   });
 });

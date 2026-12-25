@@ -165,6 +165,7 @@ export async function createEmployeeRecord(
     super_member_number: input.superMemberNumber ?? null,
     tax_free_threshold: input.taxFreeThreshold ?? false,
     study_loan: input.studyLoan ?? false,
+    payg_scale: input.paygScale ?? "standard",
   });
 
   if (profileError) {

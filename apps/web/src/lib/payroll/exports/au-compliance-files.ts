@@ -62,7 +62,7 @@ export async function loadLockedAuPayRunFiles(payrunId: string): Promise<AuCompl
     .from("payroll_payrun_items")
     .select(
       `id, gross_pay, payg_withholding, super_guarantee, ordinary_time_earnings,
-       employees(employee_number, employee_profiles(tax_number, employment_basis, tax_free_threshold, study_loan, super_fund_name, super_usi, super_member_number, bsb, bank_account_number)),
+       employees(employee_number, employee_profiles(tax_number, employment_basis, tax_free_threshold, study_loan, payg_scale, super_fund_name, super_usi, super_member_number, bsb, bank_account_number)),
        payroll_item_components(amount, payroll_components(code, name))`,
     )
     .eq("payrun_id", payrunId)
@@ -94,6 +94,7 @@ export async function loadLockedAuPayRunFiles(payrunId: string): Promise<AuCompl
       employmentBasis: basis,
       taxFreeThreshold: Boolean(profile?.tax_free_threshold),
       studyLoan: Boolean(profile?.study_loan),
+      paygScale: String(profile?.payg_scale ?? "standard"),
       ordinaryTimeEarnings: Number(item.ordinary_time_earnings ?? 0),
       overtime: buckets.overtime,
       allowances: buckets.allowances,
