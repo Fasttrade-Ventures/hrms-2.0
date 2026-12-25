@@ -13,6 +13,7 @@ import { organizationCompanySettingsSchema } from "@hrms/validation";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 import { orgTimezoneForCountry } from "../apps/web/src/lib/datetime/org-timezone";
+import { bundledAwardPacks } from "../apps/web/src/lib/payroll/au/bundled";
 import { provisionTenant } from "../apps/web/src/lib/platform/provision-tenant";
 import { seedOrgCatalogs } from "../apps/web/src/lib/platform/seed-org-catalogs";
 
@@ -376,11 +377,14 @@ async function awardPackIds(
 ): Promise<Map<AwardId, string>> {
   const { data, error } = await admin
     .from("award_packs")
-    .select("id, payload")
+    .select("id, checksum, payload")
     .eq("organization_id", organizationId);
   if (error) throw new Error(error.message);
+  const current = new Set(bundledAwardPacks().map((bundled) => bundled.checksum));
   return new Map(
-    (data ?? []).map((row) => [(row.payload as { id: AwardId }).id, row.id as string]),
+    (data ?? [])
+      .filter((row) => current.has(row.checksum as string))
+      .map((row) => [(row.payload as { id: AwardId }).id, row.id as string]),
   );
 }
 

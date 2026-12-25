@@ -69,6 +69,26 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
   const frequency = mapPayFrequency(payGroupCycle);
   const periodMonth = input.periodMonth ?? new Date(input.earningPeriodEnd).getMonth() + 1;
 
+  if (input.payrunType === "adjustment" && country !== "AU") {
+    let existing = supabase
+      .from("payroll_payruns")
+      .select("id", { count: "exact", head: true })
+      .eq("organization_id", organizationId)
+      .eq("period_year", input.periodYear)
+      .eq("period_month", periodMonth);
+    const payGroupId = input.scope === "pay_group" ? input.payGroupId : null;
+    existing = payGroupId
+      ? existing.eq("pay_group_id", payGroupId)
+      : existing.is("pay_group_id", null);
+    existing =
+      input.periodWeek != null
+        ? existing.eq("period_week", input.periodWeek)
+        : existing.is("period_week", null);
+    const { count, error: existingError } = await existing;
+    if (existingError) throw new Error(existingError.message);
+    if (count) throw new Error("A payrun already exists for this period.");
+  }
+
   const {
     data: { user },
   } = await supabase.auth.getUser();

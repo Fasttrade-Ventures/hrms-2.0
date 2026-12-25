@@ -107,4 +107,29 @@ describe.skipIf(!integrationEnabled)("payroll lifecycle (postgres)", () => {
     expect(Number(ytd?.ytd_gross ?? 0)).toBeGreaterThanOrEqual(4000);
     expect(Number(ytd?.ytd_epf_employee ?? 0)).toBeGreaterThan(0);
   });
+
+  it("allows one regular run per period and adjustment runs beside it", async () => {
+    const period = {
+      organization_id: organizationId,
+      period_year: 2026,
+      period_month: 1,
+      earning_period_start: "2026-01-01",
+      earning_period_end: "2026-01-31",
+      pay_date: "2026-02-07",
+      status: "draft",
+      scope: "org_wide",
+    };
+    const { error: regularError } = await admin
+      .from("payroll_payruns")
+      .insert({ ...period, payrun_type: "regular" });
+    expect(regularError?.message).toContain("payroll_payruns_period_unique");
+
+    const { data: adjustment, error: adjustmentError } = await admin
+      .from("payroll_payruns")
+      .insert({ ...period, payrun_type: "adjustment" })
+      .select("id")
+      .single();
+    expect(adjustmentError).toBeNull();
+    await admin.from("payroll_payruns").delete().eq("id", adjustment?.id ?? "");
+  });
 });
