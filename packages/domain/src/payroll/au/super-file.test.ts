@@ -12,7 +12,7 @@ describe("super contribution csv", () => {
       ordinaryTimeEarnings: 1000,
       superGuarantee: 120,
     }])).toBe(
-      "employee_number,super_fund_name,super_usi,super_member_number,ordinary_time_earnings,super_guarantee\nE1,Example Super,ABC0001AU,99,1000.00,120.00",
+      "employee_number,super_fund_name,super_usi,super_member_number,ordinary_time_earnings,super_guarantee,pay_date,contribution_due_date\nE1,Example Super,ABC0001AU,99,1000.00,120.00,,",
     );
   });
 
@@ -25,7 +25,7 @@ describe("super contribution csv", () => {
       ordinaryTimeEarnings: 1000,
       superGuarantee: 120,
     }])).toBe(
-      'employee_number,super_fund_name,super_usi,super_member_number,ordinary_time_earnings,super_guarantee\nE1,"Example, Super",ABC0001AU,99,1000.00,120.00',
+      'employee_number,super_fund_name,super_usi,super_member_number,ordinary_time_earnings,super_guarantee,pay_date,contribution_due_date\nE1,"Example, Super",ABC0001AU,99,1000.00,120.00,,',
     );
   });
 });

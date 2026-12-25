@@ -21,6 +21,10 @@ export type StpPayee = {
   incomeType: "SAW" | "WHM";
   cessationDate?: string | null;
   cessationReason?: string | null;
+  paidLeaveAnnual: number;
+  paidLeaveOther: number;
+  salarySacrifice: number;
+  lumpSum: number;
 };
 
 export type StpPayEvent = {
@@ -38,18 +42,50 @@ const PAID_LEAVE_CODES = new Set(["annual_leave", "paid_leave", "leave_loading"]
 /** Overtime, allowances, and paid leave from stored earning lines. Ordinary work stays in ordinary time. */
 export function stpEarningBuckets(
   lines: Array<{ code: string; name: string; amount: number }>,
-): { overtime: number; allowances: number; paidLeave: number } {
+): {
+  overtime: number;
+  allowances: number;
+  paidLeave: number;
+  paidLeaveAnnual: number;
+  paidLeaveOther: number;
+  salarySacrifice: number;
+  lumpSum: number;
+} {
   let overtime = 0;
   let allowances = 0;
   let paidLeave = 0;
+  let paidLeaveAnnual = 0;
+  let paidLeaveOther = 0;
+  let salarySacrifice = 0;
+  let lumpSum = 0;
   for (const line of lines) {
     if (line.code === "overtime") overtime += line.amount;
     else if (line.code === "allowance") allowances += line.amount;
-    else if (PAID_LEAVE_CODES.has(line.code)) paidLeave += line.amount;
-    else if (line.code === "ordinary" && PAID_LEAVE_NAMES.has(line.name)) paidLeave += line.amount;
+    else if (line.code === "salary_sacrifice" || line.code === "DED_SALARY_SACRIFICE") {
+      salarySacrifice += Math.abs(line.amount);
+    } else if (line.code === "lump_sum" || line.code.startsWith("LUMP_")) lumpSum += line.amount;
+    else if (
+      line.code === "annual_leave" ||
+      line.code === "leave_loading" ||
+      (line.code === "ordinary" && line.name === "Annual leave")
+    ) {
+      paidLeaveAnnual += line.amount;
+      paidLeave += line.amount;
+    } else if (PAID_LEAVE_CODES.has(line.code) || (line.code === "ordinary" && PAID_LEAVE_NAMES.has(line.name))) {
+      paidLeaveOther += line.amount;
+      paidLeave += line.amount;
+    }
   }
   const cents = (value: number) => Math.round(value * 100) / 100;
-  return { overtime: cents(overtime), allowances: cents(allowances), paidLeave: cents(paidLeave) };
+  return {
+    overtime: cents(overtime),
+    allowances: cents(allowances),
+    paidLeave: cents(paidLeave),
+    paidLeaveAnnual: cents(paidLeaveAnnual),
+    paidLeaveOther: cents(paidLeaveOther),
+    salarySacrifice: cents(salarySacrifice),
+    lumpSum: cents(lumpSum),
+  };
 }
 
 export function buildStpPayEvent(input: {

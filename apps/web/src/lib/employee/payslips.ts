@@ -27,8 +27,12 @@ export type PayslipDetail = PayslipRow & {
   pcb: number;
   paygWithholding: number;
   superGuarantee: number;
+  payDate: string | null;
+  employerName: string | null;
+  abn: string | null;
+  superFundName: string | null;
   components: {
-    earnings: Array<{ code: string; name: string; amount: number }>;
+    earnings: Array<{ code: string; name: string; amount: number; hours?: number | null; rate?: number | null }>;
     deductions: Array<{ code: string; name: string; amount: number }>;
     employer: Array<{ code: string; name: string; amount: number }>;
   };
@@ -141,7 +145,7 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
       pcb,
       payg_withholding,
       super_guarantee,
-      payroll_payruns!inner(period_year, period_month, status, locked_at)
+      payroll_payruns!inner(period_year, period_month, status, locked_at, pay_date)
     `,
     )
     .eq("organization_id", organizationId)
@@ -158,6 +162,7 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
     period_month?: number;
     status?: string;
     locked_at?: string | null;
+    pay_date?: string | null;
   } | null;
 
   if (!payrun || payrun.status !== "locked") {
@@ -166,7 +171,7 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
 
   const { data: componentRows, error: componentsError } = await supabase
     .from("payroll_item_components")
-    .select("amount, payroll_components(code, name, component_type)")
+    .select("amount, hours, rate, payroll_components(code, name, component_type)")
     .eq("payrun_item_id", itemId)
     .eq("organization_id", organizationId)
     .order("created_at");
@@ -184,20 +189,31 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
         name: component.name,
         componentType: component.component_type as string,
         amount: Number(row.amount),
+        hours: row.hours != null ? Number(row.hours) : null,
+        rate: row.rate != null ? Number(row.rate) : null,
       },
     ];
   });
 
   const { data: organization } = await supabase
     .from("organizations")
-    .select("country, currency")
+    .select("country, currency, name, abn")
     .eq("id", organizationId)
     .maybeSingle();
   const country = organization?.country === "AU" ? "AU" : "MY";
+  const { data: profile } = await supabase
+    .from("employee_profiles")
+    .select("super_fund_name")
+    .eq("employee_id", employeeId)
+    .maybeSingle();
 
   return {
     country,
     currency: currencyOrDefault(organization?.currency),
+    payDate: payrun.pay_date ?? null,
+    employerName: organization?.name ?? null,
+    abn: organization?.abn ?? null,
+    superFundName: profile?.super_fund_name ?? null,
     id: data.id,
     periodYear: payrun.period_year ?? 0,
     periodMonth: payrun.period_month ?? 0,

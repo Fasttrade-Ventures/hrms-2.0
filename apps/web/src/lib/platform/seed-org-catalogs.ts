@@ -58,6 +58,20 @@ const AU_LEAVE_TYPES = [
     is_unpaid: true,
     code: "unpaid",
   },
+  {
+    name: "Parental leave",
+    entitlement_days: 0,
+    requires_attachment: true,
+    is_unpaid: true,
+    code: "nes_parental",
+  },
+  {
+    name: "Long service leave",
+    entitlement_days: 0,
+    requires_attachment: false,
+    is_unpaid: false,
+    code: "lsl",
+  },
 ] as const;
 
 const CLAIM_TYPES = [

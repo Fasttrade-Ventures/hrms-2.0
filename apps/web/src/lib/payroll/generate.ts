@@ -16,6 +16,7 @@ import {
   isWorkingHolidayMakerScale,
   loadAustralianStatutory,
   loadPriorPaymentsThisIncomeYear,
+  loadYearToDateOrdinaryTimeEarnings,
 } from "@/lib/payroll/au/statutory";
 import type { CreatePayrunInput } from "@hrms/validation";
 
@@ -134,7 +135,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
     .from("employees")
     .select(
       `id, full_name, branch_id, join_date, last_working_date, status, pay_group_id,
-       employee_profiles(basic_salary, hourly_rate, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, employment_basis, award_pack_id, award_classification_code, tax_free_threshold, study_loan, payg_scale),
+       employee_profiles(basic_salary, hourly_rate, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, employment_basis, award_pack_id, award_classification_code, award_allowance_codes, tax_free_threshold, study_loan, payg_scale),
        employee_compensation(pay_basis, basic_salary, hourly_rate, daily_rate, ot_hourly_rate, voluntary_epf_extra_rate, socso_category_override),
        employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
        employee_dependents(dependent_type, is_disabled, in_higher_education)`,
@@ -216,6 +217,9 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
               awardPackId: profile?.award_pack_id ?? null,
               classificationCode: classification || null,
               employmentBasis: profile?.employment_basis ?? null,
+              allowanceCodes: Array.isArray(profile?.award_allowance_codes)
+                ? profile.award_allowance_codes.map(String)
+                : [],
             };
           }),
         )
@@ -257,6 +261,16 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
               return isWorkingHolidayMakerScale(profile?.payg_scale);
             })
             .map((employee) => employee.id),
+          input.earningPeriodStart,
+          input.payDate,
+        )
+      : new Map<string, number>();
+  const yearToDateOte =
+    country === "AU"
+      ? await loadYearToDateOrdinaryTimeEarnings(
+          supabase,
+          organizationId,
+          (employees ?? []).map((employee) => employee.id),
           input.earningPeriodStart,
           input.payDate,
         )
@@ -324,13 +338,18 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
               paygSchedule: australianStatutory.paygSchedule,
               superRate: australianStatutory.superRate,
               priorPaymentsThisIncomeYear: priorPayments.get(employee.id),
-              hourlyRate: profile?.award_pack_id
-                ? null
-                : compensation?.hourly_rate != null
+              yearToDateOrdinaryTimeEarnings: yearToDateOte.get(employee.id),
+              hourlyRate:
+                compensation?.hourly_rate != null
                   ? Number(compensation.hourly_rate)
                   : profile?.hourly_rate != null
                     ? Number(profile.hourly_rate)
                     : null,
+              awardHourlyRate:
+                awardLinesByEmployee
+                  .get(employee.id)
+                  ?.find((line: { code: string; rate?: number | null }) => line.code === "ordinary")
+                  ?.rate ?? null,
               weeklyPay:
                 compensation?.basic_salary != null
                   ? (Number(compensation.basic_salary) * 12) / 52
