@@ -268,4 +268,27 @@ describe("clockIntervalToAwardSlices", () => {
       { date: "2026-12-08", startMinutes: 0, endMinutes: 6 * 60, isPublicHoliday: true },
     ]);
   });
+
+  it("uses the company's local wall clock when a time zone is given", () => {
+    expect(
+      clockIntervalToAwardSlices({
+        clockInAt: "2026-12-06T22:00:00.000Z",
+        clockOutAt: "2026-12-07T06:00:00.000Z",
+        holidayDates: new Set(),
+        timeZone: "Australia/Sydney",
+      }),
+    ).toEqual([
+      { date: "2026-12-07", startMinutes: 9 * 60, endMinutes: 17 * 60, isPublicHoliday: false },
+    ]);
+    expect(
+      clockIntervalToAwardSlices({
+        clockInAt: "2026-12-11T22:00:00.000Z",
+        clockOutAt: "2026-12-12T03:00:00.000Z",
+        holidayDates: new Set(["2026-12-12"]),
+        timeZone: "Australia/Sydney",
+      }),
+    ).toEqual([
+      { date: "2026-12-12", startMinutes: 9 * 60, endMinutes: 14 * 60, isPublicHoliday: true },
+    ]);
+  });
 });

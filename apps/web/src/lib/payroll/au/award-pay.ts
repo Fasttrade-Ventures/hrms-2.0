@@ -79,6 +79,7 @@ export function replaceBasicWithAward(lines: PayrunLine[], awardLines: PayrunLin
 export function slicesFromSessions(
   sessions: Array<{ clockInAt: string | null; clockOutAt: string | null }>,
   holidayDates: ReadonlySet<string>,
+  timeZone?: string,
 ): AwardWorkSlice[] {
   return sessions.flatMap((session) => {
     if (!session.clockInAt || !session.clockOutAt) return [];
@@ -86,6 +87,7 @@ export function slicesFromSessions(
       clockInAt: session.clockInAt,
       clockOutAt: session.clockOutAt,
       holidayDates,
+      timeZone,
     });
   });
 }
@@ -134,6 +136,14 @@ export async function loadAwardLinesByEmployee(
     );
   if (sessionError) throw new Error(sessionError.message);
 
+  const { data: organization, error: organizationError } = await supabase
+    .from("organizations")
+    .select("timezone")
+    .eq("id", organizationId)
+    .maybeSingle();
+  if (organizationError) throw new Error(organizationError.message);
+  const timeZone = (organization?.timezone as string | null) ?? undefined;
+
   const holidays = new Set(await loadHolidayDates(organizationId));
   const sessionsByEmployee = new Map<
     string,
@@ -153,7 +163,11 @@ export async function loadAwardLinesByEmployee(
       pack,
       classificationCode: employee.classificationCode as string,
       employmentBasis: employmentBasis(employee.employmentBasis, name),
-      slices: slicesFromSessions(sessionsByEmployee.get(employee.employeeId) ?? [], holidays),
+      slices: slicesFromSessions(
+        sessionsByEmployee.get(employee.employeeId) ?? [],
+        holidays,
+        timeZone,
+      ),
       paidLeaveHours: [],
       allowanceCodes: [],
     });

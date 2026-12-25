@@ -352,14 +352,47 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
   return lines;
 }
 
-/** Splits a clock interval on UTC midnight so interpretAward never sees a crossing slice. */
+/** The wall-clock time in a zone, as a UTC timestamp with the same date and time fields. */
+function wallClockMs(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(new Date(ms));
+  const field = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((part) => part.type === type)?.value);
+  return Date.UTC(
+    field("year"),
+    field("month") - 1,
+    field("day"),
+    field("hour"),
+    field("minute"),
+    field("second"),
+    ms % 1000,
+  );
+}
+
+/**
+ * Splits a clock interval on midnight so interpretAward never sees a crossing slice.
+ * With a time zone, dates and minutes are the local wall clock; without one they are UTC.
+ */
 export function clockIntervalToAwardSlices(input: {
   clockInAt: string;
   clockOutAt: string;
   holidayDates: ReadonlySet<string>;
+  timeZone?: string;
 }): AwardWorkSlice[] {
-  const start = new Date(input.clockInAt);
-  const end = new Date(input.clockOutAt);
+  const rawStart = new Date(input.clockInAt).getTime();
+  const rawEnd = new Date(input.clockOutAt).getTime();
+  const local = (ms: number) =>
+    input.timeZone && Number.isFinite(ms) ? wallClockMs(ms, input.timeZone) : ms;
+  const start = new Date(local(rawStart));
+  const end = new Date(local(rawEnd));
   if (
     !Number.isFinite(start.getTime()) ||
     !Number.isFinite(end.getTime()) ||
