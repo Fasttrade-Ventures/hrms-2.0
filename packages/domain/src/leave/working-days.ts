@@ -18,6 +18,10 @@ function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate());
 }
 
+function localDateKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 function addDays(d: Date, days: number): Date {
   const next = new Date(d);
   next.setDate(next.getDate() + days);
@@ -41,7 +45,7 @@ export function countWorkingDays(
 
   let days = 0;
   while (cursor <= last) {
-    const key = cursor.toISOString().slice(0, 10);
+    const key = localDateKey(cursor);
     if (!isWeekend(cursor, options.weekendMode) && !holidaySet.has(key)) {
       days += 1;
     }

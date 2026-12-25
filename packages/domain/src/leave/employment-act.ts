@@ -54,3 +54,50 @@ export function eaHospitalisationRemainingDays(input: {
     Math.max(0, input.pendingHospitalisationDays ?? 0);
   return Math.max(0, EA_HOSPITALISATION_AGGREGATE_DAYS - total);
 }
+
+export type EaStatutoryLeaveKind = "annual" | "sick" | "hospitalisation";
+
+/** Maps an organisation leave type name to the Employment Act entitlement it must satisfy. */
+export function eaLeaveKindForName(name: string): EaStatutoryLeaveKind | null {
+  const lower = name.toLowerCase();
+  if (lower.includes("hospital")) return "hospitalisation";
+  if (lower === "annual leave" || lower === "annual") return "annual";
+  if (lower.includes("medical") || lower.includes("sick")) return "sick";
+  return null;
+}
+
+/** Complete months of service, used for the s.60E(1A) pro-rata annual leave of the first year. */
+function completedMonths(joinDate: string, asOf: string): number {
+  const [jy, jm, jd] = joinDate.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const [ay, am, ad] = asOf.slice(0, 10).split("-").map(Number) as [number, number, number];
+  const months = (ay - jy) * 12 + (am - jm) - (ad < jd ? 1 : 0);
+  return Math.max(0, months);
+}
+
+/**
+ * Minimum days an Employment Act employee must be given for a leave type:
+ * annual 8/12/16 (pro-rated by completed months in the first 12 months, half days rounded up),
+ * sick 14/18/22 and hospitalisation 60.
+ */
+export function eaStatutoryLeaveFloor(kind: EaStatutoryLeaveKind, joinDate: string | null, asOf: string): number {
+  if (kind === "hospitalisation") return EA_HOSPITALISATION_AGGREGATE_DAYS;
+  const years = joinDate ? eaYearsOfService(joinDate, asOf) : 0;
+  if (kind === "sick") return eaSickLeaveMinimum(years);
+  if (joinDate && years < 1) {
+    const months = Math.min(12, completedMonths(joinDate, asOf));
+    return Math.round((eaAnnualLeaveMinimum(0) * months) / 12 + 1e-9);
+  }
+  return eaAnnualLeaveMinimum(years);
+}
+
+/** Configured entitlement lifted to the statutory floor for the leave type (unchanged for other types). */
+export function applyEaLeaveFloor(input: {
+  leaveTypeName: string;
+  configuredDays: number;
+  joinDate: string | null;
+  asOf: string;
+}): number {
+  const kind = eaLeaveKindForName(input.leaveTypeName);
+  if (!kind) return input.configuredDays;
+  return Math.max(input.configuredDays, eaStatutoryLeaveFloor(kind, input.joinDate, input.asOf));
+}

@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 
-import type { ComponentFlags } from "@hrms/domain";
+import type { ComponentFlags, WeekendMode } from "@hrms/domain";
 
 export const EARNING_FLAGS: ComponentFlags = {
   isEpf: true,
@@ -45,6 +45,8 @@ export type EmployeePayInput = {
   hourlyRate?: number | null;
   dailyRate?: number | null;
   otHourlyRate?: number | null;
+  /** Malaysia: branch rest days, to price rest-day overtime. */
+  weekendMode?: WeekendMode;
 };
 
 export async function loadHolidayDates(organizationId: string): Promise<string[]> {

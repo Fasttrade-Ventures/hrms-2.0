@@ -21,7 +21,9 @@ import { requireRoleOrPermission } from "@/lib/auth/session";
 import {
   buildEmployeePayrunComputeInput,
   payrunItemPatchFromResult,
+  type EmploymentActRunContext,
 } from "@/lib/payroll/build-compute-input";
+import { fetchApprovedOtForPeriod } from "@/lib/payroll/feeds/overtime";
 import { buildPayrunItemComponentRows } from "@/lib/payroll/item-components";
 import { loadOrganizationCountry } from "@/lib/payroll/organization-country";
 import { ensurePayrollComponents } from "@/lib/payroll/seed";
@@ -44,6 +46,28 @@ const STATUTORY_CODES = new Set([
 ]);
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+async function employmentActContextFor(
+  supabase: ServerClient,
+  organizationId: string,
+  employeeId: string,
+  payrun: { earning_period_start: string; earning_period_end: string; pay_date: string },
+  branch: { weekend_mode?: string | null } | null,
+): Promise<EmploymentActRunContext> {
+  const rows = await fetchApprovedOtForPeriod(
+    supabase,
+    organizationId,
+    payrun.earning_period_start,
+    payrun.earning_period_end,
+    [employeeId],
+  );
+  return {
+    overtimeHours: rows.reduce((total, row) => total + Number(row.hours), 0),
+    periodEnd: payrun.earning_period_end,
+    payDate: payrun.pay_date,
+    workDaysPerWeek: branch?.weekend_mode === "sun_only" ? 6 : 5,
+  };
+}
 
 /**
  * Recomputes a draft item from its stored lines. An Australian adjustment item stores only the
@@ -121,7 +145,7 @@ export async function editPayrunLine(
        employees(
          join_date,
          employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, tax_free_threshold, study_loan, payg_scale),
-         employee_compensation(voluntary_epf_extra_rate, socso_category_override),
+         employee_compensation(voluntary_epf_extra_rate, socso_category_override, basic_salary, pay_basis, hourly_rate, daily_rate),
          employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
          employee_dependents(dependent_type, is_disabled, in_higher_education)
        )`,
@@ -226,7 +250,7 @@ export async function editPayrunLine(
     ? await supabase
         .from("branches")
         .select(
-          "hrdf_enabled, hrdf_rate, lindung_enabled, lindung_employer_rate, epf_wage_rounding",
+          "hrdf_enabled, hrdf_rate, lindung_enabled, lindung_employer_rate, epf_wage_rounding, weekend_mode",
         )
         .eq("id", item.branch_id)
         .maybeSingle()
@@ -241,6 +265,10 @@ export async function editPayrunLine(
         : "monthly";
 
   const country = await loadOrganizationCountry(supabase, organizationId);
+  const employmentAct =
+    country === "MY"
+      ? await employmentActContextFor(supabase, organizationId, item.employee_id, payrun, branch)
+      : undefined;
   const result = await recomputePayrunItem({
     supabase,
     organizationId,
@@ -262,6 +290,7 @@ export async function editPayrunLine(
         asOf: payrun.earning_period_end,
         ytd,
         country,
+        employmentAct,
       }),
   });
 
@@ -319,7 +348,7 @@ export async function overridePayrunPcb(
        employees(
          join_date,
          employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, tax_free_threshold, study_loan, payg_scale),
-         employee_compensation(voluntary_epf_extra_rate, socso_category_override),
+         employee_compensation(voluntary_epf_extra_rate, socso_category_override, basic_salary, pay_basis, hourly_rate, daily_rate),
          employee_dependents(dependent_type, is_disabled, in_higher_education)
        )`,
     )
@@ -385,7 +414,7 @@ export async function overridePayrunPcb(
   const { data: taxProfile, error: taxProfileError } = await supabase
     .from("employee_tax_profiles")
     .select(
-      "marital_status, spouse_working, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount",
+      "marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount",
     )
     .eq("employee_id", item.employee_id)
     .eq("organization_id", organizationId)
@@ -404,7 +433,7 @@ export async function overridePayrunPcb(
     ? await supabase
         .from("branches")
         .select(
-          "hrdf_enabled, hrdf_rate, lindung_enabled, lindung_employer_rate, epf_wage_rounding",
+          "hrdf_enabled, hrdf_rate, lindung_enabled, lindung_employer_rate, epf_wage_rounding, weekend_mode",
         )
         .eq("id", item.branch_id)
         .maybeSingle()
@@ -419,6 +448,10 @@ export async function overridePayrunPcb(
         : "monthly";
 
   const country = await loadOrganizationCountry(supabase, organizationId);
+  const employmentAct =
+    country === "MY"
+      ? await employmentActContextFor(supabase, organizationId, item.employee_id, payrun, branch)
+      : undefined;
   const result = await recomputePayrunItem({
     supabase,
     organizationId,
@@ -440,6 +473,7 @@ export async function overridePayrunPcb(
         asOf: payrun.earning_period_end,
         ytd,
         country,
+        employmentAct,
       }),
   });
 

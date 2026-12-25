@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  eaPublicHolidayIssues,
   expandMalaysiaReplacementHolidayDates,
   expandMalaysiaReplacementHolidays,
   nextWorkingDay,
@@ -61,5 +62,36 @@ describe("expandMalaysiaReplacementHolidayDates", () => {
       "2025-08-31",
       "2025-09-01",
     ]);
+  });
+});
+
+describe("Employment Act public holiday check", () => {
+  const kl2026 = [
+    ["2026-01-01", "New Year's Day"],
+    ["2026-02-01", "Federal Territory Day · Thaipusam"],
+    ["2026-02-17", "Chinese New Year"],
+    ["2026-02-18", "Chinese New Year (2nd Day)"],
+    ["2026-03-21", "Eid al-Fitr"],
+    ["2026-03-22", "Eid al-Fitr (2nd Day)"],
+    ["2026-05-01", "Labour Day"],
+    ["2026-05-27", "Eid al-Adha"],
+    ["2026-06-01", "Official Birthday of the Yang di-Pertuan Agong"],
+    ["2026-08-31", "National Day"],
+    ["2026-09-16", "Malaysia Day"],
+    ["2026-11-08", "Deepavali"],
+  ].map(([holidayDate, name]) => ({ holidayDate: holidayDate!, name: name! }));
+
+  it("accepts a Kuala Lumpur calendar with all compulsory holidays", () => {
+    expect(eaPublicHolidayIssues(kl2026, 2026)).toEqual([]);
+  });
+
+  it("reports missing compulsory holidays and a short calendar", () => {
+    const issues = eaPublicHolidayIssues(kl2026.filter((h) => !/Labour|Malaysia Day/.test(h.name)), 2026);
+    expect(issues).toEqual([
+      "Only 10 public holidays in 2026; the Employment Act requires at least 11.",
+      "Labour Day is missing from the 2026 calendar (compulsory holiday).",
+      "Malaysia Day is missing from the 2026 calendar (compulsory holiday).",
+    ]);
+    expect(eaPublicHolidayIssues(kl2026.slice(0, 5), 2026)[0]).toMatch(/Only 5 public holidays/);
   });
 });

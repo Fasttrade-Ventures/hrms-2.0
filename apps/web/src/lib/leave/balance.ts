@@ -1,5 +1,6 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import { loadLeaveFloorContext, withStatutoryLeaveFloor } from "@/lib/leave/statutory-floor";
 import {
   getReplacementCreditBalance,
   isReplacementLeaveType,
@@ -90,10 +91,11 @@ export async function getLeaveBalanceForType(
     .filter((row) => row.status === "pending")
     .reduce((sum, row) => sum + Number(row.days), 0);
 
-  let entitlementDays = Number(type.entitlement_days);
+  const floor = await loadLeaveFloorContext(supabase as never, organizationId, employeeId);
+  let entitlementDays = withStatutoryLeaveFloor(floor, type.name, Number(type.entitlement_days));
   if (type.name.toLowerCase() === "annual leave" && employeeResult.data) {
     entitlementDays =
-      Number(employeeResult.data.annual_leave_entitlement ?? 14) +
+      withStatutoryLeaveFloor(floor, type.name, Number(employeeResult.data.annual_leave_entitlement ?? 14)) +
       Number(employeeResult.data.annual_leave_carry_forward ?? 0);
   }
 

@@ -94,6 +94,14 @@ class MockQueryBuilder implements PromiseLike<{ data: unknown; error: { message:
     return this;
   }
 
+  gte() {
+    return this;
+  }
+
+  lte() {
+    return this;
+  }
+
   maybeSingle() {
     if (this.table === "payroll_payrun_items") {
       return Promise.resolve({

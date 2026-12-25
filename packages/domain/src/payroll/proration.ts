@@ -6,7 +6,7 @@ export function workingDaysInPeriod(
   periodEnd: string,
   holidays: string[] = [],
 ): number {
-  return countWorkingDays(new Date(periodStart), new Date(periodEnd), {
+  return countWorkingDays(new Date(`${periodStart.slice(0, 10)}T00:00:00`), new Date(`${periodEnd.slice(0, 10)}T00:00:00`), {
     weekendMode: "sat_sun",
     holidays,
   });

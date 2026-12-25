@@ -8,14 +8,15 @@ import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { requireRole } from "@/lib/auth/session";
 import { requireModule } from "@/lib/entitlements";
 import { listPayGroups } from "@/lib/payroll/queries";
-import { listStatutoryDataGaps } from "@/lib/payroll/statutory-precheck";
+import { listPublicHolidayIssues, listStatutoryDataGaps } from "@/lib/payroll/statutory-precheck";
 
 export default async function NewPayrunPage() {
   await requireModule("payroll");
   await requireRole("hr_administrator");
-  const [payGroups, statutoryGaps] = await Promise.all([
+  const [payGroups, statutoryGaps, holidayIssues] = await Promise.all([
     listPayGroups().catch(() => []),
     listStatutoryDataGaps().catch(() => []),
+    listPublicHolidayIssues(new Date().getFullYear()).catch(() => []),
   ]);
 
   return (
@@ -30,7 +31,7 @@ export default async function NewPayrunPage() {
         title="Create payrun"
       />
 
-      <StatutoryPrecheckCard gaps={statutoryGaps} />
+      <StatutoryPrecheckCard gaps={statutoryGaps} holidayIssues={holidayIssues} />
 
       <PortalSectionCard title="Payrun setup">
         <CreatePayrunWizard payGroups={payGroups} />

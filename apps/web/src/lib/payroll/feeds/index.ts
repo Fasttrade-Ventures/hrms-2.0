@@ -14,7 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hourlyPayFromAttendance, fetchAttendanceHoursForPeriod } from "./attendance";
 import { aggregateClaimsByEmployee, fetchApprovedClaimsForPeriod } from "./claims";
 import { fetchUnpaidLeaveDaysForPeriod } from "./leave";
-import { aggregateOtPayByEmployee, fetchApprovedOtForPeriod } from "./overtime";
+import { aggregateOtPayByEmployee, fetchApprovedOtForPeriod, otHoursByEmployee } from "./overtime";
 import {
   DEDUCTION_FLAGS,
   EARNING_FLAGS,
@@ -36,6 +36,8 @@ export async function buildEmployeePayLines(
   periodEnd: string,
   employees: EmployeePayInput[],
   country: "MY" | "AU" = "MY",
+  /** Filled with approved overtime hours per employee (Employment Act 104-hour limit). */
+  overtimeHoursOut?: Map<string, number>,
 ): Promise<Map<string, PayrunLine[]>> {
   const supabase = await createClient();
   const holidays = await loadHolidayDates(organizationId);
@@ -73,7 +75,23 @@ export async function buildEmployeePayLines(
     .maybeSingle();
   if (organizationError) throw new Error(organizationError.message);
   const standardDayHours = Number(organization?.standard_day_hours) > 0 ? Number(organization?.standard_day_hours) : 8;
-  const otByEmployee = aggregateOtPayByEmployee(otRows, employees, country, standardDayHours);
+  const otByEmployee = aggregateOtPayByEmployee(
+    otRows,
+    employees,
+    country,
+    standardDayHours,
+    isMalaysia
+      ? {
+          holidays,
+          weekendModeByEmployee: new Map(
+            employees.map((employee) => [employee.employeeId, employee.weekendMode ?? "sat_sun"]),
+          ),
+        }
+      : undefined,
+  );
+  if (overtimeHoursOut) {
+    for (const [employeeId, hours] of otHoursByEmployee(otRows)) overtimeHoursOut.set(employeeId, hours);
+  }
   const claimsByEmployee = aggregateClaimsByEmployee(claimRows);
 
   const allowancesByEmployee = new Map<string, PayrunLine[]>();

@@ -33,7 +33,19 @@ type ProfileRow = {
 type CompensationRow = {
   voluntary_epf_extra_rate?: number | null;
   socso_category_override?: string | null;
+  basic_salary?: number | string | null;
+  pay_basis?: string | null;
+  hourly_rate?: number | string | null;
+  daily_rate?: number | string | null;
 } | null;
+
+/** Pay-run facts the Employment Act checks need beyond the employee rows. */
+export type EmploymentActRunContext = {
+  overtimeHours?: number;
+  periodEnd?: string;
+  payDate?: string;
+  workDaysPerWeek?: number;
+};
 
 type TaxProfileRow = Record<string, unknown> | null;
 
@@ -72,6 +84,8 @@ export function buildEmployeePayrunComputeInput(input: {
   ytd?: YtdRow;
   /** `organizations.country`. Omitted means Malaysia. */
   country?: OrganizationCountry;
+  /** Malaysia: enables the Employment Act checks. Omitted means no checks (calculator, tests). */
+  employmentAct?: EmploymentActRunContext;
 }): EmployeePayrunInput {
   const dependents = Array.isArray(input.dependents)
     ? input.dependents
@@ -127,6 +141,17 @@ export function buildEmployeePayrunComputeInput(input: {
       String(input.taxProfile.pcb_manual_amount) !== ""
         ? money(String(input.taxProfile.pcb_manual_amount))
         : null,
+    ...(input.employmentAct && (input.country ?? "MY") === "MY"
+      ? {
+          employmentAct: {
+            ...input.employmentAct,
+            monthlyBasic: Number(input.compensation?.basic_salary ?? input.profile?.basic_salary ?? 0),
+            payBasis: input.compensation?.pay_basis ?? "monthly",
+            hourlyRate: input.compensation?.hourly_rate != null ? Number(input.compensation.hourly_rate) : null,
+            dailyRate: input.compensation?.daily_rate != null ? Number(input.compensation.daily_rate) : null,
+          },
+        }
+      : {}),
   };
 }
 

@@ -10,7 +10,7 @@ import { getAuAccountingSyncStatuses } from "@/lib/integrations/au-payroll/sync"
 import { getBukucloudSyncStatus } from "@/lib/integrations/bukucloud/sync";
 import { getPayoutBatchForPayrun } from "@/lib/payouts/batches";
 import { getPayrunDetail, listPayrunBranches } from "@/lib/payroll/queries";
-import { listStatutoryDataGaps } from "@/lib/payroll/statutory-precheck";
+import { listPublicHolidayIssues, listStatutoryDataGaps } from "@/lib/payroll/statutory-precheck";
 
 export default async function PayrunDetailPage({
   params,
@@ -35,6 +35,8 @@ export default async function PayrunDetailPage({
   ]);
 
   if (!payrun) notFound();
+  const holidayIssues =
+    payrun.status === "draft" ? await listPublicHolidayIssues(payrun.periodYear).catch(() => []) : [];
 
   return (
     <div className="space-y-6">
@@ -42,7 +44,7 @@ export default async function PayrunDetailPage({
         meta={`${formatDate(payrun.earningPeriodStart)} → ${formatDate(payrun.earningPeriodEnd)}`}
         title={`Payrun ${payrun.periodYear}-${String(payrun.periodMonth).padStart(2, "0")}`}
       />
-      {payrun.status === "draft" ? <StatutoryPrecheckCard gaps={statutoryGaps} /> : null}
+      {payrun.status === "draft" ? <StatutoryPrecheckCard gaps={statutoryGaps} holidayIssues={holidayIssues} /> : null}
       <PayrunDetailView
         branches={branches}
         auAccountingSyncs={auAccountingSyncs}

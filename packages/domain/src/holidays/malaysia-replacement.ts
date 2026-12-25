@@ -97,3 +97,33 @@ export function expandMalaysiaReplacementHolidayDates(
   );
   return [...new Set(expanded.map((row) => row.holidayDate))].sort();
 }
+
+/** Employment Act s.60D(1): 11 paid gazetted holidays a year, five of which are compulsory. */
+export const EA_MIN_PUBLIC_HOLIDAYS = 11;
+
+const EA_COMPULSORY_HOLIDAYS: Array<{ label: string; pattern: RegExp }> = [
+  { label: "National Day", pattern: /national day|hari kebangsaan|merdeka/i },
+  { label: "Birthday of the Yang di-Pertuan Agong", pattern: /agong/i },
+  {
+    label: "Birthday of the Ruler / Yang di-Pertua Negeri, or Federal Territory Day",
+    pattern: /federal territory day|hari wilayah|sultan|ruler|raja|yang di-pertua negeri|governor|tyt|yamtuan|hari keputeraan/i,
+  },
+  { label: "Labour Day", pattern: /labou?r day|hari pekerja/i },
+  { label: "Malaysia Day", pattern: /malaysia day|hari malaysia/i },
+];
+
+/** Problems with a branch's holiday calendar for one year (empty when compliant). */
+export function eaPublicHolidayIssues(holidays: MalaysiaHolidayInput[], year: number): string[] {
+  const inYear = holidays.filter((holiday) => holiday.holidayDate.startsWith(`${year}-`));
+  const issues: string[] = [];
+  const distinctDays = new Set(inYear.map((holiday) => holiday.holidayDate)).size;
+  if (distinctDays < EA_MIN_PUBLIC_HOLIDAYS) {
+    issues.push(`Only ${distinctDays} public holidays in ${year}; the Employment Act requires at least ${EA_MIN_PUBLIC_HOLIDAYS}.`);
+  }
+  for (const compulsory of EA_COMPULSORY_HOLIDAYS) {
+    if (!inYear.some((holiday) => compulsory.pattern.test(holiday.name))) {
+      issues.push(`${compulsory.label} is missing from the ${year} calendar (compulsory holiday).`);
+    }
+  }
+  return issues;
+}

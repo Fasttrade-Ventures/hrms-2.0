@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { EditLineDialog } from "@/components/hr/payroll/edit-line-dialog";
 import { EditPcbDialog } from "@/components/hr/payroll/edit-pcb-dialog";
 import { currencySymbolLabel, type DisplayCurrency } from "@/lib/money";
+import { anomalyLabel } from "@/lib/payroll/anomaly-labels";
 import type { PayrunLineItem } from "@/lib/payroll/queries";
 import { cn } from "@/lib/utils";
 
@@ -154,11 +155,12 @@ function StatutoryCell({
 }
 
 function EmployeeCell({ item }: { item: PayrunLineItem }) {
+  const flags = (item.anomalyFlags ?? []).map(anomalyLabel);
   return (
     <div className="min-w-0 pr-2">
       <p
         className={cn("truncate text-sm font-medium", item.requiresResolution && "text-amber-700")}
-        title={`${item.employeeNumber} · ${item.employeeName}`}
+        title={[`${item.employeeNumber} · ${item.employeeName}`, ...flags].join("\n")}
       >
         {item.employeeName}
         {item.requiresResolution ? " ⚠" : ""}
@@ -167,6 +169,11 @@ function EmployeeCell({ item }: { item: PayrunLineItem }) {
         {item.employeeNumber}
         {item.branchName ? ` · ${item.branchName}` : ""}
       </p>
+      {flags.length > 0 ? (
+        <p className="truncate text-xs text-amber-700" data-testid="payrun-line-flags" title={flags.join("\n")}>
+          {flags.join(" · ")}
+        </p>
+      ) : null}
     </div>
   );
 }

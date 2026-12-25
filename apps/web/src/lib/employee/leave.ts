@@ -222,6 +222,9 @@ export async function getLeaveBalances(): Promise<LeaveBalanceRow[]> {
     ? await getReplacementCreditBalance(organizationId, employeeId, supabase)
     : null;
 
+  const { loadLeaveFloorContext, withStatutoryLeaveFloor } = await import("@/lib/leave/statutory-floor");
+  const floor = await loadLeaveFloorContext(supabase as never, organizationId, employeeId);
+
   return (typesResult.data ?? []).map((type) => {
     if (isReplacementLeaveType(type.name) && repBal) {
       return {
@@ -242,10 +245,11 @@ export async function getLeaveBalances(): Promise<LeaveBalanceRow[]> {
       .filter((row) => row.status === "pending")
       .reduce((sum, row) => sum + Number(row.days), 0);
 
-    let entitlementDays = Number(type.entitlement_days);
+    let entitlementDays = withStatutoryLeaveFloor(floor, type.name, Number(type.entitlement_days));
     if (type.name.toLowerCase() === "annual leave" && employeeResult?.data) {
-      entitlementDays = Number(employeeResult.data.annual_leave_entitlement ?? 14) +
-                        Number(employeeResult.data.annual_leave_carry_forward ?? 0);
+      entitlementDays =
+        withStatutoryLeaveFloor(floor, type.name, Number(employeeResult.data.annual_leave_entitlement ?? 14)) +
+        Number(employeeResult.data.annual_leave_carry_forward ?? 0);
     }
 
     return {

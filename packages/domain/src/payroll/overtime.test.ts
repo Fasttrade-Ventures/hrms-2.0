@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { money } from "../money";
-import { computeOtPay } from "./overtime";
+import { computeOtPay, eaOvertimePay } from "./overtime";
 import { prorateMonthlySalary, unpaidLeaveDeduction, workingDaysInPeriod } from "./proration";
 
 describe("computeOtPay", () => {
@@ -41,5 +41,25 @@ describe("proration", () => {
 
   it("deducts unpaid leave by working days", () => {
     expect(unpaidLeaveDeduction(money(3000), 1, 23).toNumber()).toBeCloseTo(130.43, 1);
+  });
+});
+
+describe("Employment Act overtime by day type", () => {
+  const basic = money(2600);
+  it("pays 1.5x the hourly rate on a normal working day", () => {
+    expect(eaOvertimePay({ dayType: "normal", hours: 2, monthlyBasic: basic }).toNumber()).toBe(37.5);
+  });
+  it("pays half / one day's wages on a rest day, then 2x hourly beyond normal hours", () => {
+    expect(eaOvertimePay({ dayType: "rest_day", hours: 4, monthlyBasic: basic }).toNumber()).toBe(50);
+    expect(eaOvertimePay({ dayType: "rest_day", hours: 8, monthlyBasic: basic }).toNumber()).toBe(100);
+    expect(eaOvertimePay({ dayType: "rest_day", hours: 10, monthlyBasic: basic }).toNumber()).toBe(150);
+  });
+  it("doubles the day rate for daily-rated rest-day work", () => {
+    const pay = eaOvertimePay({ dayType: "rest_day", hours: 8, monthlyBasic: money(0), payBasis: "daily", dailyRate: money(100) });
+    expect(pay.toNumber()).toBe(200);
+  });
+  it("pays two days' wages on a public holiday, then 3x hourly beyond normal hours", () => {
+    expect(eaOvertimePay({ dayType: "public_holiday", hours: 3, monthlyBasic: basic }).toNumber()).toBe(200);
+    expect(eaOvertimePay({ dayType: "public_holiday", hours: 10, monthlyBasic: basic }).toNumber()).toBe(275);
   });
 });

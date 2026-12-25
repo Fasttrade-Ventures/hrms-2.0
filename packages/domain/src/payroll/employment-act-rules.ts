@@ -7,6 +7,10 @@ export const EA_MAX_MONTHLY_OVERTIME_HOURS = 104;
 export const EA_MAX_WEEKLY_HOURS = 45;
 export const EA_WAGE_PAYMENT_DEADLINE_DAYS = 7;
 
+/** Minimum Wages Order 2024: hourly rate, and daily rate by working days per week. */
+export const EA_MINIMUM_HOURLY_RM = 8.17;
+export const EA_MINIMUM_DAILY_RM: Record<number, number> = { 4: 98.08, 5: 78.46, 6: 65.38 };
+
 export type EaComplianceWarning = {
   code:
     | "below_minimum_wage"
@@ -49,6 +53,11 @@ export function eaUnpaidLeaveDeductionOrp(
  */
 export function eaCheckPayrollCompliance(input: {
   monthlyBasic?: number;
+  /** Monthly, daily or hourly rated. Omitted means monthly. */
+  payBasis?: string;
+  hourlyRate?: number | null;
+  dailyRate?: number | null;
+  workDaysPerWeek?: number;
   grossWages?: number;
   nonStatutoryDeductions?: number;
   monthlyOvertimeHours?: number;
@@ -57,7 +66,22 @@ export function eaCheckPayrollCompliance(input: {
 }): EaComplianceWarning[] {
   const warnings: EaComplianceWarning[] = [];
 
-  if (
+  if (input.payBasis === "hourly") {
+    if (input.hourlyRate != null && input.hourlyRate > 0 && input.hourlyRate < EA_MINIMUM_HOURLY_RM) {
+      warnings.push({
+        code: "below_minimum_wage",
+        message: `Hourly rate RM${input.hourlyRate.toFixed(2)} is below the RM${EA_MINIMUM_HOURLY_RM} minimum.`,
+      });
+    }
+  } else if (input.payBasis === "daily") {
+    const minimumDaily = EA_MINIMUM_DAILY_RM[input.workDaysPerWeek ?? 6] ?? EA_MINIMUM_DAILY_RM[6]!;
+    if (input.dailyRate != null && input.dailyRate > 0 && input.dailyRate < minimumDaily) {
+      warnings.push({
+        code: "below_minimum_wage",
+        message: `Daily rate RM${input.dailyRate.toFixed(2)} is below the RM${minimumDaily} minimum.`,
+      });
+    }
+  } else if (
     input.monthlyBasic !== undefined &&
     input.monthlyBasic > 0 &&
     input.monthlyBasic < EA_MINIMUM_WAGE_RM

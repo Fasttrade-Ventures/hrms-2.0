@@ -1,4 +1,4 @@
-import { computeEmployeePayrun, money, paygScaleOrStandard, type PayFrequency } from "@hrms/domain";
+import { computeEmployeePayrun, money, paygScaleOrStandard, type PayFrequency, type WeekendMode } from "@hrms/domain";
 import {
   ensureAwardEarningComponents,
   loadAwardLinesByEmployee,
@@ -156,7 +156,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
   const { data: branches } = await supabase
     .from("branches")
     .select(
-      "id, hrdf_enabled, hrdf_rate, lindung_enabled, lindung_employer_rate, epf_wage_rounding",
+      "id, hrdf_enabled, hrdf_rate, lindung_enabled, lindung_employer_rate, epf_wage_rounding, weekend_mode",
     )
     .eq("organization_id", organizationId);
   const branchMap = new Map((branches ?? []).map((branch) => [branch.id, branch]));
@@ -184,15 +184,18 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
         dailyRate: compensation?.daily_rate != null ? Number(compensation.daily_rate) : null,
         otHourlyRate:
           compensation?.ot_hourly_rate != null ? Number(compensation.ot_hourly_rate) : null,
+        weekendMode: weekendModeOf(employee.branch_id ? branchMap.get(employee.branch_id) : null),
       };
     }) ?? [];
 
+  const overtimeHours = new Map<string, number>();
   const linesByEmployee = await buildEmployeePayLines(
     organizationId,
     input.earningPeriodStart,
     input.earningPeriodEnd,
     payInputs,
     country,
+    overtimeHours,
   );
 
   const awardLinesByEmployee =
@@ -298,6 +301,15 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
       asOf: input.earningPeriodEnd,
       ytd,
       country,
+      employmentAct:
+        country === "MY"
+          ? {
+              overtimeHours: overtimeHours.get(employee.id) ?? 0,
+              periodEnd: input.earningPeriodEnd,
+              payDate: input.payDate,
+              workDaysPerWeek: workDaysPerWeek(branch),
+            }
+          : undefined,
     });
     const fullResult = computeEmployeePayrun({
       ...computeInput,
@@ -353,4 +365,13 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
   }
 
   return payrun.id;
+}
+
+function weekendModeOf(branch: { weekend_mode?: string | null } | null | undefined): WeekendMode {
+  const mode = branch?.weekend_mode;
+  return mode === "fri_sat" || mode === "sun_only" ? mode : "sat_sun";
+}
+
+function workDaysPerWeek(branch: { weekend_mode?: string | null } | null | undefined): number {
+  return weekendModeOf(branch) === "sun_only" ? 6 : 5;
 }

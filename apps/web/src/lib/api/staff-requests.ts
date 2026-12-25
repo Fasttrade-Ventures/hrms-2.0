@@ -607,6 +607,9 @@ export async function leaveBalancesFromApi(organizationId: string, target: Atten
     ? await getReplacementCreditBalance(organizationId, employee.id, admin)
     : null;
 
+  const { loadLeaveFloorContext, withStatutoryLeaveFloor } = await import("@/lib/leave/statutory-floor");
+  const floor = await loadLeaveFloorContext(admin as never, organizationId, employee.id);
+
   return (types ?? []).map((type) => {
     if (isReplacementLeaveType(type.name) && repBal) {
       return {
@@ -621,10 +624,11 @@ export async function leaveBalancesFromApi(organizationId: string, target: Atten
     const matching = (requests ?? []).filter((row) => row.leave_type_id === type.id);
     const usedDays = matching.filter((row) => row.status === "approved").reduce((sum, row) => sum + Number(row.days), 0);
     const pendingDays = matching.filter((row) => row.status === "pending").reduce((sum, row) => sum + Number(row.days), 0);
-    let entitlementDays = Number(type.entitlement_days);
+    let entitlementDays = withStatutoryLeaveFloor(floor, String(type.name), Number(type.entitlement_days));
     if (String(type.name).toLowerCase() === "annual leave" && profile) {
       entitlementDays =
-        Number(profile.annual_leave_entitlement ?? 14) + Number(profile.annual_leave_carry_forward ?? 0);
+        withStatutoryLeaveFloor(floor, String(type.name), Number(profile.annual_leave_entitlement ?? 14)) +
+        Number(profile.annual_leave_carry_forward ?? 0);
     }
     return {
       leaveTypeId: type.id,

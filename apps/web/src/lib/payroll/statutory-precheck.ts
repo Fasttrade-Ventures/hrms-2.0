@@ -1,3 +1,5 @@
+import { eaPublicHolidayIssues } from "@hrms/domain";
+
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { requireRole } from "@/lib/auth/session";
 import { loadOrganizationCountry } from "@/lib/payroll/organization-country";
@@ -60,5 +62,31 @@ export async function listStatutoryDataGaps(): Promise<StatutoryDataGap[]> {
     return missing.length
       ? [{ employeeId: row.id, employeeNumber: row.employee_number, fullName: row.full_name, missing }]
       : [];
+  });
+}
+
+/** Branch holiday calendars that fall short of the Employment Act s.60D minimum for the year. */
+export async function listPublicHolidayIssues(year: number): Promise<string[]> {
+  await requireRole("hr_administrator");
+  const organizationId = await requireOrganizationId();
+  const supabase = await createClient();
+  if ((await loadOrganizationCountry(supabase, organizationId)) !== "MY") return [];
+
+  const [{ data: branches }, { data: holidays, error }] = await Promise.all([
+    supabase.from("branches").select("id, name").eq("organization_id", organizationId),
+    supabase
+      .from("holidays")
+      .select("holiday_date, name, branch_id")
+      .eq("organization_id", organizationId)
+      .gte("holiday_date", `${year}-01-01`)
+      .lte("holiday_date", `${year}-12-31`),
+  ]);
+  if (error) throw new Error(error.message);
+
+  return (branches ?? []).flatMap((branch) => {
+    const calendar = (holidays ?? [])
+      .filter((holiday) => holiday.branch_id === branch.id || holiday.branch_id === null)
+      .map((holiday) => ({ holidayDate: String(holiday.holiday_date), name: String(holiday.name ?? "") }));
+    return eaPublicHolidayIssues(calendar, year).map((issue) => `${branch.name}: ${issue}`);
   });
 }

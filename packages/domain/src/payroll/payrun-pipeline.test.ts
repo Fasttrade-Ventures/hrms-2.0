@@ -227,3 +227,39 @@ describe("isMalaysia", () => {
     expect(isMalaysia("")).toBe(false);
   });
 });
+
+describe("Employment Act checks in the payrun pipeline", () => {
+  const eaInput = (basic: number, extraLines: typeof baseInput.lines = []) => ({
+    ...baseInput,
+    lines: [{ code: "BASIC", amount: money(basic), flags }, ...extraLines],
+  });
+
+  it("adds no flags when no Employment Act context is given", () => {
+    const result = computeEmployeePayrun(eaInput(1500));
+    expect(result.anomalyFlags).not.toContain("below_minimum_wage");
+  });
+
+  it("blocks approval for pay below the RM1,700 minimum wage", () => {
+    const result = computeEmployeePayrun({ ...eaInput(1500), employmentAct: { monthlyBasic: 1500 } });
+    expect(result.anomalyFlags).toContain("below_minimum_wage");
+    expect(result.requiresResolution).toBe(true);
+    const ok = computeEmployeePayrun({ ...eaInput(1700), employmentAct: { monthlyBasic: 1700 } });
+    expect(ok.anomalyFlags).not.toContain("below_minimum_wage");
+  });
+
+  it("blocks approval when non-statutory deductions exceed 50% of wages", () => {
+    const advance = [{ code: "DED_ADVANCE", amount: money(-1600), flags: { ...flags, isEpf: false, isSocso: false, isEis: false, isPcb: false, isHrdf: false } }];
+    const result = computeEmployeePayrun({ ...eaInput(3000, advance), employmentAct: { monthlyBasic: 3000 } });
+    expect(result.anomalyFlags).toContain("deduction_cap_exceeded");
+    expect(result.requiresResolution).toBe(true);
+  });
+
+  it("warns, without blocking, on overtime over 104 hours and late payment", () => {
+    const result = computeEmployeePayrun({
+      ...eaInput(3000),
+      employmentAct: { monthlyBasic: 3000, overtimeHours: 110, periodEnd: "2026-07-31", payDate: "2026-08-10" },
+    });
+    expect(result.anomalyFlags).toEqual(expect.arrayContaining(["overtime_limit_exceeded", "late_wage_payment"]));
+    expect(result.requiresResolution).toBe(false);
+  });
+});

@@ -20,6 +20,7 @@ import {
   statutoryAgeForMonth,
 } from "./malaysia-statutory";
 import type { Citizenship } from "./citizenship";
+import { eaCheckPayrollCompliance } from "./employment-act-rules";
 import { pcbMtdBreakdown, type PcbCategory } from "./pcb-mtd";
 import { lookupSocsoContribution, type SocsoCategory } from "./socso";
 import type { StatutoryRuleContext } from "./statutory-context";
@@ -103,7 +104,46 @@ export type EmployeePayrunInput = {
   country?: OrganizationCountry;
   /** Australian withholding. Omitted means PAYG and super stay zero. */
   au?: AuPayInput;
+  /** Malaysia: Employment Act checks (minimum wage, s.24 deduction cap, 104-hour OT, s.19 pay date). */
+  employmentAct?: EmploymentActContext;
 };
+
+export type EmploymentActContext = {
+  monthlyBasic: number;
+  payBasis?: string;
+  hourlyRate?: number | null;
+  dailyRate?: number | null;
+  workDaysPerWeek?: number;
+  overtimeHours?: number;
+  periodEnd?: string;
+  payDate?: string;
+};
+
+/** Flags that block approval until HR resolves them. */
+const EMPLOYMENT_ACT_BLOCKING = new Set(["below_minimum_wage", "deduction_cap_exceeded"]);
+
+/** Non-statutory deductions (advances, loans, other) entered as negative pay lines. */
+function nonStatutoryDeductions(lines: PayrunLine[]): Money {
+  return lines.reduce(
+    (total, line) =>
+      line.code.startsWith("DED_") && line.code !== "DED_UNPAID_LEAVE" && line.amount.lt(0)
+        ? total.add(line.amount.abs())
+        : total,
+    money(0),
+  );
+}
+
+function employmentActFlags(input: EmployeePayrunInput, gross: Money): string[] {
+  const context = input.employmentAct;
+  if (!context) return [];
+  const deductions = nonStatutoryDeductions(input.lines);
+  return eaCheckPayrollCompliance({
+    ...context,
+    grossWages: gross.add(deductions).toNumber(),
+    nonStatutoryDeductions: deductions.toNumber(),
+    monthlyOvertimeHours: context.overtimeHours,
+  }).map((warning) => warning.code);
+}
 
 export type AuPayInput = {
   payDate: string;
@@ -360,7 +400,8 @@ export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayru
     .add(lindungEmployee)
     .add(zakatDeduction);
   const net = roundCents(gross.sub(baseDeductions.add(pcb)));
-  const anomalyFlags = [...detectAnomalies({ gross, epfEmployee: epfEmp, net }), ...dataFlags];
+  const eaFlags = employmentActFlags(input, gross);
+  const anomalyFlags = [...detectAnomalies({ gross, epfEmployee: epfEmp, net }), ...dataFlags, ...eaFlags];
 
   return {
     gross,
@@ -381,7 +422,8 @@ export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayru
     zakatDeduction,
     anomalyFlags,
     net,
-    requiresResolution: net.lt(0) || dataFlags.length > 0,
+    requiresResolution:
+      net.lt(0) || dataFlags.length > 0 || eaFlags.some((flag) => EMPLOYMENT_ACT_BLOCKING.has(flag)),
     ...zeroAustralian(),
   };
 }
