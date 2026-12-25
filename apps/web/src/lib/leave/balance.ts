@@ -46,7 +46,7 @@ export async function getLeaveBalanceForType(
   const [typeResult, employeeResult, requestsResult] = await Promise.all([
     supabase
       .from("leave_types")
-      .select("id, name, entitlement_days, is_unpaid")
+      .select("id, name, entitlement_days, is_unpaid, code")
       .eq("organization_id", organizationId)
       .eq("id", leaveTypeId)
       .maybeSingle(),
@@ -97,6 +97,9 @@ export async function getLeaveBalanceForType(
     entitlementDays =
       withStatutoryLeaveFloor(floor, type.name, Number(employeeResult.data.annual_leave_entitlement ?? 14)) +
       Number(employeeResult.data.annual_leave_carry_forward ?? 0);
+  }
+  if ((type as { code?: string | null }).code === "nes_compassionate") {
+    entitlementDays = usedDays + pendingDays + 2;
   }
 
   return {

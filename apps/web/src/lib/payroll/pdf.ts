@@ -18,6 +18,8 @@ function formatPayDate(value?: string | null): string {
 
 export function generatePayslipPdf(data: {
   companyName?: string;
+  abn?: string | null;
+  superFundName?: string | null;
   payDate?: string | null;
   employeeName: string;
   employeeNumber: string;
@@ -51,7 +53,9 @@ export function generatePayslipPdf(data: {
 
   // 2. Header Text (White)
   stream += `BT\n/F2 16 Tf\n1.0 1.0 1.0 rg\n50 800 Td (${pdfText(companyName)}) Tj\nET\n`;
-  stream += "BT\n/F1 9 Tf\n1.0 1.0 1.0 rg\n50 780 Td (Employee Salary Statement - Locked Payroll) Tj\nET\n";
+  stream += `BT\n/F1 9 Tf\n1.0 1.0 1.0 rg\n50 780 Td (${pdfText(
+    isAu && data.abn ? `ABN ${data.abn}` : "Employee Salary Statement - Locked Payroll",
+  )}) Tj\nET\n`;
   stream += "BT\n/F2 12 Tf\n1.0 1.0 1.0 rg\n420 790 Td (PAYSLIP) Tj\nET\n";
   stream += `BT\n/F1 10 Tf\n1.0 1.0 1.0 rg\n420 775 Td (${pdfText(data.periodLabel)}) Tj\nET\n`;
 
@@ -97,7 +101,8 @@ export function generatePayslipPdf(data: {
     const superAmount = data.superGuarantee ?? 0;
     stream += `BT\n/F1 9 Tf\n230 ${deductionY} Td (PAYG) Tj\nET\nBT\n/F1 9 Tf\n320 ${deductionY} Td (${amount(payg)}) Tj\nET\n`;
     deductionY -= 16;
-    stream += `BT\n/F1 9 Tf\n410 550 Td (Super \\(employer\\)) Tj\nET\nBT\n/F1 9 Tf\n410 536 Td (${amount(superAmount)}) Tj\nET\n`;
+    const fund = data.superFundName?.trim();
+    stream += `BT\n/F1 9 Tf\n410 550 Td (${pdfText(fund ? `Super ${fund}`.slice(0, 28) : "Super (employer)")}) Tj\nET\nBT\n/F1 9 Tf\n410 536 Td (${amount(superAmount)}) Tj\nET\n`;
   } else {
     stream += `BT\n/F1 9 Tf\n230 550 Td (EPF) Tj\nET\nBT\n/F1 9 Tf\n320 550 Td (${amount(data.epfEmployee)}) Tj\nET\n`;
     stream += `BT\n/F1 9 Tf\n410 550 Td (EPF) Tj\nET\nBT\n/F1 9 Tf\n500 550 Td (${amount(data.epfEmployer)}) Tj\nET\n`;

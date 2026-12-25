@@ -62,7 +62,7 @@ export async function loadLockedAuPayRunFiles(payrunId: string): Promise<AuCompl
     .from("payroll_payrun_items")
     .select(
       `id, gross_pay, payg_withholding, super_guarantee, ordinary_time_earnings,
-       employees(employee_number, employee_profiles(tax_number, employment_basis, tax_free_threshold, study_loan, payg_scale, super_fund_name, super_usi, super_member_number, bsb, bank_account_number)),
+       employees(employee_number, last_working_date, employee_profiles(tax_number, employment_basis, tax_free_threshold, study_loan, payg_scale, super_fund_name, super_usi, super_member_number, bsb, bank_account_number)),
        payroll_item_components(amount, payroll_components(code, name))`,
     )
     .eq("payrun_id", payrunId)
@@ -107,6 +107,12 @@ export async function loadLockedAuPayRunFiles(payrunId: string): Promise<AuCompl
       superMemberNumber: String(profile?.super_member_number ?? ""),
       bsb: String(profile?.bsb ?? ""),
       bankAccountNumber: String(profile?.bank_account_number ?? ""),
+      incomeType:
+        profile?.payg_scale === "working_holiday_maker" ||
+        profile?.payg_scale === "working_holiday_maker_no_tfn"
+          ? "WHM"
+          : "SAW",
+      cessationDate: employee?.last_working_date ? String(employee.last_working_date).slice(0, 10) : null,
     };
   });
 

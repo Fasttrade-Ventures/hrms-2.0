@@ -21,6 +21,7 @@ const payee = {
   superMemberNumber: "99",
   bsb: "062000",
   bankAccountNumber: "12345678",
+  incomeType: "SAW" as const,
 };
 
 describe("STP pay event", () => {

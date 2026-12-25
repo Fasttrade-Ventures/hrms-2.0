@@ -18,6 +18,9 @@ export type StpPayee = {
   superMemberNumber: string;
   bsb: string;
   bankAccountNumber: string;
+  incomeType: "SAW" | "WHM";
+  cessationDate?: string | null;
+  cessationReason?: string | null;
 };
 
 export type StpPayEvent = {

@@ -153,7 +153,7 @@ export async function processNotificationOutbox(
             itemOrganizationId
               ? admin
                   .from("organizations")
-                  .select("name, country")
+                  .select("name, country, abn")
                   .eq("id", itemOrganizationId)
                   .maybeSingle()
               : Promise.resolve({ data: null }),
@@ -187,6 +187,7 @@ export async function processNotificationOutbox(
 
           const pdfBuffer = generatePayslipPdf({
             companyName: itemOrganization?.name ?? undefined,
+            abn: itemOrganization?.abn ?? null,
             payDate: payrun?.pay_date ?? null,
             country: itemOrganization?.country === "AU" ? "AU" : "MY",
             employeeName,

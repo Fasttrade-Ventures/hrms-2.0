@@ -5,7 +5,8 @@ import {
   type PaygScale,
   type PaygSchedule,
 } from "./au/payg";
-import { requireSuperRate, superGuaranteeAmount } from "./au/super";
+import { australianMinimumWageFlags } from "./au/minimum-wage";
+import { paydaySuperDueDate, requireSuperRate, superGuaranteeWithAnnualCap } from "./au/super";
 import {
   eisEmployee,
   eisEmployer,
@@ -155,6 +156,11 @@ export type AuPayInput = {
   superRate: number;
   /** Gross paid earlier this income year; only Schedule 15 uses it. */
   priorPaymentsThisIncomeYear?: number;
+  /** Ordinary time earnings already paid this income year, for the maximum contribution base. */
+  yearToDateOrdinaryTimeEarnings?: number;
+  hourlyRate?: number | null;
+  awardHourlyRate?: number | null;
+  weeklyPay?: number | null;
 };
 
 export type EmployeePayrunResult = {
@@ -272,7 +278,13 @@ function australianTotals(input: EmployeePayrunInput): {
   return {
     ordinaryTimeEarnings,
     paygWithholding: money(paygWithholding),
-    superGuarantee: money(superGuaranteeAmount(ordinaryTimeEarnings.toNumber(), superRate)),
+    superGuarantee: money(
+      superGuaranteeWithAnnualCap({
+        ordinaryTimeEarnings: ordinaryTimeEarnings.toNumber(),
+        rate: superRate,
+        yearToDateOrdinaryTimeEarnings: au.yearToDateOrdinaryTimeEarnings,
+      }),
+    ),
   };
 }
 
@@ -285,6 +297,13 @@ function computeNonMalaysiaPayrun(input: EmployeePayrunInput): EmployeePayrunRes
   const gross = input.lines.reduce((total, line) => total.add(line.amount), money(0));
   const australian = australianTotals(input);
   const net = input.au ? roundCents(gross.sub(australian.paygWithholding)) : roundCents(gross);
+  const wageFlags = input.au
+    ? australianMinimumWageFlags({
+        hourlyRate: input.au.hourlyRate,
+        awardHourlyRate: input.au.awardHourlyRate,
+        weeklyPay: input.au.weeklyPay,
+      })
+    : [];
 
   return {
     gross,
@@ -303,12 +322,14 @@ function computeNonMalaysiaPayrun(input: EmployeePayrunInput): EmployeePayrunRes
     lindungEmployee: money(0),
     lindungEmployer: money(0),
     zakatDeduction: money(0),
-    anomalyFlags: detectAnomalies({ gross, epfEmployee: money(0), net }),
+    anomalyFlags: [...detectAnomalies({ gross, epfEmployee: money(0), net }), ...wageFlags],
     net,
-    requiresResolution: net.lt(0),
+    requiresResolution: net.lt(0) || wageFlags.length > 0,
     ...australian,
   };
 }
+
+export { paydaySuperDueDate };
 
 export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayrunResult {
   if (!isMalaysia(input.country ?? "MY")) {

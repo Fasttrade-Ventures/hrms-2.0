@@ -204,11 +204,11 @@ export function awardPaidLeaveHours(input: {
     const from = request.startDate > input.periodStart ? request.startDate : input.periodStart;
     const to = request.endDate < input.periodEnd ? request.endDate : input.periodEnd;
     for (const date of isoDates(from, to)) {
-      if (!isWeekday(date) || input.holidayDates.has(date) || leaveDates.has(date)) continue;
+      if (input.holidayDates.has(date) || leaveDates.has(date)) continue;
+      const usual = input.usualHours?.get(date);
+      if (!isWeekday(date) && !usual) continue;
       leaveDates.add(date);
-      const dayHours =
-        (input.employmentBasis === "part_time" ? input.usualHours?.get(date) : undefined) ??
-        input.standardDayHours;
+      const dayHours = usual ?? input.standardDayHours;
       paid.push({
         hours: request.halfDay ? dayHours / 2 : dayHours,
         kind: request.annual ? "annual_leave" : "leave",
@@ -228,6 +228,33 @@ export function awardPaidLeaveHours(input: {
     if (hours) paid.push({ hours, kind: "public_holiday" });
   }
   return paid;
+}
+
+/**
+ * Hospitality cl 35.3: if a full-time employee's rostered day off falls on a public holiday,
+ * the employer must pay an extra day, give a substitute day, or add a day of annual leave.
+ * Hirix pays the extra ordinary day.
+ */
+export function hospitalityRosteredDayOffHolidayHours(input: {
+  packId: string;
+  employmentBasis: "full_time" | "part_time" | "casual";
+  periodStart: string;
+  periodEnd: string;
+  standardDayHours: number;
+  holidayDates: ReadonlySet<string>;
+  workedDates: ReadonlySet<string>;
+  usualHours?: ReadonlyMap<string, number>;
+}): Array<{ hours: number; kind: "public_holiday" }> {
+  if (input.packId !== "MA000009" || input.employmentBasis !== "full_time") return [];
+  const extra: Array<{ hours: number; kind: "public_holiday" }> = [];
+  const usualDates = [...(input.usualHours?.keys() ?? [])];
+  const worksWeekends = usualDates.some((date) => !isWeekday(date));
+  for (const date of isoDates(input.periodStart, input.periodEnd)) {
+    if (!input.holidayDates.has(date) || input.workedDates.has(date)) continue;
+    const wouldWork = worksWeekends ? Boolean(input.usualHours?.has(date)) : isWeekday(date);
+    if (!wouldWork) extra.push({ hours: input.standardDayHours, kind: "public_holiday" });
+  }
+  return extra;
 }
 
 function employmentBasis(
@@ -424,23 +451,42 @@ export async function loadAwardLinesByEmployee(
       classificationCode: employee.classificationCode as string,
       employmentBasis: basis,
       slices,
-      paidLeaveHours: awardPaidLeaveHours({
-        periodStart,
-        periodEnd,
-        employmentBasis: basis,
-        standardDayHours,
-        holidayDates: holidays,
-        workedDates: new Set(slices.map((slice) => slice.date)),
-        leave: leaveByEmployee.get(employee.employeeId) ?? [],
-        usualHours:
-          basis === "casual"
-            ? undefined
-            : usualWorkHours({
-                dates: isoDates(periodStart, periodEnd),
-                rosteredHoursByDate: rosteredHoursByEmployee.get(employee.employeeId) ?? new Map(),
-                workedHoursByDate: workedHoursByEmployee.get(employee.employeeId) ?? new Map(),
-              }),
-      }),
+      paidLeaveHours: [
+        ...awardPaidLeaveHours({
+          periodStart,
+          periodEnd,
+          employmentBasis: basis,
+          standardDayHours,
+          holidayDates: holidays,
+          workedDates: new Set(slices.map((slice) => slice.date)),
+          leave: leaveByEmployee.get(employee.employeeId) ?? [],
+          usualHours:
+            basis === "casual"
+              ? undefined
+              : usualWorkHours({
+                  dates: isoDates(addDays(periodStart, -7), addDays(periodEnd, 7)),
+                  rosteredHoursByDate: rosteredHoursByEmployee.get(employee.employeeId) ?? new Map(),
+                  workedHoursByDate: workedHoursByEmployee.get(employee.employeeId) ?? new Map(),
+                }),
+        }),
+        ...hospitalityRosteredDayOffHolidayHours({
+          packId: pack.id,
+          employmentBasis: basis,
+          periodStart,
+          periodEnd,
+          standardDayHours,
+          holidayDates: holidays,
+          workedDates: new Set(slices.map((slice) => slice.date)),
+          usualHours:
+            basis === "casual"
+              ? undefined
+              : usualWorkHours({
+                  dates: isoDates(periodStart, periodEnd),
+                  rosteredHoursByDate: rosteredHoursByEmployee.get(employee.employeeId) ?? new Map(),
+                  workedHoursByDate: workedHoursByEmployee.get(employee.employeeId) ?? new Map(),
+                }),
+        }),
+      ],
       allowanceCodes: [],
     });
     result.set(employee.employeeId, lines);

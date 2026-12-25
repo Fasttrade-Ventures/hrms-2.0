@@ -30,6 +30,8 @@ export * from "./payroll/au-pay-file";
 export * from "./payroll/au/award";
 export * from "./payroll/au/payg";
 export * from "./payroll/au/super";
+export * from "./payroll/au/minimum-wage";
+export * from "./payroll/au/termination";
 export * from "./payroll/au/stp";
 export * from "./payroll/au/super-file";
 export * from "./payroll/au/accounting-push";

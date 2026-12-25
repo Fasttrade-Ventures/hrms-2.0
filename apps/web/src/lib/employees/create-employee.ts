@@ -113,7 +113,11 @@ export async function createEmployeeRecord(
       ),
       annual_leave_entitlement:
         input.annualLeaveEntitlement ??
-        (organization?.country === "AU" ? defaultAnnualLeaveDays("AU") : 14),
+        (organization?.country === "AU"
+          ? input.employmentBasis === "casual"
+            ? 0
+            : defaultAnnualLeaveDays("AU")
+          : 14),
       annual_leave_carry_forward: input.annualLeaveCarryForward ?? 0,
       status: "active",
       join_date: input.joinDate,
