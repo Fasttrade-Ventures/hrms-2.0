@@ -51,9 +51,18 @@ export function payrunLinesFromAward(lines: AwardEarningLine[]): PayrunLine[] {
   }));
 }
 
+/** Overtime and claims are not ordinary time earnings, so they attract no super guarantee. */
+const AU_NOT_ORDINARY_TIME_CODES = new Set(["OT_PAY", "CLAIM_TAXABLE", "CLAIM_REIMB"]);
+/** Reimbursed expenses are not income, so no PAYG is withheld from them. */
+const AU_NOT_TAXABLE_CODES = new Set(["CLAIM_REIMB"]);
+
 /** Australian employees without a pack keep today's amounts and mark them for later tax. */
 export function markStoredRateLines(lines: PayrunLine[]): PayrunLine[] {
-  return lines.map((line) => ({ ...line, ordinaryTime: true, taxable: true }));
+  return lines.map((line) => ({
+    ...line,
+    ordinaryTime: !AU_NOT_ORDINARY_TIME_CODES.has(line.code),
+    taxable: !AU_NOT_TAXABLE_CODES.has(line.code),
+  }));
 }
 
 const AU_ORDINARY_CODES = new Set(["BASIC", "ordinary", "casual_loading"]);
@@ -67,13 +76,16 @@ export function markRecomputedAuLines(lines: PayrunLine[]): PayrunLine[] {
   return lines.map((line) => ({
     ...line,
     ordinaryTime: line.ordinaryTime ?? AU_ORDINARY_CODES.has(line.code),
-    taxable: line.taxable ?? true,
+    taxable: line.taxable ?? !AU_NOT_TAXABLE_CODES.has(line.code),
   }));
 }
 
 /** Award lines take the place of the single basic line. Other lines stay. */
 export function replaceBasicWithAward(lines: PayrunLine[], awardLines: PayrunLine[]): PayrunLine[] {
-  return [...awardLines, ...lines.filter((line) => line.code !== "BASIC")];
+  const others = lines
+    .filter((line) => line.code !== "BASIC")
+    .map((line) => ({ ...line, taxable: !AU_NOT_TAXABLE_CODES.has(line.code) }));
+  return [...awardLines, ...others];
 }
 
 export function slicesFromSessions(
