@@ -1,6 +1,7 @@
 /**
  * Seed an Australian demo tenant: company, employees with TFN/super/award details,
- * attendance, hour-based leave, claims and overtime for December 2026.
+ * attendance, hour-based leave, claims and overtime for December 2026. AU-011 to AU-017
+ * join on 1 December with one employee on each PAYG scale after scales 1 and 2.
  *
  * Usage:
  *   set -a && source apps/web/.env.local && set +a
@@ -45,6 +46,11 @@ type DemoEmployee = {
   studyLoan: boolean;
   fund: { name: string; usi: string };
   shifts: Shift[];
+  extraShifts?: Array<{ date: string; start: string; end: string }>;
+  paygScale?: string;
+  /** No TFN quoted: reported to the ATO as 000000000. */
+  noTfn?: boolean;
+  joinDate?: string;
 };
 
 const FUNDS = {
@@ -143,6 +149,11 @@ const EMPLOYEES: DemoEmployee[] = [
       { weekday: 4, start: "12:00", end: "20:00" },
       { weekday: 6, start: "09:00", end: "14:00" },
     ],
+    extraShifts: ["2026-12-14", "2026-12-15", "2026-12-16"].map((date) => ({
+      date,
+      start: "10:00",
+      end: "20:00",
+    })),
   },
   {
     number: "AU-007",
@@ -201,6 +212,33 @@ const EMPLOYEES: DemoEmployee[] = [
     fund: FUNDS.hostplus,
     shifts: WEEKDAYS_9_TO_5,
   },
+  ...(
+    [
+      ["AU-011", "Lucas Rossi", "foreign_resident", 72_000, false],
+      ["AU-012", "Grace Kelly", "no_tfn_resident", 60_000, true],
+      ["AU-013", "Mateo Garcia", "no_tfn_foreign_resident", 60_000, true],
+      ["AU-014", "Sophie Martin", "full_medicare_exemption", 90_000, false],
+      ["AU-015", "Aisha Khan", "half_medicare_exemption", 90_000, false],
+      ["AU-016", "Hannah Schmidt", "working_holiday_maker", 54_000, false],
+      ["AU-017", "Kenji Sato", "working_holiday_maker_no_tfn", 54_000, true],
+    ] as const
+  ).map(([number, fullName, paygScale, annualSalary, noTfn]): DemoEmployee => ({
+    number,
+    fullName,
+    email: `${fullName.toLowerCase().replace(" ", ".")}@au-demo.example.com`,
+    jobTitle: "Operations Assistant",
+    department: "Operations",
+    basis: "full_time",
+    annualSalary,
+    taxFreeThreshold:
+      paygScale === "full_medicare_exemption" || paygScale === "half_medicare_exemption",
+    studyLoan: false,
+    fund: FUNDS.australianSuper,
+    shifts: WEEKDAYS_9_TO_5,
+    paygScale,
+    noTfn,
+    joinDate: "2026-12-01",
+  })),
 ];
 
 const TFN_WEIGHTS = [1, 4, 3, 7, 5, 8, 6, 9, 10];
@@ -360,7 +398,8 @@ function auProfile(employee: DemoEmployee, index: number, packs: Map<AwardId, st
     basic_salary: employee.annualSalary ? Math.round((employee.annualSalary / 12) * 100) / 100 : 0,
     bank_name: "Commonwealth Bank",
     bank_account_number: String(10_000_000 + index * 4_517),
-    tax_number: testTfn(index + 1),
+    tax_number: employee.noTfn ? "000000000" : testTfn(index + 1),
+    payg_scale: employee.paygScale ?? "standard",
     employment_basis: employee.basis,
     hourly_rate: hourly,
     award_pack_id: employee.award
@@ -493,7 +532,7 @@ async function ensureEmployees(
       employment_type: employee.basis === "casual" ? "part_time" : employee.basis,
       confirmation_status: "confirmed",
       status: "active",
-      join_date: JOIN_DATE,
+      join_date: employee.joinDate ?? JOIN_DATE,
       annual_leave_entitlement: employee.basis === "casual" ? 0 : 20,
     };
     const { data: existing, error } = await admin
@@ -597,10 +636,25 @@ function datesBetween(start: string, end: string): string[] {
 async function seedAttendance(
   admin: SupabaseClient,
   organizationId: string,
-  employees: Array<{ id: string; shifts: Shift[] }>,
+  employees: Array<{
+    id: string;
+    shifts: Shift[];
+    extraShifts?: Array<{ date: string; start: string; end: string }>;
+  }>,
 ) {
   const rows = [];
   for (const employee of employees) {
+    for (const extra of employee.extraShifts ?? []) {
+      rows.push({
+        organization_id: organizationId,
+        employee_id: employee.id,
+        work_date: extra.date,
+        session: 1,
+        clock_in_at: sydneyIso(extra.date, extra.start),
+        clock_out_at: sydneyIso(extra.date, extra.end),
+        status: "present",
+      });
+    }
     for (const date of datesBetween("2026-12-01", "2026-12-24")) {
       const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
       const shift = employee.shifts.find((row) => row.weekday === weekday);
@@ -763,6 +817,33 @@ async function seedRequests(
       },
     ].map((row) => ({ organization_id: organizationId, ...row })),
   );
+  await insertSeedRowsOnce(
+    admin,
+    "leave_requests",
+    organizationId,
+    [
+      {
+        employee_id: employee("AU-004"),
+        leave_type_id: annual,
+        start_date: "2026-12-29",
+        end_date: "2026-12-31",
+        days: 3,
+        half_day: false,
+        reason: "New Year break (22.8 h)",
+        status: "approved",
+      },
+      {
+        employee_id: employee("AU-005"),
+        leave_type_id: personal,
+        start_date: "2026-12-30",
+        end_date: "2026-12-30",
+        days: 1,
+        half_day: false,
+        reason: "Sick day (6 h)",
+        status: "approved",
+      },
+    ].map((row) => ({ organization_id: organizationId, ...row })),
+  );
   await linkPendingApprovals(admin, organizationId);
   console.log("Leave, claims and overtime seeded");
 }
@@ -892,6 +973,7 @@ async function main() {
     ...EMPLOYEES.map((employee) => ({
       id: required(ids.get(employee.number), employee.number),
       shifts: employee.shifts,
+      extraShifts: employee.extraShifts,
     })),
   ]);
   await seedRequests(admin, organizationId, ids);

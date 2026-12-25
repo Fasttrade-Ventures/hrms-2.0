@@ -2,6 +2,7 @@
   "id": "MA000002",
   "name": "Clerks—Private Sector Award 2020 [MA000002]",
   "sourceUrl": "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799283.pdf",
+  "clauseSourceUrl": "https://www.fwc.gov.au/documents/modern_awards/pdf/ma000002.pdf",
   "effectiveFrom": "2026-07-01",
   "ordinaryHoursPerWeek": 38,
   "classifications": [
@@ -58,6 +59,8 @@
   ],
   "casualLoadingRate": 0.25,
   "casualLoadingAppliesTo": "ordinary_only",
+  "casualOvertimeIncludesLoading": true,
+  "annualLeaveLoading": 0.175,
   "overtime": [
     {
       "afterHours": 0,
@@ -88,5 +91,5 @@
   ],
   "allowances": [],
   "minimumEngagementHours": 3,
-  "checksum": "752e265e595e37f415ac92d74736c6e03e182f5e7d17897feaa028e82dd1fa32"
+  "checksum": "0864a37eafff089170168d170dd065a473745d61f3eb73a1bf5120a4fc9c0186"
 }

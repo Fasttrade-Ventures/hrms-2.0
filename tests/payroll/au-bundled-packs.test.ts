@@ -54,6 +54,41 @@ describe("bundled Australian packs", () => {
     }
     const clerks = packs[0]!.pack;
     expect(clerks.classifications.find((row) => row.code === "L2Y1")?.hourlyRate).toBe(29.45);
+    expect(packs.map((row) => row.pack.annualLeaveLoading)).toEqual([0.175, 0.175, 0.175]);
+    expect(packs.map((row) => row.pack.casualOvertimeIncludesLoading ?? false)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("matches the ATO Schedule 15 working holiday maker examples", async () => {
+    const paygSchedule = await schedule();
+    const whm = (taxableEarnings: number, prior: number, scale = "working_holiday_maker" as const) =>
+      lookupPaygWithholding({
+        taxableEarnings,
+        frequency: "monthly",
+        taxFreeThreshold: false,
+        studyLoan: false,
+        schedule: paygSchedule,
+        scale,
+        priorPaymentsThisIncomeYear: prior,
+      });
+    expect(whm(680.7, 0)).toBe(102);
+    expect(whm(2825.75, 10_000)).toBe(424);
+    expect(whm(8173.2, 47_000)).toBe(2452);
+    expect(whm(1000.99, 140_000)).toBe(370);
+    expect(whm(1001.99, 200_000)).toBe(450);
+    expect(
+      lookupPaygWithholding({
+        taxableEarnings: 1001.99,
+        frequency: "weekly",
+        taxFreeThreshold: false,
+        studyLoan: true,
+        schedule: paygSchedule,
+        scale: "working_holiday_maker_no_tfn",
+      }),
+    ).toBe(450);
   });
 
   it("matches the ATO 2026-27 Schedule 1 and Schedule 8 worked examples", async () => {

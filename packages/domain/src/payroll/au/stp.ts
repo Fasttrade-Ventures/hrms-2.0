@@ -29,6 +29,8 @@ export type StpPayEvent = {
 };
 
 const PAID_LEAVE_NAMES = new Set(["Annual leave", "Personal leave", "Paid leave"]);
+/** STP paid leave type O: leave taken and the standard annual leave loading. */
+const PAID_LEAVE_CODES = new Set(["annual_leave", "paid_leave", "leave_loading"]);
 
 /** Overtime, allowances, and paid leave from stored earning lines. Ordinary work stays in ordinary time. */
 export function stpEarningBuckets(
@@ -40,6 +42,7 @@ export function stpEarningBuckets(
   for (const line of lines) {
     if (line.code === "overtime") overtime += line.amount;
     else if (line.code === "allowance") allowances += line.amount;
+    else if (PAID_LEAVE_CODES.has(line.code)) paidLeave += line.amount;
     else if (line.code === "ordinary" && PAID_LEAVE_NAMES.has(line.name)) paidLeave += line.amount;
   }
   return { overtime, allowances, paidLeave };

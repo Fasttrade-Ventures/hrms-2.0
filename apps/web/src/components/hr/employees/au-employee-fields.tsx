@@ -26,6 +26,8 @@ export const PAYG_SCALE_OPTIONS = [
   { value: "half_medicare_exemption", label: "Half Medicare levy exemption (scale 6)" },
   { value: "no_tfn_resident", label: "No TFN provided, resident (scale 4)" },
   { value: "no_tfn_foreign_resident", label: "No TFN provided, foreign resident (scale 4)" },
+  { value: "working_holiday_maker", label: "Working holiday maker (Schedule 15)" },
+  { value: "working_holiday_maker_no_tfn", label: "Working holiday maker, no TFN (Schedule 15)" },
 ] as const;
 
 /**

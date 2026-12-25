@@ -36,6 +36,8 @@ export const paygScaleSchema = z.enum([
   "half_medicare_exemption",
   "no_tfn_resident",
   "no_tfn_foreign_resident",
+  "working_holiday_maker",
+  "working_holiday_maker_no_tfn",
 ]);
 
 /**

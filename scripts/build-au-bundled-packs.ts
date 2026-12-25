@@ -4,10 +4,13 @@
  * Usage:
  *   pnpm exec tsx scripts/build-au-bundled-packs.ts
  *
- * PAYG: ATO Schedule 1 (NAT 1004) and Schedule 8 (NAT 3539), payments from 1 July 2026.
+ * PAYG: ATO Schedule 1 (NAT 1004), Schedule 8 (NAT 3539) and Schedule 15 (working holiday
+ * makers), payments from 1 July 2026.
  * Awards: Fair Work Commission Annual Wage Review 2026 wage determinations,
  * first full pay period on or after 1 July 2026. Casual penalty rates are the full-time
  * multiplier plus the casual loading, as in each determination's casual rate tables.
+ * Overtime and annual leave loading: the consolidated award at `clauseSourceUrl` (Clerks cl 21.4
+ * and 32.3, Retail Table 11 and cl 28.3, Hospitality cl 28 and 30.3).
  */
 import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -21,6 +24,9 @@ const SCHEDULE_1_URL =
   "https://www.ato.gov.au/tax-rates-and-codes/payg-withholding-schedule-1-statement-of-formulas-for-calculating-amounts-to-be-withheld/coefficients-to-use-in-formulas-for-withholding-from-weekly-payments";
 const SCHEDULE_8_URL =
   "https://www.ato.gov.au/tax-rates-and-codes/schedule-8-statement-of-formulas-for-calculating-study-and-training-support-loans-components";
+
+const SCHEDULE_15_URL =
+  "https://www.ato.gov.au/tax-rates-and-codes/schedule-15-tax-table-for-working-holiday-makers";
 
 const SCALE_1_NO_TAX_FREE_THRESHOLD: Coefficient[] = [
   { lessThan: 188, a: 0.15, b: 0.15 },
@@ -110,6 +116,16 @@ function buildPaygSchedule() {
         noTaxFreeThreshold: STSL_NO_TAX_FREE_THRESHOLD,
       },
       noTfnRate: { resident: 0.47, foreignResident: 0.45 },
+      workingHolidayMaker: {
+        sourceUrl: SCHEDULE_15_URL,
+        rates: [
+          { priorPaymentsBelow: 45_001, rate: 0.15 },
+          { priorPaymentsBelow: 135_001, rate: 0.3 },
+          { priorPaymentsBelow: 190_001, rate: 0.37 },
+          { priorPaymentsBelow: null, rate: 0.45 },
+        ],
+        noTfnRate: 0.45,
+      },
     },
   };
   return withChecksum(payload);
@@ -128,6 +144,7 @@ const AWARD_PACKS = [
       id: "MA000002",
       name: "Clerks—Private Sector Award 2020 [MA000002]",
       sourceUrl: "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799283.pdf",
+      clauseSourceUrl: "https://www.fwc.gov.au/documents/modern_awards/pdf/ma000002.pdf",
       effectiveFrom: "2026-07-01",
       ordinaryHoursPerWeek: 38,
       classifications: [
@@ -148,6 +165,8 @@ const AWARD_PACKS = [
       ],
       casualLoadingRate: 0.25,
       casualLoadingAppliesTo: "ordinary_only",
+      casualOvertimeIncludesLoading: true,
+      annualLeaveLoading: 0.175,
       overtime: [
         { afterHours: 0, multiplier: 1.5 },
         { afterHours: 2, multiplier: 2 },
@@ -164,6 +183,7 @@ const AWARD_PACKS = [
       id: "MA000004",
       name: "General Retail Industry Award 2020 [MA000004]",
       sourceUrl: "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799285.pdf",
+      clauseSourceUrl: "https://www.fwc.gov.au/documents/modern_awards/pdf/ma000004.pdf",
       effectiveFrom: "2026-07-01",
       ordinaryHoursPerWeek: 38,
       classifications: [
@@ -178,6 +198,8 @@ const AWARD_PACKS = [
       ],
       casualLoadingRate: 0.25,
       casualLoadingAppliesTo: "ordinary_only",
+      casualOvertimeIncludesLoading: true,
+      annualLeaveLoading: 0.175,
       overtime: [
         { afterHours: 0, multiplier: 1.5 },
         { afterHours: 3, multiplier: 2 },
@@ -197,6 +219,7 @@ const AWARD_PACKS = [
       id: "MA000009",
       name: "Hospitality Industry (General) Award 2020 [MA000009]",
       sourceUrl: "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799290.pdf",
+      clauseSourceUrl: "https://www.fwc.gov.au/documents/awards/word/ma000009.docx",
       effectiveFrom: "2026-07-01",
       ordinaryHoursPerWeek: 38,
       classifications: [
@@ -210,6 +233,7 @@ const AWARD_PACKS = [
       ],
       casualLoadingRate: 0.25,
       casualLoadingAppliesTo: "ordinary_only",
+      annualLeaveLoading: 0.175,
       overtime: [
         { afterHours: 0, multiplier: 1.5 },
         { afterHours: 2, multiplier: 2 },

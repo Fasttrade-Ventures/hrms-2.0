@@ -25,6 +25,8 @@ export const PAYG_SCALES = [
   "half_medicare_exemption",
   "no_tfn_resident",
   "no_tfn_foreign_resident",
+  "working_holiday_maker",
+  "working_holiday_maker_no_tfn",
 ] as const;
 
 /** `standard` means scale 1 or 2, picked by the tax-free threshold claim. */
@@ -42,6 +44,15 @@ export type PaygFormulas = {
     noTaxFreeThreshold: PaygCoefficient[];
   };
   noTfnRate: { resident: number; foreignResident: number };
+  /** Schedule 15. The rate is picked by payments made earlier in the income year. */
+  workingHolidayMaker?: WorkingHolidayMakerRates;
+};
+
+export type WorkingHolidayMakerRates = {
+  sourceUrl: string;
+  /** Applies while earlier payments this income year are below `priorPaymentsBelow`. */
+  rates: Array<{ priorPaymentsBelow: number | null; rate: number }>;
+  noTfnRate: number;
 };
 
 export type PaygSchedule = {
@@ -126,6 +137,29 @@ function rate(value: unknown): number {
   return value;
 }
 
+function workingHolidayMaker(value: unknown): WorkingHolidayMakerRates {
+  if (!isRecord(value) || !Array.isArray(value.rates) || value.rates.length === 0) {
+    throw new Error("PAYG schedule has invalid working holiday maker rates.");
+  }
+  const sourceUrl = requiredText(
+    value.sourceUrl,
+    "PAYG schedule has invalid working holiday maker rates.",
+  );
+  const rates = value.rates.map((row) => {
+    if (
+      !isRecord(row) ||
+      !(row.priorPaymentsBelow === null || typeof row.priorPaymentsBelow === "number")
+    ) {
+      throw new Error("PAYG schedule has invalid working holiday maker rates.");
+    }
+    return { priorPaymentsBelow: row.priorPaymentsBelow, rate: rate(row.rate) };
+  });
+  if (rates[rates.length - 1]?.priorPaymentsBelow !== null) {
+    throw new Error("PAYG schedule has invalid working holiday maker rates.");
+  }
+  return { sourceUrl, rates, noTfnRate: rate(value.noTfnRate) };
+}
+
 function formulas(value: unknown): PaygFormulas {
   if (!isRecord(value) || !isRecord(value.scales) || !isRecord(value.studyLoan)) {
     throw new Error("PAYG schedule has invalid coefficients.");
@@ -143,6 +177,9 @@ function formulas(value: unknown): PaygFormulas {
       noTaxFreeThreshold: coefficients(value.studyLoan.noTaxFreeThreshold),
     },
     noTfnRate: { resident: rate(noTfn.resident), foreignResident: rate(noTfn.foreignResident) },
+    ...(value.workingHolidayMaker === undefined
+      ? {}
+      : { workingHolidayMaker: workingHolidayMaker(value.workingHolidayMaker) }),
   };
 }
 
@@ -230,10 +267,39 @@ export function formulaWithholding(
 function formulaScale(scale: PaygScale, taxFreeThreshold: boolean): PaygFormulaScale {
   if (scale === "standard")
     return taxFreeThreshold ? "tax_free_threshold" : "no_tax_free_threshold";
-  if (scale === "no_tfn_resident" || scale === "no_tfn_foreign_resident") {
-    throw new Error("No-TFN withholding is a flat rate.");
+  if (
+    scale === "no_tfn_resident" ||
+    scale === "no_tfn_foreign_resident" ||
+    scale === "working_holiday_maker" ||
+    scale === "working_holiday_maker_no_tfn"
+  ) {
+    throw new Error("This scale is a flat rate.");
   }
   return scale;
+}
+
+/**
+ * Schedule 15: y = a·x on whole-dollar earnings, rounded to the nearest dollar. Cents are
+ * dropped instead at the top rate and when no TFN was given.
+ */
+export function workingHolidayMakerWithholding(input: {
+  taxableEarnings: number;
+  priorPaymentsThisIncomeYear: number;
+  tfnProvided: boolean;
+  rates: WorkingHolidayMakerRates;
+}): number {
+  const earnings = Math.floor(Math.max(0, input.taxableEarnings));
+  const top = input.rates.rates[input.rates.rates.length - 1]?.rate ?? input.rates.noTfnRate;
+  const rate = input.tfnProvided
+    ? (input.rates.rates.find(
+        (row) =>
+          row.priorPaymentsBelow === null ||
+          input.priorPaymentsThisIncomeYear < row.priorPaymentsBelow,
+      )?.rate ?? top)
+    : input.rates.noTfnRate;
+  const cents = Math.round(earnings * rate * 100);
+  if (!input.tfnProvided || rate >= top) return Math.floor(cents / 100);
+  return Math.floor((cents + 50) / 100);
 }
 
 export function lookupPaygWithholding(input: {
@@ -243,9 +309,25 @@ export function lookupPaygWithholding(input: {
   studyLoan: boolean;
   schedule: PaygSchedule;
   scale?: PaygScale;
+  /** Gross already paid this income year (1 July to 30 June); Schedule 15 needs it. */
+  priorPaymentsThisIncomeYear?: number;
 }): number {
   const scale = input.scale ?? "standard";
   const formulas = input.schedule.formulas;
+  if (scale === "working_holiday_maker" || scale === "working_holiday_maker_no_tfn") {
+    const rates = formulas?.workingHolidayMaker;
+    if (!rates) {
+      throw new Error(
+        "This PAYG schedule has no working holiday maker rates. Load a schedule with Schedule 15.",
+      );
+    }
+    return workingHolidayMakerWithholding({
+      taxableEarnings: input.taxableEarnings,
+      priorPaymentsThisIncomeYear: input.priorPaymentsThisIncomeYear ?? 0,
+      tfnProvided: scale === "working_holiday_maker",
+      rates,
+    });
+  }
   if (formulas) {
     if (scale === "no_tfn_resident" || scale === "no_tfn_foreign_resident") {
       const rate =

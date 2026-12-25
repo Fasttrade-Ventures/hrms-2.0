@@ -6,7 +6,17 @@ import {
   payrunLinesFromAward,
   replaceBasicWithAward,
 } from "@/lib/payroll/au/award-pay";
-import { loadAustralianStatutory } from "@/lib/payroll/au/statutory";
+import {
+  adjustmentLines,
+  adjustmentResult,
+  isAdjustmentNeeded,
+  loadAuPaidForPeriod,
+} from "@/lib/payroll/au/adjustment";
+import {
+  isWorkingHolidayMakerScale,
+  loadAustralianStatutory,
+  loadPriorPaymentsThisIncomeYear,
+} from "@/lib/payroll/au/statutory";
 import type { CreatePayrunInput } from "@hrms/validation";
 
 import { requireRoleOrPermission } from "@/lib/auth/session";
@@ -196,6 +206,34 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
 
   const ytdMap = new Map((ytdRows ?? []).map((row) => [row.employee_id, row]));
 
+  const australianAdjustment = country === "AU" && input.payrunType === "adjustment";
+  const paidForPeriod = australianAdjustment
+    ? await loadAuPaidForPeriod(
+        supabase,
+        organizationId,
+        input.earningPeriodStart,
+        input.earningPeriodEnd,
+        payrun.id,
+      )
+    : new Map();
+  const priorPayments =
+    country === "AU"
+      ? await loadPriorPaymentsThisIncomeYear(
+          supabase,
+          organizationId,
+          (employees ?? [])
+            .filter((employee) => {
+              const profile = Array.isArray(employee.employee_profiles)
+                ? employee.employee_profiles[0]
+                : employee.employee_profiles;
+              return isWorkingHolidayMakerScale(profile?.payg_scale);
+            })
+            .map((employee) => employee.id),
+          input.earningPeriodStart,
+          input.payDate,
+        )
+      : new Map<string, number>();
+
   for (const employee of employees ?? []) {
     const profile = Array.isArray(employee.employee_profiles)
       ? employee.employee_profiles[0]
@@ -236,7 +274,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
       ytd,
       country,
     });
-    const result = computeEmployeePayrun({
+    const fullResult = computeEmployeePayrun({
       ...computeInput,
       statutoryRules,
       ...(australianStatutory
@@ -248,10 +286,15 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
               paygScale: paygScaleOrStandard(profile?.payg_scale),
               paygSchedule: australianStatutory.paygSchedule,
               superRate: australianStatutory.superRate,
+              priorPaymentsThisIncomeYear: priorPayments.get(employee.id),
             },
           }
         : {}),
     });
+    const paid = paidForPeriod.get(employee.id);
+    const result = australianAdjustment ? adjustmentResult(fullResult, paid) : fullResult;
+    const itemLines = australianAdjustment ? adjustmentLines(lines, paid) : lines;
+    if (australianAdjustment && !isAdjustmentNeeded(result, itemLines)) continue;
 
     const { data: payrunItem, error: itemError } = await supabase
       .from("payroll_payrun_items")
@@ -272,7 +315,7 @@ export async function generateDraftPayrun(input: CreatePayrunInput): Promise<str
       payrunItem.id,
       organizationId,
       componentIdByCode,
-      lines,
+      itemLines,
       result,
     );
 

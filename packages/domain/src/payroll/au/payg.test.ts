@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { loadPaygSchedule, lookupPaygWithholding, requirePaygSchedule, type PaygSchedule } from "./payg";
+import {
+  loadPaygSchedule,
+  lookupPaygWithholding,
+  requirePaygSchedule,
+  workingHolidayMakerWithholding,
+  type PaygSchedule,
+} from "./payg";
 
 const schedule: PaygSchedule = {
   sourceUrl: "https://example.test/payg-fixture",
@@ -23,6 +29,36 @@ const schedule: PaygSchedule = {
   studyLoanBiweeklyExtra: [{ upTo: 4000, withholding: 20 }],
   studyLoanMonthlyExtra: [{ upTo: 8000, withholding: 40 }],
 };
+
+const formulaSchedule = loadPaygSchedule({
+  sourceUrl: "https://example.test/coefficients",
+  effectiveFrom: "2026-07-01",
+  effectiveTo: "2027-06-30",
+  checksum: "formulas",
+  formulas: {
+    scales: {
+      no_tax_free_threshold: [
+        { lessThan: 371, a: 0.2084, b: 11.0185 },
+        { lessThan: null, a: 0.32, b: 71.6508 },
+      ],
+      tax_free_threshold: [
+        { lessThan: 2596, a: 0.32, b: 181.7319 },
+        { lessThan: null, a: 0.47, b: 655.7704 },
+      ],
+      foreign_resident: [{ lessThan: null, a: 0.3, b: 0.3 }],
+      full_medicare_exemption: [{ lessThan: null, a: 0.3, b: 181.7308 }],
+      half_medicare_exemption: [{ lessThan: null, a: 0.31, b: 181.7308 }],
+    },
+    studyLoan: {
+      taxFreeThreshold: [
+        { lessThan: 1337, a: 0, b: 0 },
+        { lessThan: null, a: 0.15, b: 200.5615 },
+      ],
+      noTaxFreeThreshold: [{ lessThan: null, a: 0, b: 0 }],
+    },
+    noTfnRate: { resident: 0.47, foreignResident: 0.45 },
+  },
+});
 
 describe("PAYG lookup", () => {
   it("withholds the band for the threshold and adds the study-loan extra", () => {
@@ -68,35 +104,6 @@ describe("PAYG lookup", () => {
   });
 
   it("calculates every scale from ATO coefficients with no earnings cap", () => {
-    const formulaSchedule = loadPaygSchedule({
-      sourceUrl: "https://example.test/coefficients",
-      effectiveFrom: "2026-07-01",
-      effectiveTo: "2027-06-30",
-      checksum: "formulas",
-      formulas: {
-        scales: {
-          no_tax_free_threshold: [
-            { lessThan: 371, a: 0.2084, b: 11.0185 },
-            { lessThan: null, a: 0.32, b: 71.6508 },
-          ],
-          tax_free_threshold: [
-            { lessThan: 2596, a: 0.32, b: 181.7319 },
-            { lessThan: null, a: 0.47, b: 655.7704 },
-          ],
-          foreign_resident: [{ lessThan: null, a: 0.3, b: 0.3 }],
-          full_medicare_exemption: [{ lessThan: null, a: 0.3, b: 181.7308 }],
-          half_medicare_exemption: [{ lessThan: null, a: 0.31, b: 181.7308 }],
-        },
-        studyLoan: {
-          taxFreeThreshold: [
-            { lessThan: 1337, a: 0, b: 0 },
-            { lessThan: null, a: 0.15, b: 200.5615 },
-          ],
-          noTaxFreeThreshold: [{ lessThan: null, a: 0, b: 0 }],
-        },
-        noTfnRate: { resident: 0.47, foreignResident: 0.45 },
-      },
-    });
     const withhold = (
       taxableEarnings: number,
       frequency: "weekly" | "biweekly" | "monthly",
@@ -129,6 +136,43 @@ describe("PAYG lookup", () => {
         scale: "foreign_resident",
       }),
     ).toThrow("This PAYG schedule only covers scales 1 and 2.");
+  });
+
+  it("asks for Schedule 15 rates before withholding for a working holiday maker", () => {
+    expect(() =>
+      lookupPaygWithholding({
+        taxableEarnings: 1000,
+        frequency: "weekly",
+        taxFreeThreshold: false,
+        studyLoan: false,
+        schedule: formulaSchedule,
+        scale: "working_holiday_maker",
+      }),
+    ).toThrow("This PAYG schedule has no working holiday maker rates.");
+  });
+
+  it("uses the rate for payments made before this pay and rounds to the dollar", () => {
+    const rates = {
+      sourceUrl: "https://example.test/schedule-15",
+      rates: [
+        { priorPaymentsBelow: 45_001, rate: 0.15 },
+        { priorPaymentsBelow: null, rate: 0.45 },
+      ],
+      noTfnRate: 0.45,
+    };
+    expect(workingHolidayMakerWithholding({
+      taxableEarnings: 1003.99, priorPaymentsThisIncomeYear: 45_000, tfnProvided: true, rates,
+    })).toBe(150);
+    expect(workingHolidayMakerWithholding({
+      taxableEarnings: 1003.99, priorPaymentsThisIncomeYear: 45_001, tfnProvided: true, rates,
+    })).toBe(451);
+    expect(workingHolidayMakerWithholding({
+      taxableEarnings: 1003.99, priorPaymentsThisIncomeYear: 0, tfnProvided: false, rates,
+    })).toBe(451);
+    expect(() => loadPaygSchedule({
+      ...formulaSchedule,
+      formulas: { ...formulaSchedule.formulas, workingHolidayMaker: { ...rates, rates: [] } },
+    })).toThrow("PAYG schedule has invalid working holiday maker rates.");
   });
 
   it("rejects a schedule file with no source", () => {

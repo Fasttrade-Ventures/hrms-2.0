@@ -240,7 +240,29 @@
     "noTfnRate": {
       "resident": 0.47,
       "foreignResident": 0.45
+    },
+    "workingHolidayMaker": {
+      "sourceUrl": "https://www.ato.gov.au/tax-rates-and-codes/schedule-15-tax-table-for-working-holiday-makers",
+      "rates": [
+        {
+          "priorPaymentsBelow": 45001,
+          "rate": 0.15
+        },
+        {
+          "priorPaymentsBelow": 135001,
+          "rate": 0.3
+        },
+        {
+          "priorPaymentsBelow": 190001,
+          "rate": 0.37
+        },
+        {
+          "priorPaymentsBelow": null,
+          "rate": 0.45
+        }
+      ],
+      "noTfnRate": 0.45
     }
   },
-  "checksum": "a83560b0ee74c5f5a508185cb467efcb6245ceae2d187e603574dfcbc4f042df"
+  "checksum": "6bbd003c5ef3a34a94693c66381b5a4ffa59846ede3e364c4e666c7217c2e675"
 }

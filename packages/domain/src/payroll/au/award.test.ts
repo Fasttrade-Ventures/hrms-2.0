@@ -186,7 +186,8 @@ describe("interpretAward", () => {
       paidLeaveHours: [{ hours: 7.6 }],
       allowanceCodes: ["meal"],
     });
-    expect(lines.find((row) => row.code === "ordinary")).toMatchObject({
+    expect(lines.find((row) => row.code === "paid_leave")).toMatchObject({
+      name: "Paid leave",
       hours: 7.6,
       amount: 228,
       ordinaryTime: true,
@@ -405,5 +406,103 @@ describe("clockIntervalToAwardSlices", () => {
     ).toEqual([
       { date: "2026-12-24", startMinutes: 9 * 60, endMinutes: 17 * 60, isPublicHoliday: false },
     ]);
+  });
+});
+
+describe("award pack extensions", () => {
+  const retailLike: AwardPack = {
+    ...fixturePack,
+    casualOvertimeIncludesLoading: true,
+    annualLeaveLoading: 0.175,
+    overtime: [
+      { afterHours: 0, multiplier: 1.5 },
+      { afterHours: 3, multiplier: 2 },
+    ],
+  };
+
+  it("pays annual leave with a 17.5% loading that counts as ordinary time", () => {
+    const lines = interpretAward({
+      pack: retailLike,
+      classificationCode: "L1",
+      employmentBasis: "full_time",
+      slices: [],
+      paidLeaveHours: [
+        { hours: 7.6, kind: "annual_leave" },
+        { hours: 7.6, kind: "leave" },
+      ],
+      allowanceCodes: [],
+    });
+    expect(lines.find((row) => row.code === "annual_leave")).toMatchObject({
+      hours: 7.6,
+      rate: 30,
+      amount: 228,
+    });
+    expect(lines.find((row) => row.code === "leave_loading")).toMatchObject({
+      name: "Annual leave loading",
+      hours: 7.6,
+      rate: 5.25,
+      amount: 39.9,
+      ordinaryTime: true,
+      taxable: true,
+    });
+    expect(lines.find((row) => row.code === "paid_leave")).toMatchObject({ amount: 228 });
+  });
+
+  it("pays no leave loading when the pack has none", () => {
+    const lines = interpretAward({
+      pack: fixturePack,
+      classificationCode: "L1",
+      employmentBasis: "full_time",
+      slices: [],
+      paidLeaveHours: [{ hours: 7.6, kind: "annual_leave" }],
+      allowanceCodes: [],
+    });
+    expect(lines.some((row) => row.code === "leave_loading")).toBe(false);
+  });
+
+  it("adds the casual loading to each overtime tier when the pack says so", () => {
+    const lines = interpretAward({
+      pack: retailLike,
+      classificationCode: "L1",
+      employmentBasis: "casual",
+      slices: [
+        { date: "2026-12-07", startMinutes: 6 * 60, endMinutes: 20 * 60, isPublicHoliday: false },
+        { date: "2026-12-08", startMinutes: 6 * 60, endMinutes: 20 * 60, isPublicHoliday: false },
+        { date: "2026-12-09", startMinutes: 6 * 60, endMinutes: 20 * 60, isPublicHoliday: false },
+      ],
+      paidLeaveHours: [],
+      allowanceCodes: [],
+    });
+    const overtime = lines.filter((row) => row.code === "overtime");
+    expect(overtime.map((row) => row.name)).toEqual(["Overtime (175%)", "Overtime (225%)"]);
+    expect(overtime.map((row) => row.rate)).toEqual([52.5, 67.5]);
+  });
+
+  it("keeps casual overtime at the full-time rate without the flag", () => {
+    const lines = interpretAward({
+      pack: { ...retailLike, casualOvertimeIncludesLoading: undefined },
+      classificationCode: "L1",
+      employmentBasis: "casual",
+      slices: [
+        { date: "2026-12-07", startMinutes: 6 * 60, endMinutes: 20 * 60, isPublicHoliday: false },
+        { date: "2026-12-08", startMinutes: 6 * 60, endMinutes: 20 * 60, isPublicHoliday: false },
+        { date: "2026-12-09", startMinutes: 6 * 60, endMinutes: 20 * 60, isPublicHoliday: false },
+      ],
+      paidLeaveHours: [],
+      allowanceCodes: [],
+    });
+    expect(lines.filter((row) => row.code === "overtime").map((row) => row.rate)).toEqual([45, 60]);
+  });
+
+  it("loads the new fields and rejects invalid ones", () => {
+    const { checksum: _checksum, ...raw } = retailLike;
+    expect(loadAwardPack({ ...raw, checksum: "x" })).toMatchObject({
+      casualOvertimeIncludesLoading: true,
+      annualLeaveLoading: 0.175,
+    });
+    expect(() => loadAwardPack({ ...raw, checksum: "x", annualLeaveLoading: 1.5 })).toThrow();
+    expect(() =>
+      loadAwardPack({ ...raw, checksum: "x", casualOvertimeIncludesLoading: "yes" }),
+    ).toThrow();
   });
 });

@@ -54,4 +54,13 @@ describe("STP earning buckets", () => {
       { code: "allowance", name: "Meal", amount: 15 },
     ])).toEqual({ overtime: 90, allowances: 15, paidLeave: 250 });
   });
+
+  it("reports leave components and the annual leave loading as paid leave", () => {
+    expect(stpEarningBuckets([
+      { code: "ordinary", name: "Ordinary", amount: 1000 },
+      { code: "annual_leave", name: "Annual leave", amount: 228 },
+      { code: "leave_loading", name: "Annual leave loading", amount: 39.9 },
+      { code: "paid_leave", name: "Paid leave", amount: 114 },
+    ])).toEqual({ overtime: 0, allowances: 0, paidLeave: 381.9 });
+  });
 });

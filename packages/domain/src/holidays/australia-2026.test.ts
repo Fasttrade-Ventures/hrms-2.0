@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   AUSTRALIAN_STATES,
   australianHolidays2026,
+  australianPartDayHolidays,
   australianPartDayHolidays2026,
   holidayRowsToInsert,
   normalizeAustralianState,
@@ -192,5 +193,13 @@ describe("australianPartDayHolidays2026", () => {
     expect(australianPartDayHolidays2026("SA").map((row) => row.fromMinutes)).toEqual([1140, 1140]);
     expect(australianPartDayHolidays2026("NT")).toHaveLength(2);
     expect(australianPartDayHolidays2026("NSW")).toEqual([]);
+  });
+
+  it("repeats the same evenings in later years", () => {
+    expect(australianPartDayHolidays("SA", 2027).map((row) => row.holidayDate)).toEqual([
+      "2027-12-24",
+      "2027-12-31",
+    ]);
+    expect(australianPartDayHolidays("NSW", 2027)).toEqual([]);
   });
 });

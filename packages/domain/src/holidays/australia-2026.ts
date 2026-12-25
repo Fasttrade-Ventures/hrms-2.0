@@ -168,6 +168,20 @@ export function australianPartDayHolidays2026(state: AustralianState): Australia
 }
 
 /**
+ * The same evenings in another year. State holiday Acts fix them to 24 and 31 December every
+ * year rather than gazetting them, so only the year changes.
+ */
+export function australianPartDayHolidays(
+  state: AustralianState,
+  year: number,
+): AustralianPartDayHoliday[] {
+  return australianPartDayHolidays2026(state).map((row) => ({
+    ...row,
+    holidayDate: `${year}${row.holidayDate.slice(4)}`,
+  }));
+}
+
+/**
  * Returns the incoming rows that are not already stored, so loading twice adds nothing.
  * A row is a duplicate when the branch, date and name match. The `holidays` table also has
  * a unique index on branch and date, so a date the branch already has under another name

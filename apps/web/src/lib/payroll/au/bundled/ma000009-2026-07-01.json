@@ -2,6 +2,7 @@
   "id": "MA000009",
   "name": "Hospitality Industry (General) Award 2020 [MA000009]",
   "sourceUrl": "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799290.pdf",
+  "clauseSourceUrl": "https://www.fwc.gov.au/documents/awards/word/ma000009.docx",
   "effectiveFrom": "2026-07-01",
   "ordinaryHoursPerWeek": 38,
   "classifications": [
@@ -43,6 +44,7 @@
   ],
   "casualLoadingRate": 0.25,
   "casualLoadingAppliesTo": "ordinary_only",
+  "annualLeaveLoading": 0.175,
   "overtime": [
     {
       "afterHours": 0,
@@ -86,5 +88,5 @@
   ],
   "allowances": [],
   "minimumEngagementHours": 2,
-  "checksum": "c24be11b45e85ffe5b6d26c4ef69dfd0a24d032ffcbc3da62b299b5a4668663c"
+  "checksum": "adbaaf642b0e63c09e8b638d2af6f905a7962377da253c46250bc45946a4b61c"
 }

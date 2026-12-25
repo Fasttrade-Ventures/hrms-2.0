@@ -9,6 +9,9 @@ export type AwardEarningCode =
   | "saturday_penalty"
   | "sunday_penalty"
   | "public_holiday_penalty"
+  | "annual_leave"
+  | "paid_leave"
+  | "leave_loading"
   | "allowance";
 
 export type AwardEarningLine = {
@@ -52,6 +55,10 @@ export type AwardPack = {
   classifications: Array<{ code: string; name: string; hourlyRate: number }>;
   casualLoadingRate: number;
   casualLoadingAppliesTo: "ordinary_only";
+  /** Casual overtime is the full-time overtime rate plus the casual loading. */
+  casualOvertimeIncludesLoading?: boolean;
+  /** Extra share of the base rate paid on annual leave hours, e.g. 0.175. */
+  annualLeaveLoading?: number;
   /** Daily overtime tiers: each applies from `afterHours` of overtime that day. */
   overtime: Array<{ afterHours: number; multiplier: number }>;
   overtimeOnDay?: AwardDayOvertime;
@@ -79,7 +86,7 @@ export type InterpretAwardInput = {
   employmentBasis: "full_time" | "part_time" | "casual";
   slices: AwardWorkSlice[];
   /** Leave is paid on its own ordinary line; unworked public holidays join ordinary hours. */
-  paidLeaveHours: Array<{ hours: number; kind?: "leave" | "public_holiday" }>;
+  paidLeaveHours: Array<{ hours: number; kind?: "leave" | "annual_leave" | "public_holiday" }>;
   allowanceCodes: string[];
 };
 
@@ -187,6 +194,18 @@ export function loadAwardPack(raw: unknown): AwardPack {
     }
   }
 
+  if (
+    raw.casualOvertimeIncludesLoading !== undefined &&
+    typeof raw.casualOvertimeIncludesLoading !== "boolean"
+  ) {
+    invalidRate();
+  }
+  let annualLeaveLoading: number | undefined;
+  if (raw.annualLeaveLoading !== undefined) {
+    annualLeaveLoading = nonNegativeNumber(raw.annualLeaveLoading);
+    if (annualLeaveLoading >= 1) invalidRate();
+  }
+
   const minimum = raw.minimumEngagementHours;
   if (
     minimum !== null &&
@@ -205,6 +224,8 @@ export function loadAwardPack(raw: unknown): AwardPack {
     classifications,
     casualLoadingRate: nonNegativeNumber(raw.casualLoadingRate),
     casualLoadingAppliesTo: "ordinary_only",
+    ...(raw.casualOvertimeIncludesLoading === true ? { casualOvertimeIncludesLoading: true } : {}),
+    ...(annualLeaveLoading !== undefined ? { annualLeaveLoading } : {}),
     overtime,
     ...(overtimeOnDay ? { overtimeOnDay } : {}),
     penalties,
@@ -226,6 +247,9 @@ const LINE_NAMES: Record<Exclude<AwardEarningCode, "allowance">, string> = {
   saturday_penalty: "Saturday penalty",
   sunday_penalty: "Sunday penalty",
   public_holiday_penalty: "Public holiday penalty",
+  annual_leave: "Annual leave",
+  paid_leave: "Paid leave",
+  leave_loading: "Annual leave loading",
 };
 
 function utcDateParts(isoDate: string): { year: number; month: number; day: number } {
@@ -391,8 +415,10 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
   }
 
   let leaveHours = 0;
+  let annualLeaveHours = 0;
   for (const leave of input.paidLeaveHours) {
     if (leave.kind === "public_holiday") add("ordinary", leave.hours);
+    else if (leave.kind === "annual_leave") annualLeaveHours += leave.hours;
     else leaveHours += leave.hours;
   }
 
@@ -423,15 +449,21 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
   };
 
   push("ordinary", buckets.get("ordinary") ?? 0, base);
-  push("ordinary", leaveHours, base, "Paid leave");
+  push("annual_leave", annualLeaveHours, base);
+  push("paid_leave", leaveHours, base);
+  if (input.pack.annualLeaveLoading) {
+    push("leave_loading", annualLeaveHours, base * input.pack.annualLeaveLoading);
+  }
+  const overtimeLoading =
+    casual && input.pack.casualOvertimeIncludesLoading ? input.pack.casualLoadingRate : 0;
   const overtimeRates = [...overtimeByMultiplier.keys()].sort((a, b) => a - b);
   for (const multiplier of overtimeRates) {
     push(
       "overtime",
       overtimeByMultiplier.get(multiplier) ?? 0,
-      base * multiplier,
+      base * (multiplier + overtimeLoading),
       overtimeRates.length > 1
-        ? `${LINE_NAMES.overtime} (${Math.round(multiplier * 100)}%)`
+        ? `${LINE_NAMES.overtime} (${Math.round((multiplier + overtimeLoading) * 100)}%)`
         : undefined,
     );
   }

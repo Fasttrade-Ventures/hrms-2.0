@@ -81,6 +81,8 @@ export type AuPayInput = {
   paygScale?: PaygScale;
   paygSchedule: PaygSchedule;
   superRate: number;
+  /** Gross paid earlier this income year; only Schedule 15 uses it. */
+  priorPaymentsThisIncomeYear?: number;
 };
 
 export type EmployeePayrunResult = {
@@ -173,6 +175,7 @@ function australianTotals(input: EmployeePayrunInput): {
     studyLoan: au.studyLoan,
     scale: au.paygScale,
     schedule,
+    priorPaymentsThisIncomeYear: au.priorPaymentsThisIncomeYear,
   });
   const superRate = requireSuperRate(
     [{ effectiveFrom: au.payDate, effectiveTo: au.payDate, rate: au.superRate }],

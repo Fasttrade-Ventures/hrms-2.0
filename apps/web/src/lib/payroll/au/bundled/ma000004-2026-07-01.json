@@ -2,6 +2,7 @@
   "id": "MA000004",
   "name": "General Retail Industry Award 2020 [MA000004]",
   "sourceUrl": "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799285.pdf",
+  "clauseSourceUrl": "https://www.fwc.gov.au/documents/modern_awards/pdf/ma000004.pdf",
   "effectiveFrom": "2026-07-01",
   "ordinaryHoursPerWeek": 38,
   "classifications": [
@@ -48,6 +49,8 @@
   ],
   "casualLoadingRate": 0.25,
   "casualLoadingAppliesTo": "ordinary_only",
+  "casualOvertimeIncludesLoading": true,
+  "annualLeaveLoading": 0.175,
   "overtime": [
     {
       "afterHours": 0,
@@ -84,5 +87,5 @@
   ],
   "allowances": [],
   "minimumEngagementHours": 3,
-  "checksum": "9416a8e0238ba25632a1871fc19174c6da4612b3314ee50e118cbe1cb47a06bc"
+  "checksum": "035829f0ae46e44c9851397e4dd73cff7fc57b561f4bcb8e71db522abcee3be5"
 }

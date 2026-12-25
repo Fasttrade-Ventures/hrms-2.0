@@ -63,6 +63,53 @@ export async function loadAustralianStatutory(
   };
 }
 
+/** 1 July on or before the date: the start of the Australian income year. */
+export function incomeYearStart(isoDate: string): string {
+  const year = Number(isoDate.slice(0, 4));
+  const month = Number(isoDate.slice(5, 7));
+  return `${month >= 7 ? year : year - 1}-07-01`;
+}
+
+/**
+ * Gross paid this income year for earning periods before `periodStart`, from approved and
+ * locked runs. Schedule 15 picks the working holiday maker rate from this total.
+ */
+export async function loadPriorPaymentsThisIncomeYear(
+  supabase: ServerClient,
+  organizationId: string,
+  employeeIds: string[],
+  periodStart: string,
+  payDate: string,
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  if (employeeIds.length === 0) return result;
+  const { data: payruns, error: payrunError } = await supabase
+    .from("payroll_payruns")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .in("status", ["approved", "locked"])
+    .gte("pay_date", incomeYearStart(payDate))
+    .lt("earning_period_end", periodStart);
+  if (payrunError) throw new Error(payrunError.message);
+  const payrunIds = (payruns ?? []).map((row) => row.id as string);
+  if (payrunIds.length === 0) return result;
+  const { data: items, error: itemError } = await supabase
+    .from("payroll_payrun_items")
+    .select("employee_id, gross_pay")
+    .eq("organization_id", organizationId)
+    .in("payrun_id", payrunIds)
+    .in("employee_id", employeeIds);
+  if (itemError) throw new Error(itemError.message);
+  for (const item of items ?? []) {
+    result.set(item.employee_id, (result.get(item.employee_id) ?? 0) + Number(item.gross_pay ?? 0));
+  }
+  return result;
+}
+
+export function isWorkingHolidayMakerScale(scale: string | null | undefined): boolean {
+  return scale === "working_holiday_maker" || scale === "working_holiday_maker_no_tfn";
+}
+
 export async function australianPayInput(
   supabase: ServerClient,
   country: "MY" | "AU",
@@ -72,6 +119,7 @@ export async function australianPayInput(
     study_loan?: boolean | null;
     payg_scale?: string | null;
   } | null,
+  priorPaymentsThisIncomeYear?: number,
 ): Promise<AuPayInput | undefined> {
   if (country !== "AU") return undefined;
   const loaded = await loadAustralianStatutory(supabase, payDate);
@@ -82,5 +130,6 @@ export async function australianPayInput(
     paygScale: paygScaleOrStandard(profile?.payg_scale),
     paygSchedule: loaded.paygSchedule,
     superRate: loaded.superRate,
+    priorPaymentsThisIncomeYear,
   };
 }

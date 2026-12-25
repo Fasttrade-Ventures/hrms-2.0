@@ -1,7 +1,21 @@
-import { computeEmployeePayrun, money, type PayrunLine } from "@hrms/domain";
+import {
+  computeEmployeePayrun,
+  money,
+  type EmployeePayrunResult,
+  type PayrunLine,
+} from "@hrms/domain";
 
+import {
+  adjustmentResult,
+  fullLinesFromAdjustment,
+  loadAuPaidForPeriod,
+} from "@/lib/payroll/au/adjustment";
 import { markRecomputedAuLines } from "@/lib/payroll/au/award-pay";
-import { australianPayInput } from "@/lib/payroll/au/statutory";
+import {
+  australianPayInput,
+  isWorkingHolidayMakerScale,
+  loadPriorPaymentsThisIncomeYear,
+} from "@/lib/payroll/au/statutory";
 
 import { requireRoleOrPermission } from "@/lib/auth/session";
 import {
@@ -29,6 +43,67 @@ const STATUTORY_CODES = new Set([
   "ER_LINDUNG",
 ]);
 
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Recomputes a draft item from its stored lines. An Australian adjustment item stores only the
+ * difference, so what was already paid is added back before PAYG and super are worked out.
+ */
+async function recomputeItem(input: {
+  supabase: ServerClient;
+  organizationId: string;
+  country: "MY" | "AU";
+  payrunId: string;
+  employeeId: string;
+  payrun: {
+    payrun_type?: string | null;
+    earning_period_start: string;
+    earning_period_end: string;
+    pay_date: string;
+  };
+  profile: Parameters<typeof australianPayInput>[3];
+  lines: PayrunLine[];
+  buildInput: (lines: PayrunLine[]) => ReturnType<typeof buildEmployeePayrunComputeInput>;
+}): Promise<EmployeePayrunResult> {
+  if (input.country !== "AU") return computeEmployeePayrun(input.buildInput(input.lines));
+  const adjustment = input.payrun.payrun_type === "adjustment";
+  const paid = adjustment
+    ? (
+        await loadAuPaidForPeriod(
+          input.supabase,
+          input.organizationId,
+          input.payrun.earning_period_start,
+          input.payrun.earning_period_end,
+          input.payrunId,
+        )
+      ).get(input.employeeId)
+    : undefined;
+  const prior = isWorkingHolidayMakerScale(input.profile?.payg_scale)
+    ? (
+        await loadPriorPaymentsThisIncomeYear(
+          input.supabase,
+          input.organizationId,
+          [input.employeeId],
+          input.payrun.earning_period_start,
+          input.payrun.pay_date,
+        )
+      ).get(input.employeeId)
+    : undefined;
+  const au = await australianPayInput(
+    input.supabase,
+    input.country,
+    input.payrun.earning_period_end,
+    input.profile,
+    prior,
+  );
+  const lines = markRecomputedAuLines(
+    adjustment ? fullLinesFromAdjustment(input.lines, paid) : input.lines,
+  );
+  const computeInput = input.buildInput(lines);
+  const full = computeEmployeePayrun(au ? { ...computeInput, au } : computeInput);
+  return adjustment ? adjustmentResult(full, paid) : full;
+}
+
 export async function editPayrunLine(
   payrunItemId: string,
   componentCode: string,
@@ -42,7 +117,7 @@ export async function editPayrunLine(
     .from("payroll_payrun_items")
     .select(
       `id, payrun_id, employee_id, branch_id,
-       payroll_payruns(status, period_year, earning_period_end, pay_groups(cycle)),
+       payroll_payruns(status, period_year, payrun_type, earning_period_start, earning_period_end, pay_date, pay_groups(cycle)),
        employees(
          join_date,
          employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan, payg_scale),
@@ -166,25 +241,29 @@ export async function editPayrunLine(
         : "monthly";
 
   const country = await loadOrganizationCountry(supabase, organizationId);
-  const computeInput = buildEmployeePayrunComputeInput({
-    lines: country === "AU" ? markRecomputedAuLines(lines) : lines,
-    profile,
-    compensation,
-    taxProfile,
-    dependents,
-    branch,
-    frequency,
-    asOf: payrun.earning_period_end,
-    ytd,
-    country,
-  });
-  const au = await australianPayInput(
+  const result = await recomputeItem({
     supabase,
+    organizationId,
     country,
-    payrun.earning_period_end,
-    profile ?? null,
-  );
-  const result = computeEmployeePayrun(au ? { ...computeInput, au } : computeInput);
+    payrunId: item.payrun_id,
+    employeeId: item.employee_id,
+    payrun,
+    profile: profile ?? null,
+    lines,
+    buildInput: (computeLines) =>
+      buildEmployeePayrunComputeInput({
+        lines: computeLines,
+        profile,
+        compensation,
+        taxProfile,
+        dependents,
+        branch,
+        frequency,
+        asOf: payrun.earning_period_end,
+        ytd,
+        country,
+      }),
+  });
 
   await supabase
     .from("payroll_payrun_items")
@@ -236,7 +315,7 @@ export async function overridePayrunPcb(
     .from("payroll_payrun_items")
     .select(
       `id, payrun_id, employee_id, branch_id,
-       payroll_payruns(status, period_year, earning_period_end, pay_groups(cycle)),
+       payroll_payruns(status, period_year, payrun_type, earning_period_start, earning_period_end, pay_date, pay_groups(cycle)),
        employees(
          join_date,
          employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan, payg_scale),
@@ -340,25 +419,29 @@ export async function overridePayrunPcb(
         : "monthly";
 
   const country = await loadOrganizationCountry(supabase, organizationId);
-  const computeInput = buildEmployeePayrunComputeInput({
-    lines: country === "AU" ? markRecomputedAuLines(lines) : lines,
-    profile,
-    compensation,
-    taxProfile,
-    dependents,
-    branch,
-    frequency,
-    asOf: payrun.earning_period_end,
-    ytd,
-    country,
-  });
-  const au = await australianPayInput(
+  const result = await recomputeItem({
     supabase,
+    organizationId,
     country,
-    payrun.earning_period_end,
-    profile ?? null,
-  );
-  const result = computeEmployeePayrun(au ? { ...computeInput, au } : computeInput);
+    payrunId: item.payrun_id,
+    employeeId: item.employee_id,
+    payrun,
+    profile: profile ?? null,
+    lines,
+    buildInput: (computeLines) =>
+      buildEmployeePayrunComputeInput({
+        lines: computeLines,
+        profile,
+        compensation,
+        taxProfile,
+        dependents,
+        branch,
+        frequency,
+        asOf: payrun.earning_period_end,
+        ytd,
+        country,
+      }),
+  });
 
   const { error: itemUpdateError } = await supabase
     .from("payroll_payrun_items")
