@@ -221,7 +221,7 @@ describe("mapAuPayFileLines", () => {
     ]);
   });
 
-  it("emits award lines and skips the raw clock ordinary line for that employee", () => {
+  it("emits award lines and skips clock hours, overtime requests and leave for that employee", () => {
     const award: AwardEarningLine[] = [
       {
         code: "ordinary",
@@ -263,7 +263,7 @@ describe("mapAuPayFileLines", () => {
         { employeeId: "e2", clockInAt: "2026-11-03T08:00:00.000Z", clockOutAt: null },
       ],
       overtime: [{ employeeId: "e1", hours: 1, rateType: "1.5", hourlyRate: null }],
-      leave: [],
+      leave: [{ employeeId: "e1", days: 1, leaveTypeName: "Annual Leave", isUnpaid: false }],
       allowances: [],
       awardLines: { e1: award },
     });
@@ -271,7 +271,6 @@ describe("mapAuPayFileLines", () => {
       { ...base, earningName: "Ordinary", hours: 6, rate: 30, amount: 180 },
       { ...base, earningName: "Evening penalty", hours: 2, rate: 34.5, amount: 69 },
       { ...base, earningName: "Meal", hours: null, rate: null, amount: 15 },
-      { ...base, earningName: "Overtime", hours: 1, rate: 45, amount: 45 },
     ]);
   });
 });

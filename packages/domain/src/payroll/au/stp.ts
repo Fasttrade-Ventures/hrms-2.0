@@ -45,7 +45,8 @@ export function stpEarningBuckets(
     else if (PAID_LEAVE_CODES.has(line.code)) paidLeave += line.amount;
     else if (line.code === "ordinary" && PAID_LEAVE_NAMES.has(line.name)) paidLeave += line.amount;
   }
-  return { overtime, allowances, paidLeave };
+  const cents = (value: number) => Math.round(value * 100) / 100;
+  return { overtime: cents(overtime), allowances: cents(allowances), paidLeave: cents(paidLeave) };
 }
 
 export function buildStpPayEvent(input: {

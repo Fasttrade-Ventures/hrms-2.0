@@ -160,10 +160,12 @@ export function mapAuPayFileLines(input: MapAuPayFileInput): AuPayFileLine[] {
     if (Number.isFinite(ms) && ms > 0) flagIfUnrated(session.employeeId);
   }
   for (const request of input.overtime) {
-    if (request.hours > 0) flagIfUnrated(request.employeeId);
+    if (request.hours > 0 && !hasAward(request.employeeId)) flagIfUnrated(request.employeeId);
   }
   for (const leave of input.leave) {
-    if (!leave.isUnpaid && leave.days > 0) flagIfUnrated(leave.employeeId);
+    if (!leave.isUnpaid && leave.days > 0 && !hasAward(leave.employeeId)) {
+      flagIfUnrated(leave.employeeId);
+    }
   }
   for (const allowance of input.allowances) {
     if (allowance.amount !== 0) flagIfUnrated(allowance.employeeId);
@@ -221,10 +223,10 @@ export function mapAuPayFileLines(input: MapAuPayFileInput): AuPayFileLine[] {
     });
   }
 
-  // Overtime: one line per approved request.
+  // Overtime: one line per approved request. Award lines already include overtime and paid leave.
   for (const request of input.overtime) {
     const employee = rated.get(request.employeeId);
-    if (!employee) continue;
+    if (!employee || hasAward(request.employeeId)) continue;
     const multiplier = Number(request.rateType);
     const rate =
       request.hourlyRate !== null && request.hourlyRate > 0
@@ -247,7 +249,7 @@ export function mapAuPayFileLines(input: MapAuPayFileInput): AuPayFileLine[] {
     { employeeId: string; name: "Annual leave" | "Personal leave"; hours: number }
   >();
   for (const leave of input.leave) {
-    if (leave.isUnpaid || !rated.has(leave.employeeId)) continue;
+    if (leave.isUnpaid || hasAward(leave.employeeId) || !rated.has(leave.employeeId)) continue;
     const name = auLeaveEarningName(leave.leaveTypeName);
     const key = `${leave.employeeId}|${name}`;
     const entry = leaveHours.get(key) ?? { employeeId: leave.employeeId, name, hours: 0 };
