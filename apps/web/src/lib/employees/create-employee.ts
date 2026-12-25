@@ -177,6 +177,12 @@ export async function createEmployeeRecord(
     tax_free_threshold: input.taxFreeThreshold ?? false,
     study_loan: input.studyLoan ?? false,
     payg_scale: input.paygScale ?? "standard",
+    ordinary_hours_per_week: input.ordinaryHoursPerWeek ?? null,
+    is_shiftworker: input.isShiftworker ?? false,
+    award_allowance_codes: String(input.awardAllowanceCodes ?? "")
+      .split(",")
+      .map((code) => code.trim())
+      .filter(Boolean),
   });
 
   if (profileError) {

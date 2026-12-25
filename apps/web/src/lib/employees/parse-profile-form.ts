@@ -165,6 +165,9 @@ export function parseEmployeeProfileFormData(
           taxFreeThreshold: readCheckbox(formData, "taxFreeThreshold"),
           studyLoan: readCheckbox(formData, "studyLoan"),
           paygScale: String(formData.get("paygScale") ?? "").trim() || undefined,
+          ordinaryHoursPerWeek: emptyToNull(formData.get("ordinaryHoursPerWeek")),
+          isShiftworker: readCheckbox(formData, "isShiftworker"),
+          awardAllowanceCodes: emptyToNull(formData.get("awardAllowanceCodes")),
         }
       : {}),
     profilePhotoPath: emptyToNull(formData.get("profilePhotoPath")),

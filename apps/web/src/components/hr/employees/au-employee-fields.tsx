@@ -17,6 +17,9 @@ export type AuEmployeeFieldValues = {
   taxFreeThreshold?: boolean;
   studyLoan?: boolean;
   paygScale?: string | null;
+  ordinaryHoursPerWeek?: number | null;
+  isShiftworker?: boolean;
+  awardAllowanceCodes?: string | null;
 };
 
 export const PAYG_SCALE_OPTIONS = [
@@ -146,6 +149,21 @@ export function AuEmployeeFields({
             required
           />
         </HrField>
+        <HrField hint="Used for part-time NES leave. Leave blank for a 38-hour week." id="ordinaryHoursPerWeek" label="Ordinary hours per week">
+          <HrTextInput
+            defaultValue={values.ordinaryHoursPerWeek ? String(values.ordinaryHoursPerWeek) : ""}
+            id="ordinaryHoursPerWeek"
+            inputMode="decimal"
+            name="ordinaryHoursPerWeek"
+          />
+        </HrField>
+        <HrField hint="Comma-separated pack codes, for example first_aid,meal_ot" id="awardAllowanceCodes" label="Award allowances">
+          <HrTextInput
+            defaultValue={values.awardAllowanceCodes ?? ""}
+            id="awardAllowanceCodes"
+            name="awardAllowanceCodes"
+          />
+        </HrField>
         <HrField id="paygScale" label="PAYG withholding scale">
           <HrSelect defaultValue={values.paygScale ?? "standard"} id="paygScale" name="paygScale">
             {PAYG_SCALE_OPTIONS.map((option) => (
@@ -168,6 +186,12 @@ export function AuEmployeeFields({
           id="studyLoan"
           label="Has a study or training loan"
           name="studyLoan"
+        />
+        <HrCheckbox
+          defaultChecked={values.isShiftworker ?? false}
+          id="isShiftworker"
+          label="Shiftworker entitled to 5 weeks annual leave"
+          name="isShiftworker"
         />
       </div>
       <p className="text-sm text-muted-foreground">

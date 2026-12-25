@@ -22,6 +22,10 @@ const payee = {
   bsb: "062000",
   bankAccountNumber: "12345678",
   incomeType: "SAW" as const,
+  paidLeaveAnnual: 0,
+  paidLeaveOther: 0,
+  salarySacrifice: 0,
+  lumpSum: 0,
 };
 
 describe("STP pay event", () => {
@@ -53,7 +57,7 @@ describe("STP earning buckets", () => {
       { code: "ordinary", name: "Personal leave", amount: 50 },
       { code: "overtime", name: "Overtime", amount: 90 },
       { code: "allowance", name: "Meal", amount: 15 },
-    ])).toEqual({ overtime: 90, allowances: 15, paidLeave: 250 });
+    ])).toMatchObject({ overtime: 90, allowances: 15, paidLeave: 250, paidLeaveAnnual: 200, paidLeaveOther: 50 });
   });
 
   it("reports leave components and the annual leave loading as paid leave", () => {
@@ -62,7 +66,7 @@ describe("STP earning buckets", () => {
       { code: "annual_leave", name: "Annual leave", amount: 228 },
       { code: "leave_loading", name: "Annual leave loading", amount: 39.9 },
       { code: "paid_leave", name: "Paid leave", amount: 114 },
-    ])).toEqual({ overtime: 0, allowances: 0, paidLeave: 381.9 });
+    ])).toMatchObject({ overtime: 0, allowances: 0, paidLeave: 381.9, paidLeaveAnnual: 267.9, paidLeaveOther: 114 });
   });
 
   it("rounds each bucket to cents", () => {

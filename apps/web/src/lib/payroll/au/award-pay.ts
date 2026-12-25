@@ -44,6 +44,7 @@ export type AwardEmployeeAssignment = {
   awardPackId: string | null;
   classificationCode: string | null;
   employmentBasis: string | null;
+  allowanceCodes?: string[];
 };
 
 export function payrunLinesFromAward(lines: AwardEarningLine[]): PayrunLine[] {
@@ -53,6 +54,8 @@ export function payrunLinesFromAward(lines: AwardEarningLine[]): PayrunLine[] {
     flags: { ...NO_STATUTORY_FLAGS },
     ordinaryTime: line.ordinaryTime,
     taxable: line.taxable,
+    hours: line.hours,
+    rate: line.rate,
   }));
 }
 
@@ -487,7 +490,7 @@ export async function loadAwardLinesByEmployee(
                 }),
         }),
       ],
-      allowanceCodes: [],
+      allowanceCodes: employee.allowanceCodes ?? [],
     });
     result.set(employee.employeeId, lines);
   }

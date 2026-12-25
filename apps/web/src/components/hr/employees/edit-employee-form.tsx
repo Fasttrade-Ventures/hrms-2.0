@@ -740,6 +740,9 @@ export function EditEmployeeForm({
                     taxFreeThreshold: employee.profile.taxFreeThreshold,
                     studyLoan: employee.profile.studyLoan,
                     paygScale: employee.profile.paygScale,
+                    ordinaryHoursPerWeek: employee.profile.ordinaryHoursPerWeek,
+                    isShiftworker: employee.profile.isShiftworker,
+                    awardAllowanceCodes: employee.profile.awardAllowanceCodes,
                   }}
                 />
               ) : null}

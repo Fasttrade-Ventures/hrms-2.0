@@ -121,6 +121,9 @@ export type EmployeeDetail = {
     taxFreeThreshold: boolean;
     studyLoan: boolean;
     paygScale: string;
+    ordinaryHoursPerWeek: number | null;
+    isShiftworker: boolean;
+    awardAllowanceCodes: string;
     awardPackId: string | null;
     awardPackName: string | null;
     awardClassificationCode: string | null;
@@ -411,6 +414,9 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
         tax_free_threshold,
         study_loan,
         payg_scale,
+        ordinary_hours_per_week,
+        is_shiftworker,
+        award_allowance_codes,
         award_pack_id,
         award_classification_code
       ),
@@ -617,6 +623,12 @@ export async function getEmployeeDetail(employeeId: string): Promise<EmployeeDet
       taxFreeThreshold: profile?.tax_free_threshold ?? false,
       studyLoan: profile?.study_loan ?? false,
       paygScale: profile?.payg_scale ?? "standard",
+      ordinaryHoursPerWeek:
+        profile?.ordinary_hours_per_week != null ? Number(profile.ordinary_hours_per_week) : null,
+      isShiftworker: Boolean(profile?.is_shiftworker),
+      awardAllowanceCodes: Array.isArray(profile?.award_allowance_codes)
+        ? profile.award_allowance_codes.join(", ")
+        : "",
       awardPackId,
       awardPackName,
       awardClassificationCode: profile?.award_classification_code ?? null,

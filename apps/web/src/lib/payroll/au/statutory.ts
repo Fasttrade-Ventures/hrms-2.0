@@ -106,6 +106,42 @@ export async function loadPriorPaymentsThisIncomeYear(
   return result;
 }
 
+/** Ordinary time earnings already paid this income year, for the maximum contribution base. */
+export async function loadYearToDateOrdinaryTimeEarnings(
+  supabase: ServerClient,
+  organizationId: string,
+  employeeIds: string[],
+  periodStart: string,
+  payDate: string,
+): Promise<Map<string, number>> {
+  const result = new Map<string, number>();
+  if (employeeIds.length === 0) return result;
+  const { data: payruns, error: payrunError } = await supabase
+    .from("payroll_payruns")
+    .select("id")
+    .eq("organization_id", organizationId)
+    .in("status", ["approved", "locked"])
+    .gte("pay_date", incomeYearStart(payDate))
+    .lt("earning_period_end", periodStart);
+  if (payrunError) throw new Error(payrunError.message);
+  const payrunIds = (payruns ?? []).map((row) => row.id as string);
+  if (payrunIds.length === 0) return result;
+  const { data: items, error: itemError } = await supabase
+    .from("payroll_payrun_items")
+    .select("employee_id, ordinary_time_earnings")
+    .eq("organization_id", organizationId)
+    .in("payrun_id", payrunIds)
+    .in("employee_id", employeeIds);
+  if (itemError) throw new Error(itemError.message);
+  for (const item of items ?? []) {
+    result.set(
+      item.employee_id,
+      (result.get(item.employee_id) ?? 0) + Number(item.ordinary_time_earnings ?? 0),
+    );
+  }
+  return result;
+}
+
 export function isWorkingHolidayMakerScale(scale: string | null | undefined): boolean {
   return scale === "working_holiday_maker" || scale === "working_holiday_maker_no_tfn";
 }

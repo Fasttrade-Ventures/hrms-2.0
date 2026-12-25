@@ -5,6 +5,8 @@ export type PayrunItemComponentInsert = {
   organization_id: string;
   component_id: string;
   amount: string;
+  hours?: string | null;
+  rate?: string | null;
 };
 
 export function buildPayrunItemComponentRows(
@@ -16,7 +18,7 @@ export function buildPayrunItemComponentRows(
 ): PayrunItemComponentInsert[] {
   const rows: PayrunItemComponentInsert[] = [];
 
-  const push = (code: string, amount: number) => {
+  const push = (code: string, amount: number, hours?: number | null, rate?: number | null) => {
     if (amount === 0) return;
     const componentId = componentIdByCode.get(code);
     if (!componentId) return;
@@ -25,11 +27,13 @@ export function buildPayrunItemComponentRows(
       organization_id: organizationId,
       component_id: componentId,
       amount: amount.toFixed(2),
+      hours: hours != null ? hours.toFixed(2) : null,
+      rate: rate != null ? rate.toFixed(4) : null,
     });
   };
 
   for (const line of lines) {
-    push(line.code, line.amount.toNumber());
+    push(line.code, line.amount.toNumber(), line.hours, line.rate);
   }
 
   push("DED_EPF", result.epfEmployee.toNumber());

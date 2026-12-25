@@ -136,7 +136,10 @@ export async function processNotificationOutbox(
             ),
             employees (
               full_name,
-              employee_number
+              employee_number,
+              employee_profiles (
+                super_fund_name
+              )
             )
           `,
           )
@@ -148,6 +151,9 @@ export async function processNotificationOutbox(
           const payrun = Array.isArray(item.payroll_payruns) ? item.payroll_payruns[0] : item.payroll_payruns;
           const employeeName = employee?.full_name ?? "Employee";
           const employeeNumber = employee?.employee_number ?? "";
+          const profile = Array.isArray(employee?.employee_profiles)
+            ? employee.employee_profiles[0]
+            : employee?.employee_profiles;
 
           const itemOrganizationId = String(
             (item as { organization_id?: string }).organization_id ?? payload.organizationId ?? "",
@@ -162,7 +168,7 @@ export async function processNotificationOutbox(
               : Promise.resolve({ data: null }),
             admin
               .from("payroll_item_components")
-              .select("amount, payroll_components(code, name, component_type)")
+              .select("amount, hours, rate, payroll_components(code, name, component_type)")
               .eq("payrun_item_id", item.id)
               .order("created_at"),
           ]);
@@ -179,11 +185,19 @@ export async function processNotificationOutbox(
                   name: comp.name,
                   componentType: String(comp.component_type ?? ""),
                   amount: Number(row.amount ?? 0),
+                  hours: row.hours != null ? Number(row.hours) : null,
+                  rate: row.rate != null ? Number(row.rate) : null,
                 },
               ];
             }),
           );
-          const earnings = split.earnings.map((row) => ({ label: row.name, amount: row.amount }));
+          const earnings = split.earnings.map((row) => ({
+            label:
+              row.hours != null && row.rate != null
+                ? `${row.name} ${Number(row.hours).toFixed(2)}h`
+                : row.name,
+            amount: row.amount,
+          }));
           const deductions = split.deductions
             .filter((row) => !PDF_FIXED_DEDUCTION_CODES.has(row.code))
             .map((row) => ({ label: row.name, amount: row.amount }));
@@ -206,6 +220,7 @@ export async function processNotificationOutbox(
             companyName: itemOrganization?.name ?? undefined,
             companyAddress: employer.companyAddress,
             abn: itemOrganization?.abn ?? null,
+            superFundName: profile?.super_fund_name ?? null,
             payDate: payrun?.pay_date ?? null,
             wagePeriodStart: payrun?.earning_period_start ?? null,
             wagePeriodEnd: payrun?.earning_period_end ?? null,

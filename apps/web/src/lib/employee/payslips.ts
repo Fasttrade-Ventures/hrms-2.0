@@ -23,6 +23,9 @@ export type PayslipDetail = PayslipRow & {
   wagePeriodStart: string | null;
   wagePeriodEnd: string | null;
   payDate: string | null;
+  employerName: string | null;
+  abn: string | null;
+  superFundName: string | null;
   employerEpfNumber: string | null;
   employerSocsoCode: string | null;
   employerLhdnNumber: string | null;
@@ -37,7 +40,7 @@ export type PayslipDetail = PayslipRow & {
   paygWithholding: number;
   superGuarantee: number;
   components: {
-    earnings: Array<{ code: string; name: string; amount: number }>;
+    earnings: Array<{ code: string; name: string; amount: number; hours?: number | null; rate?: number | null }>;
     deductions: Array<{ code: string; name: string; amount: number }>;
     employer: Array<{ code: string; name: string; amount: number }>;
   };
@@ -179,7 +182,7 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
 
   const { data: componentRows, error: componentsError } = await supabase
     .from("payroll_item_components")
-    .select("amount, payroll_components(code, name, component_type)")
+    .select("amount, hours, rate, payroll_components(code, name, component_type)")
     .eq("payrun_item_id", itemId)
     .eq("organization_id", organizationId)
     .order("created_at");
@@ -197,13 +200,15 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
         name: component.name,
         componentType: component.component_type as string,
         amount: Number(row.amount),
+        hours: row.hours != null ? Number(row.hours) : null,
+        rate: row.rate != null ? Number(row.rate) : null,
       },
     ];
   });
 
   const { data: organization } = await supabase
     .from("organizations")
-    .select("name, country, currency, company_address")
+    .select("name, country, currency, company_address, abn")
     .eq("id", organizationId)
     .maybeSingle();
   const country = organization?.country === "AU" ? "AU" : "MY";
@@ -218,6 +223,11 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
     : { data: null };
   const { payslipEmployerDetails } = await import("@/lib/payroll/payslip-employer");
   const employer = payslipEmployerDetails(organization, branch);
+  const { data: profile } = await supabase
+    .from("employee_profiles")
+    .select("super_fund_name")
+    .eq("employee_id", employeeId)
+    .maybeSingle();
 
   return {
     country,
@@ -227,6 +237,9 @@ export async function getPayslip(itemId: string): Promise<PayslipDetail | null> 
     wagePeriodStart: payrun.earning_period_start ?? null,
     wagePeriodEnd: payrun.earning_period_end ?? null,
     payDate: payrun.pay_date ?? null,
+    employerName: organization?.name ?? null,
+    abn: organization?.abn ?? null,
+    superFundName: profile?.super_fund_name ?? null,
     employerEpfNumber: country === "MY" ? employer.employerEpfNumber : null,
     employerSocsoCode: country === "MY" ? employer.employerSocsoCode : null,
     employerLhdnNumber: country === "MY" ? employer.employerLhdnNumber : null,

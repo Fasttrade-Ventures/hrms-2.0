@@ -52,7 +52,7 @@ export async function getLeaveBalanceForType(
       .maybeSingle(),
     supabase
       .from("employees")
-      .select("annual_leave_entitlement, annual_leave_carry_forward")
+      .select("annual_leave_entitlement, annual_leave_carry_forward, employee_profiles(employment_basis, ordinary_hours_per_week, is_shiftworker)")
       .eq("organization_id", organizationId)
       .eq("id", employeeId)
       .maybeSingle(),
@@ -97,6 +97,31 @@ export async function getLeaveBalanceForType(
     entitlementDays =
       withStatutoryLeaveFloor(floor, type.name, Number(employeeResult.data.annual_leave_entitlement ?? 14)) +
       Number(employeeResult.data.annual_leave_carry_forward ?? 0);
+    const profile = Array.isArray(employeeResult.data.employee_profiles)
+      ? employeeResult.data.employee_profiles[0]
+      : employeeResult.data.employee_profiles;
+    if (!floor.isMalaysia && profile?.employment_basis === "casual") entitlementDays = 0;
+    if (!floor.isMalaysia && profile?.is_shiftworker) {
+      entitlementDays =
+        Math.max(entitlementDays - Number(employeeResult.data.annual_leave_carry_forward ?? 0), 25) +
+        Number(employeeResult.data.annual_leave_carry_forward ?? 0);
+    }
+    const ordinary = Number(profile?.ordinary_hours_per_week ?? 0);
+    if (!floor.isMalaysia && profile?.employment_basis === "part_time" && ordinary > 0) {
+      const weeks = profile?.is_shiftworker ? 5 : 4;
+      entitlementDays = Math.round(((weeks * ordinary) / 7.6) * 100) / 100 +
+        Number(employeeResult.data.annual_leave_carry_forward ?? 0);
+    }
+  }
+  if (!floor.isMalaysia && (type as { code?: string | null }).code === "nes_personal") {
+    const profile = Array.isArray(employeeResult.data?.employee_profiles)
+      ? employeeResult.data?.employee_profiles[0]
+      : employeeResult.data?.employee_profiles;
+    const ordinary = Number(profile?.ordinary_hours_per_week ?? 0);
+    if (profile?.employment_basis === "casual") entitlementDays = 0;
+    else if (profile?.employment_basis === "part_time" && ordinary > 0) {
+      entitlementDays = Math.round(((10 / 38) * ordinary / 7.6) * 100) / 100;
+    }
   }
   if ((type as { code?: string | null }).code === "nes_compassionate") {
     entitlementDays = usedDays + pendingDays + 2;
