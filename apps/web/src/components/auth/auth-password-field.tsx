@@ -33,7 +33,7 @@ export function AuthPasswordField({
       <div className="relative">
         <input
           autoComplete={autoComplete}
-          className="h-10 w-full rounded-lg border border-[var(--border-primary)] bg-[var(--surface-card)] px-3.5 pr-11 text-[15px] text-[var(--foreground-primary)] outline-none placeholder:text-[var(--foreground-muted)] focus:border-[var(--border-focus)]"
+          className="h-11 w-full rounded-xl border border-[#dce2d9] bg-[#f6f7f4]/60 px-3.5 pr-11 text-sm text-[#142b1f] outline-none placeholder:text-[#7c8e83] transition-colors focus:border-[#235336] focus:bg-white focus:ring-2 focus:ring-[#235336]/15"
           id={id}
           name={name}
           placeholder="••••••••"

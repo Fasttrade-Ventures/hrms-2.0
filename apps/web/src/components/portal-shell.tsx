@@ -75,7 +75,7 @@ export function PortalShell({
   const hr = portal === "HR Administrator";
   const manager = portal === "Manager";
   const owner = portal === "Organization Owner";
-  const collapsibleSidebar = employee || hr || manager || owner;
+  const collapsibleSidebar = portal !== "Auth";
   const headerHasBreadcrumb = employee && /^\/employee\/(dashboard|attendance|schedule|leave|overtime|claims|payslips|documents|announcements(?:\/[^/]+)?|calendar)$/.test(pathname);
   const sections = navSections ?? getPortalNavSections(portal);
   const portalLabel = getPortalLabel(portal);
@@ -97,7 +97,7 @@ export function PortalShell({
             (!item.href.endsWith("/dashboard") && pathname.startsWith(`${item.href}/`)) ||
             item.children?.some((child) => pathname === child.href || pathname.startsWith(`${child.href}/`)),
         ),
-      )?.label ?? (hr ? "HR Admin" : manager ? "Manager" : owner ? "Owner" : "Employee")
+      )?.label ?? (hr ? "HR Admin" : manager ? "Manager" : owner ? "Owner" : employee ? "Employee" : portalLabel)
     : portalLabel;
   const crumbs = portalBreadcrumbs(pathname);
   const showMobileNav = portal === "Employee" || portal === "Manager" || portal === "HR Administrator";
@@ -240,10 +240,11 @@ export function PortalShell({
                 <EmployeePageSearch sections={sections} />
                 <HrQuickNew enabledModules={enabledModules} />
               </div>
-            ) : manager || owner ? (
-              <EmployeePageSearch sections={sections} />
             ) : (
-              <p className="hidden text-[13px] text-[var(--foreground-muted)] md:block">{todayLabel}</p>
+              <div className="flex items-center gap-3">
+                <EmployeePageSearch sections={sections} />
+                <p className="hidden text-[13px] text-[var(--foreground-muted)] xl:block">{todayLabel}</p>
+              </div>
             )}
             <PortalBellButton href={notificationsHref(portal)} unreadCount={unreadNotificationCount} />
             <PortalAccountMenu
@@ -262,7 +263,7 @@ export function PortalShell({
           id="portal-main"
           tabIndex={-1}
         >
-          <div className={hr || manager || owner ? "mx-auto min-w-0 w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8" : "min-w-0 w-full px-4 py-6 sm:px-6 sm:py-6 lg:px-8"}>
+          <div className={employee ? "min-w-0 w-full px-4 py-6 sm:px-6 sm:py-6 lg:px-8" : "mx-auto min-w-0 w-full max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8"}>
             {!headerHasBreadcrumb && crumbs.length > 0 ? (
               <nav aria-label="Breadcrumb" className="mb-4">
                 <ol className="flex flex-wrap items-center gap-1 text-xs text-[var(--foreground-muted)]">

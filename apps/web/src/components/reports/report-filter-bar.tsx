@@ -29,8 +29,8 @@ export function ReportFilterBar({
   const pathname = usePathname();
 
   return (
-    <Card className="py-0">
-      <CardContent className="flex flex-col gap-3 py-3">
+    <Card className="rounded-2xl border-[var(--border-primary)] bg-[var(--surface-card)] py-0 shadow-[var(--shadow-card)]">
+      <CardContent className="flex flex-col gap-3 p-4">
         <form action={pathname} className="grid gap-3 md:grid-cols-2 xl:grid-cols-4" method="get">
           {preserveParams
             ? Object.entries(preserveParams).map(([key, value]) => (

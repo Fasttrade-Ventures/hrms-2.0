@@ -89,10 +89,10 @@ export function AttendanceMatrix({
     <div className="space-y-4">
       <div className="print:hidden flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-xl font-semibold text-[var(--foreground-primary)]">
+          <h2 className="text-lg font-bold tracking-tight text-[var(--foreground-primary)]">
             Attendance timesheet
           </h2>
-          <p className="text-sm text-[var(--foreground-secondary)]">{data.rangeLabel}</p>
+          <p className="text-xs text-[var(--foreground-muted)] sm:text-sm">{data.rangeLabel}</p>
         </div>
         <Button disabled={pending} onClick={handlePrint} size="sm" type="button" variant="outline">
           Print / PDF

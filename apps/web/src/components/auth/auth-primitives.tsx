@@ -5,15 +5,15 @@ export function AuthBrand({ inverted = false }: { inverted?: boolean }) {
   return (
     <div className="flex items-center gap-3">
       <div
-        className={`flex h-9 w-9 items-center justify-center rounded-md ${
-          inverted ? "bg-white text-[var(--surface-inverse)]" : "bg-[var(--accent-primary)] text-white"
+        className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+          inverted ? "bg-white text-[#1b3d28]" : "bg-[#235336] text-white"
         }`}
       >
         <span className="text-lg font-bold leading-none">H</span>
       </div>
       <span
-        className={`text-xl font-bold ${
-          inverted ? "text-[var(--foreground-inverse)]" : "text-[var(--foreground-primary)]"
+        className={`text-xl font-bold tracking-tight ${
+          inverted ? "text-white" : "text-[#142b1f]"
         }`}
       >
         Hirix HR
@@ -30,11 +30,11 @@ export function AuthCardHeader({
   subtitle: string;
 }) {
   return (
-    <div className="space-y-2">
-      <h1 className="text-[32px] font-semibold leading-tight tracking-tight text-[var(--foreground-primary)] max-lg:text-[28px]">
+    <div className="space-y-1.5">
+      <h1 className="text-[28px] font-bold leading-tight tracking-tight text-[#142b1f] sm:text-[30px]">
         {title}
       </h1>
-      <p className="text-[15px] leading-relaxed text-[var(--foreground-secondary)] max-lg:text-sm">
+      <p className="text-sm leading-relaxed text-[#566a5f]">
         {subtitle}
       </p>
     </div>
@@ -48,7 +48,7 @@ export function AuthPrimaryButton({
 }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
-      className={`flex h-10 w-full items-center justify-center rounded-md bg-[var(--accent-primary)] px-5 text-[15px] font-semibold text-[var(--foreground-inverse)] transition-colors hover:bg-[var(--accent-hover)] disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+      className={`flex h-11 w-full items-center justify-center rounded-xl bg-[#235336] px-5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#1b412a] disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
       {...props}
     >
       {children}
@@ -57,7 +57,7 @@ export function AuthPrimaryButton({
 }
 
 const authGhostClass =
-  "flex h-10 w-full items-center justify-center rounded-md border border-[var(--border-primary)] bg-[var(--surface-card)] px-5 text-[15px] font-medium text-[var(--foreground-primary)] transition-colors hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-60";
+  "flex h-11 w-full items-center justify-center rounded-xl border border-[#dce2d9] bg-white px-5 text-sm font-semibold text-[#142b1f] transition-colors hover:bg-[#f3f6f1] disabled:cursor-not-allowed disabled:opacity-60";
 
 export function AuthGhostButton({
   children,
@@ -110,8 +110,8 @@ export function AuthTextField({
       </label>
       <input
         autoComplete={autoComplete}
-        className={`h-10 w-full rounded-lg border border-[var(--border-primary)] px-3.5 text-[15px] text-[var(--foreground-primary)] outline-none placeholder:text-[var(--foreground-muted)] focus:border-[var(--border-focus)] ${
-          muted ? "bg-[var(--surface-muted)] text-[var(--foreground-secondary)]" : "bg-[var(--surface-card)]"
+        className={`h-11 w-full rounded-xl border border-[#dce2d9] px-3.5 text-sm text-[#142b1f] outline-none placeholder:text-[#7c8e83] transition-colors focus:border-[#235336] focus:ring-2 focus:ring-[#235336]/15 ${
+          muted ? "bg-[#f0f4ee] text-[#3b5346]" : "bg-[#f6f7f4]/60 focus:bg-white"
         }`}
         defaultValue={defaultValue}
         id={id}

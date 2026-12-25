@@ -108,10 +108,7 @@
   --ring: var(--accent-primary);
 }
 
-.portal-theme[data-employee],
-.portal-theme[data-hr],
-.portal-theme[data-manager],
-.portal-theme[data-owner] {
+.portal-theme {
   --surface-primary: #f6f7f4;
   --surface-muted: #f0f4ee;
   --surface-accent-soft: #e8f2ec;
@@ -126,16 +123,13 @@
   --shadow-elevated: 0 12px 32px -12px rgba(16, 36, 24, 0.14);
 }
 
-.portal-theme[data-employee] > aside,
-.portal-theme[data-manager] > aside,
-.portal-theme[data-owner] > aside {
-  width: 240px;
+.portal-theme > aside {
+  width: 244px;
   padding-top: 0;
 }
 
 .portal-theme[data-hr] > aside {
   width: 256px;
-  padding-top: 0;
 }
 
 /* The phone menu replaces the desktop sidebar, including its tab stops. */
@@ -147,29 +141,20 @@
   }
 }
 
-.portal-theme[data-employee] > aside > div:first-child,
-.portal-theme[data-hr] > aside > div:first-child,
-.portal-theme[data-manager] > aside > div:first-child,
-.portal-theme[data-owner] > aside > div:first-child {
+.portal-theme > aside > div:first-child {
   height: 75px;
   margin-bottom: 16px;
   padding-inline: 4px;
   border-bottom: 1px solid var(--border-primary);
 }
 
-.portal-theme[data-employee] > aside nav a,
-.portal-theme[data-hr] > aside nav a,
-.portal-theme[data-manager] > aside nav a,
-.portal-theme[data-owner] > aside nav a {
+.portal-theme > aside nav a {
   height: 42px;
   gap: 12px;
   border-radius: 10px;
 }
 
-.portal-theme[data-employee] > aside nav,
-.portal-theme[data-hr] > aside nav,
-.portal-theme[data-manager] > aside nav,
-.portal-theme[data-owner] > aside nav {
+.portal-theme > aside nav {
   scrollbar-width: thin;
   & details + details {
     padding-top: 8px;
@@ -191,10 +176,7 @@
 }
 
 @media (min-width: 64rem) {
-  .portal-theme[data-employee] > div > header,
-  .portal-theme[data-hr] > div > header,
-  .portal-theme[data-manager] > div > header,
-  .portal-theme[data-owner] > div > header {
+  .portal-theme > div > header {
     height: 75px;
   }
 }
