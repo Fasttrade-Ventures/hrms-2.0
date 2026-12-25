@@ -32,6 +32,7 @@ export async function buildEmployeePayLines(
   periodStart: string,
   periodEnd: string,
   employees: EmployeePayInput[],
+  country: "MY" | "AU" = "MY",
 ): Promise<Map<string, PayrunLine[]>> {
   const supabase = await createClient();
   const holidays = await loadHolidayDates(organizationId);
@@ -60,7 +61,7 @@ export async function buildEmployeePayLines(
     fetchAttendanceHoursForPeriod(supabase, organizationId, periodStart, periodEnd, employees),
   ]);
 
-  const otByEmployee = aggregateOtPayByEmployee(otRows, employees);
+  const otByEmployee = aggregateOtPayByEmployee(otRows, employees, country);
   const claimsByEmployee = aggregateClaimsByEmployee(claimRows);
 
   const allowancesByEmployee = new Map<string, PayrunLine[]>();
