@@ -64,6 +64,9 @@ describe("malaysia statutory", () => {
     expect(isEisCovered({ citizenship: "foreign", age: 30, profileEligible: true })).toBe(false);
     expect(isEisCovered({ citizenship: "pr", age: 60, profileEligible: true })).toBe(false);
     expect(isEisCovered({ citizenship: "citizen", age: 17, profileEligible: true })).toBe(false);
+    expect(isEisCovered({ citizenship: "citizen", age: 30, profileEligible: true, domesticWorker: true })).toBe(
+      false,
+    );
   });
 
   it("LINDUNG 24 Jam starts June 2026; Malaysians may opt out from July, foreign workers may not", () => {

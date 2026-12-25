@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 
 import {
   generateEaPdfAction,
+  generatePcb2Action,
   setEmployeePcbManualAmountAction,
   updateEmployeeTaxProfileAction,
   type HrActionState,
@@ -12,6 +13,7 @@ import { HrFormMessage, HrPrimaryButton, HrTextInput } from "@/components/hr/emp
 import { ExportDownloadMessage } from "@/components/hr/payroll/export-download-message";
 import { PortalSectionCard } from "@/components/portal/portal-section";
 import type { EmployeeTaxProfile } from "@/lib/payroll/compensation";
+import { tp1ReliefCatalog } from "@hrms/domain";
 
 const initialState: HrActionState = {};
 
@@ -24,6 +26,7 @@ export function EmployeeTaxProfilePanel({
 }) {
   const [state, action, pending] = useActionState(updateEmployeeTaxProfileAction, initialState);
   const [eaState, eaAction, eaPending] = useActionState(generateEaPdfAction, initialState);
+  const [pcb2State, pcb2Action, pcb2Pending] = useActionState(generatePcb2Action, initialState);
   const [pcbState, pcbAction, pcbPending] = useActionState(
     setEmployeePcbManualAmountAction,
     initialState,
@@ -154,12 +157,36 @@ export function EmployeeTaxProfilePanel({
               type="number"
             />
           </label>
+          <label className="space-y-1 text-sm md:col-span-2">
+            <span className="text-muted-foreground">PCB special scheme</span>
+            <select
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3"
+              defaultValue={taxProfile.pcbSpecialScheme ?? ""}
+              name="pcbSpecialScheme"
+            >
+              <option value="">Standard resident rates</option>
+              <option value="rep">Returning Expert Programme (15%)</option>
+              <option value="knowledge_worker">Knowledge worker in specified region (15%)</option>
+              <option value="c_suite">Approved C-suite, non-citizen resident (15%)</option>
+            </select>
+          </label>
+          {tp1ReliefCatalog(`${year}-12-31`).map((item) => (
+            <label className="space-y-1 text-sm" key={item.key}>
+              <span className="text-muted-foreground">
+                {item.label}
+                {item.cap != null ? ` (cap RM${item.cap.toLocaleString()})` : ""}
+              </span>
+              <input
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3"
+                defaultValue={taxProfile.tp1Claims[item.key] ?? 0}
+                name={`tp1_${item.key}`}
+                step="0.01"
+                type="number"
+              />
+            </label>
+          ))}
           <label className="space-y-1 text-sm">
-            <span className="text-muted-foreground">Other annual tax reliefs (RM)</span>
-            <p className="text-xs text-muted-foreground">
-              TP1 reliefs such as medical, life insurance, lifestyle, SSPN, and education — reduces
-              monthly PCB. Not zakat.
-            </p>
+            <span className="text-muted-foreground">Legacy other reliefs (RM)</span>
             <input
               className="flex h-9 w-full rounded-md border border-input bg-background px-3"
               defaultValue={taxProfile.otherReliefs}
@@ -242,6 +269,18 @@ export function EmployeeTaxProfilePanel({
             <span className="text-muted-foreground">Tax borne by employer (RM)</span>
             <input className="flex h-9 w-full rounded-md border border-input bg-background px-3" defaultValue={taxProfile.taxBorneByEmployer} name="taxBorneByEmployer" step="0.01" type="number" />
           </label>
+          {tp1ReliefCatalog(`${year}-12-31`).map((item) => (
+            <label className="space-y-1 text-sm" key={`tp3-${item.key}`}>
+              <span className="text-muted-foreground">TP3 {item.label}</span>
+              <input
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3"
+                defaultValue={taxProfile.tp3Claims[item.key] ?? 0}
+                name={`tp3_${item.key}`}
+                step="0.01"
+                type="number"
+              />
+            </label>
+          ))}
           <div className="md:col-span-3 rounded-lg border bg-muted/30 p-3 text-sm">
             {taxProfile.openingBalance ? (
               <p className="text-muted-foreground">Opening balance recorded for {year}.</p>
@@ -272,6 +311,25 @@ export function EmployeeTaxProfilePanel({
             <ExportDownloadMessage state={eaState} />
             <HrPrimaryButton disabled={eaPending} type="submit">
               {eaPending ? "Generating…" : "Generate EA PDF"}
+            </HrPrimaryButton>
+          </div>
+        </form>
+      </PortalSectionCard>
+
+      <PortalSectionCard title="PCB II — statement of tax deduction">
+        <p className="mb-4 text-sm text-muted-foreground">
+          LHDN PCB 2(II) lists monthly MTD deducted from locked payruns.
+        </p>
+        <form action={pcb2Action} className="flex flex-wrap items-end gap-4">
+          <input name="employeeId" type="hidden" value={employeeId} />
+          <label className="space-y-1 text-sm">
+            <span className="text-muted-foreground">Calendar year</span>
+            <HrTextInput defaultValue={year} name="calendarYear" required type="number" />
+          </label>
+          <div className="space-y-2">
+            <ExportDownloadMessage state={pcb2State} />
+            <HrPrimaryButton disabled={pcb2Pending} type="submit">
+              {pcb2Pending ? "Generating…" : "Generate PCB II"}
             </HrPrimaryButton>
           </div>
         </form>

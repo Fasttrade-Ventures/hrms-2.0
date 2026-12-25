@@ -10,6 +10,8 @@ import {
   eaTerminationBenefitAmount,
   eaTerminationBenefitDaysPerYear,
   eaUnpaidLeaveDeductionOrp,
+  malaysiaMaxWeeklyHours,
+  malaysiaNoticePeriodWeeks,
 } from "./employment-act-rules";
 
 describe("Employment Act 1955 payroll & termination rules", () => {
@@ -115,5 +117,19 @@ describe("eaJurisdictionNote", () => {
     expect(eaJurisdictionNote("HQ", "W.P. Kuala Lumpur")).toBeNull();
     expect(eaJurisdictionNote("Labuan", "W.P. Labuan")).toBeNull();
     expect(eaJurisdictionNote("HQ", null)).toBeNull();
+  });
+});
+
+describe("Sabah and Sarawak labour rules", () => {
+  it("caps Sabah at 45 hours and Sarawak at 48 hours", () => {
+    expect(malaysiaMaxWeeklyHours("Sabah")).toBe(45);
+    expect(malaysiaMaxWeeklyHours("Sarawak")).toBe(48);
+    expect(malaysiaMaxWeeklyHours("Selangor")).toBe(45);
+  });
+
+  it("uses the same 4/6/8 week notice periods under Cap. 67 and Cap. 76", () => {
+    expect(malaysiaNoticePeriodWeeks(1, "Sabah")).toBe(4);
+    expect(malaysiaNoticePeriodWeeks(3, "Sarawak")).toBe(6);
+    expect(malaysiaNoticePeriodWeeks(5, "Sabah")).toBe(8);
   });
 });

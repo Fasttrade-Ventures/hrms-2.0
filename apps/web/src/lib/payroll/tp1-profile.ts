@@ -1,4 +1,4 @@
-import { computeTp1AnnualReliefs, pcbCategoryFor } from "@hrms/domain";
+import { computeTp1AnnualReliefs, pcbCategoryFor, sumTp1ReliefClaims, type Tp1ClaimMap } from "@hrms/domain";
 
 type TaxProfileRow = {
   marital_status?: string | null;
@@ -6,7 +6,9 @@ type TaxProfileRow = {
   spouse_disabled?: boolean | null;
   zakat_annual?: number | string | null;
   zakat_monthly?: number | string | null;
-  tp1_payload?: { otherReliefs?: number } | null;
+  tp1_payload?: Tp1ClaimMap | null;
+  tp3_payload?: Tp1ClaimMap | null;
+  pcb_special_scheme?: string | null;
 } | null;
 
 type ProfileRow = {
@@ -24,6 +26,7 @@ export function buildTp1InputFromEmployeeData(input: {
   taxProfile?: TaxProfileRow;
   profile?: ProfileRow;
   dependents?: DependentRow[] | null;
+  asOf?: string;
 }) {
   const taxProfile = input.taxProfile;
   const profile = input.profile;
@@ -31,7 +34,9 @@ export function buildTp1InputFromEmployeeData(input: {
   const children = dependents.filter((row) => row.dependent_type === "child");
   const childCount = children.length;
   const maritalStatus = taxProfile?.marital_status ?? profile?.marital_status ?? null;
-  const tp1Payload = (taxProfile?.tp1_payload ?? {}) as { otherReliefs?: number };
+  const asOf = input.asOf ?? `${new Date().getFullYear()}-12-31`;
+  const tp1Payload = (taxProfile?.tp1_payload ?? {}) as Tp1ClaimMap;
+  const tp3Payload = (taxProfile?.tp3_payload ?? {}) as Tp1ClaimMap;
   const spouseWorking = taxProfile?.spouse_working ?? null;
   const annualReliefs = computeTp1AnnualReliefs({
     maritalStatus,
@@ -56,7 +61,10 @@ export function buildTp1InputFromEmployeeData(input: {
       zakatMonthly: String(taxProfile?.zakat_monthly ?? 0),
       spouse: annualReliefs.spouse,
       children: annualReliefs.children,
-      otherReliefs: Number(tp1Payload.otherReliefs ?? 0) + annualReliefs.self.toNumber(),
+      otherReliefs:
+        sumTp1ReliefClaims(tp1Payload, asOf) +
+        sumTp1ReliefClaims(tp3Payload, asOf) +
+        annualReliefs.self.toNumber(),
     },
   };
 }

@@ -48,4 +48,30 @@ describe("statutory rule pack wiring", () => {
     expect(result.employee.toNumber()).toBe(30);
     expect(result.employer.toNumber()).toBe(100);
   });
+
+  it("loads EPF Third Schedule rates and PCB tables from pack payloads", () => {
+    const context = buildStatutoryRuleContextFromPacks([
+      {
+        ruleSet: "epf_malaysia",
+        payload: {
+          parts: {
+            A: { low: [13, 11], high: [12, 11] },
+            C: { low: [6.5, 5.5], high: [6, 5.5] },
+            E: { low: [4, 0], high: [4, 0] },
+          },
+        },
+      },
+      {
+        ruleSet: "pcb_mtd_malaysia",
+        payload: {
+          taxYear: 2026,
+          individualRelief: 9000,
+          table: [[5000, 0.01, -400, -800]],
+        },
+      },
+    ]);
+    expect(context.epfParts?.A.low).toEqual([13, 11]);
+    expect(context.pcb?.individualRelief).toBe(9000);
+    expect(context.pcb?.table[0]?.[0]).toBe(5000);
+  });
 });

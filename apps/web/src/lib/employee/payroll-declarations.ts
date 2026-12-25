@@ -99,12 +99,20 @@ export async function upsertEmployeePayrollDeclarations(
     ? employee?.employee_profiles[0]
     : employee?.employee_profiles;
 
+  const { data: existingTax } = await supabase
+    .from("employee_tax_profiles")
+    .select("tp1_payload")
+    .eq("employee_id", employeeId)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+  const existingClaims = (existingTax?.tp1_payload ?? {}) as Record<string, number>;
+
   const { error: taxError } = await supabase.from("employee_tax_profiles").upsert({
     employee_id: employeeId,
     organization_id: organizationId,
     zakat_annual: values.zakatAnnual,
     zakat_monthly: values.zakatMonthly,
-    tp1_payload: { otherReliefs: values.otherReliefs },
+    tp1_payload: { ...existingClaims, otherReliefs: values.otherReliefs },
     updated_at: new Date().toISOString(),
   });
 

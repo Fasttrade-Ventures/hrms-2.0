@@ -28,6 +28,7 @@ type ProfileRow = {
   is_disabled?: boolean | null;
   lindung_opted_out?: boolean | null;
   socso_first_contribution_after_55?: boolean | null;
+  is_domestic_worker?: boolean | null;
 } | null;
 
 type CompensationRow = {
@@ -97,6 +98,7 @@ export function buildEmployeePayrunComputeInput(input: {
     taxProfile: input.taxProfile,
     profile: input.profile,
     dependents,
+    asOf: input.asOf,
   });
 
   return {
@@ -132,6 +134,15 @@ export function buildEmployeePayrunComputeInput(input: {
     isForeignWorker: Boolean(input.profile?.is_foreign_worker),
     citizenship: citizenshipFromProfile(input.profile),
     taxResident: input.profile?.tax_resident ?? true,
+    domesticWorker: Boolean(input.profile?.is_domestic_worker),
+    bikAnnual: money(String((input.taxProfile as { bik_amount?: number } | null)?.bik_amount ?? 0)),
+    livingAccommodationAnnual: money(
+      String((input.taxProfile as { living_accommodation?: number } | null)?.living_accommodation ?? 0),
+    ),
+    pcbSpecialScheme: (() => {
+      const scheme = (input.taxProfile as { pcb_special_scheme?: string | null } | null)?.pcb_special_scheme;
+      return scheme === "rep" || scheme === "knowledge_worker" || scheme === "c_suite" ? scheme : null;
+    })(),
     maritalCategory: tp1.maritalCategory,
     pcbCategory: tp1.pcbCategory,
     pcbManualAmount:

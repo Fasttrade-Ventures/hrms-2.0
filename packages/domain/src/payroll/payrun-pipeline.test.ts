@@ -35,6 +35,28 @@ function expectedNetWithPcb(
 }
 
 describe("computeEmployeePayrun", () => {
+  it("adds monthly BIK and living accommodation to PCB wages only", () => {
+    const high = {
+      ...baseInput,
+      lindungOptedOut: true,
+      lines: [{ code: "BASIC", amount: money(12000), flags }],
+    };
+    const without = computeEmployeePayrun(high);
+    const withBik = computeEmployeePayrun({
+      ...high,
+      bikAnnual: money(12000),
+      livingAccommodationAnnual: money(6000),
+    });
+    expect(withBik.gross.toNumber()).toBe(without.gross.toNumber());
+    expect(withBik.pcb.gt(without.pcb)).toBe(true);
+  });
+
+  it("excludes EIS for a domestic worker", () => {
+    const result = computeEmployeePayrun({ ...baseInput, domesticWorker: true, lindungOptedOut: true });
+    expect(result.eisEmployee.toNumber()).toBe(0);
+    expect(result.eisEmployer.toNumber()).toBe(0);
+  });
+
   it("computes statutory stack for basic salary", () => {
     const result = computeEmployeePayrun(baseInput);
 

@@ -105,6 +105,12 @@ export type EmployeePayrunInput = {
   maritalCategory?: "single" | "married";
   statutoryRules?: StatutoryRuleContext;
   pcbManualAmount?: Money | null;
+  /** Annual BIK used only for PCB Y1 (LHDN: monthly amount = annual / 12). */
+  bikAnnual?: Money;
+  /** Annual VOLA used only for PCB Y1. */
+  livingAccommodationAnnual?: Money;
+  pcbSpecialScheme?: "rep" | "knowledge_worker" | "c_suite" | null;
+  domesticWorker?: boolean;
   /** Organization country. Omitted means Malaysia. */
   country?: OrganizationCountry;
   /** Australian withholding. Omitted means PAYG and super stay zero. */
@@ -205,9 +211,15 @@ function epfContribution(input: {
   employeeRate: number;
   employerRate: number;
   voluntaryExtraRate: number;
+  parts?: StatutoryRuleContext["epfParts"];
 }): { employee: Money; employer: Money } {
   const part = epfSchedulePart(input.citizenship, input.age);
-  const statutory = epfThirdSchedule({ wage: input.wage, part, normalWage: input.normalWage });
+  const statutory = epfThirdSchedule({
+    wage: input.wage,
+    part,
+    normalWage: input.normalWage,
+    parts: input.parts,
+  });
   const employeeExtra =
     Math.max(0, input.employeeRate - STANDARD_EMPLOYEE_EPF_RATE) + Math.max(0, input.voluntaryExtraRate);
   const employerExtra = Math.max(0, input.employerRate - STANDARD_EMPLOYER_EPF_RATE);
@@ -366,6 +378,7 @@ export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayru
       employeeRate: input.epfEmployeeRate,
       employerRate: input.epfEmployerRate,
       voluntaryExtraRate: input.voluntaryEpfExtraRate,
+      parts: rules.epfParts,
     });
   const epf = epfFor(statutoryBase);
   const epfEmp = epf.employee;
@@ -378,13 +391,19 @@ export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayru
   const socsoWage = socsoWageBase.gt(0) ? socsoWageBase : statutoryBase;
   const socso = lookupSocsoContribution(socsoWage, socsoCategory, rules);
 
-  const eisCovered = isEisCovered({ citizenship, age: statutoryAge, profileEligible: input.eisEligible });
+  const eisCovered = isEisCovered({
+    citizenship,
+    age: statutoryAge,
+    profileEligible: input.eisEligible,
+    domesticWorker: input.domesticWorker,
+  });
   const eisEmp = eisEmployee(socsoWage, eisCovered, rules);
   const eisEr = eisEmployer(socsoWage, eisCovered, rules);
 
   const zakatDeduction = input.zakatMonthly.gt(0) ? roundCents(input.zakatMonthly) : money(0);
 
-  const pcbGross = pcbWageBase.gt(0) ? pcbWageBase : statutoryBase;
+  const monthlyBikForBase = (input.bikAnnual ?? money(0)).add(input.livingAccommodationAnnual ?? money(0)).div(12);
+  const pcbGross = (pcbWageBase.gt(0) ? pcbWageBase : statutoryBase).add(monthlyBikForBase);
   const additionalPcbWage = pcbWageBase.gt(0)
     ? input.lines.reduce(
         (total, line) => (line.flags.isPcb && isAdditionalRemuneration(line) ? total.add(line.amount) : total),
@@ -405,6 +424,9 @@ export function computeEmployeePayrun(input: EmployeePayrunInput): EmployeePayru
     asOf: input.asOf,
     category: resolvePcbCategory(input),
     resident: input.taxResident ?? true,
+    specialScheme: input.pcbSpecialScheme,
+    table: rules.pcb?.table,
+    individualRelief: rules.pcb?.individualRelief,
   }).total;
   const pcb = input.pcbManualAmount != null ? input.pcbManualAmount : autoPcb;
 

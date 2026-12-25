@@ -22,12 +22,16 @@ type PrecheckRow = {
         citizenship: string | null;
         ic_number: string | null;
         passport_number?: string | null;
+        epf_employee_rate?: number | null;
+        lindung_opted_out?: boolean | null;
       }
     | Array<{
         date_of_birth: string | null;
         citizenship: string | null;
         ic_number: string | null;
         passport_number?: string | null;
+        epf_employee_rate?: number | null;
+        lindung_opted_out?: boolean | null;
       }>
     | null;
   contract_end_date?: string | null;
@@ -54,6 +58,23 @@ export function statutoryGapsFor(profile: {
   return missing;
 }
 
+/** Written elections that must be stored before a higher EPF rate or LINDUNG opt-out is used. */
+export function electionDocumentGapsFor(input: {
+  epfEmployeeRate?: number | null;
+  lindungOptedOut?: boolean | null;
+  documentTypes: string[];
+}): string[] {
+  const types = input.documentTypes.map((name) => name.toLowerCase());
+  const missing: string[] = [];
+  if ((input.epfEmployeeRate ?? 11) > 11 && !types.some((name) => name.includes("kwsp 17a"))) {
+    missing.push("KWSP 17A (AHL) form for the higher EPF employee rate");
+  }
+  if (input.lindungOptedOut && !types.some((name) => name.includes("lindung"))) {
+    missing.push("LINDUNG 24 Jam opt-out form");
+  }
+  return missing;
+}
+
 function isOverSixty(dateOfBirth: string, asOf = new Date()): boolean {
   const [year, month, day] = dateOfBirth.slice(0, 10).split("-").map(Number);
   if (!year || !month || !day) return false;
@@ -70,21 +91,45 @@ export async function listStatutoryDataGaps(): Promise<StatutoryDataGap[]> {
 
   const { data, error } = await supabase
     .from("employees")
-    .select("id, employee_number, full_name, contract_end_date, employee_profiles(date_of_birth, citizenship, ic_number, passport_number)")
+    .select(
+      "id, employee_number, full_name, contract_end_date, employee_profiles(date_of_birth, citizenship, ic_number, passport_number, epf_employee_rate, lindung_opted_out)",
+    )
     .eq("organization_id", organizationId)
     .eq("status", "active")
     .order("full_name");
   if (error) throw new Error(error.message);
 
+  const employeeIds = (data ?? []).map((row) => row.id);
+  const { data: documents } = employeeIds.length
+    ? await supabase
+        .from("employee_documents")
+        .select("employee_id, document_type")
+        .eq("organization_id", organizationId)
+        .in("employee_id", employeeIds)
+    : { data: [] };
+  const docsByEmployee = new Map<string, string[]>();
+  for (const doc of documents ?? []) {
+    const list = docsByEmployee.get(doc.employee_id) ?? [];
+    list.push(String(doc.document_type ?? ""));
+    docsByEmployee.set(doc.employee_id, list);
+  }
+
   return ((data ?? []) as PrecheckRow[]).flatMap((row) => {
     const profile = Array.isArray(row.employee_profiles)
       ? (row.employee_profiles[0] ?? null)
       : row.employee_profiles;
-    const missing = statutoryGapsFor(
-      profile
-        ? { ...profile, contract_end_date: row.contract_end_date ?? null }
-        : { date_of_birth: null, citizenship: null, ic_number: null, contract_end_date: row.contract_end_date ?? null },
-    );
+    const missing = [
+      ...statutoryGapsFor(
+        profile
+          ? { ...profile, contract_end_date: row.contract_end_date ?? null }
+          : { date_of_birth: null, citizenship: null, ic_number: null, contract_end_date: row.contract_end_date ?? null },
+      ),
+      ...electionDocumentGapsFor({
+        epfEmployeeRate: profile?.epf_employee_rate,
+        lindungOptedOut: profile?.lindung_opted_out,
+        documentTypes: docsByEmployee.get(row.id) ?? [],
+      }),
+    ];
     return missing.length
       ? [{ employeeId: row.id, employeeNumber: row.employee_number, fullName: row.full_name, missing }]
       : [];

@@ -173,6 +173,15 @@ export function EmployeeCompensationPanel({
                   EIS eligible (ages 18–59, citizens and PR only are applied automatically)
                 </span>
               </label>
+              <label className="flex items-center gap-2 text-sm md:col-span-2">
+                <input
+                  className="size-4 rounded border border-input"
+                  defaultChecked={compensation.domesticWorker ?? false}
+                  name="domesticWorker"
+                  type="checkbox"
+                />
+                <span className="text-muted-foreground">Domestic worker (excluded from EIS)</span>
+              </label>
               <input name="myStatutoryFlags" type="hidden" value="1" />
               <label className="flex items-center gap-2 text-sm md:col-span-2">
                 <input

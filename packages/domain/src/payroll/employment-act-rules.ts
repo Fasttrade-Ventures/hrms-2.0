@@ -258,9 +258,17 @@ export function malaysiaLabourRegime(state: string | null | undefined): Malaysia
   return "peninsular";
 }
 
-/** Peninsular EA s.60A is 45 hours. Sabah Cap. 67 and Sarawak Cap. 76 cap a week at 48 hours. */
+/**
+ * Peninsular EA s.60A and Sabah Cap. 67 s.104 cap a week at 45 hours.
+ * Sarawak Cap. 76 s.105 caps a week at 48 hours.
+ */
 export function malaysiaMaxWeeklyHours(state: string | null | undefined): number {
-  return malaysiaLabourRegime(state) === "peninsular" ? EA_MAX_WEEKLY_HOURS : 48;
+  return malaysiaLabourRegime(state) === "sarawak" ? 48 : EA_MAX_WEEKLY_HOURS;
+}
+
+/** Notice under EA s.12, Sabah Cap. 67 s.11 and Sarawak Cap. 76 s.12 is 4 / 6 / 8 weeks. */
+export function malaysiaNoticePeriodWeeks(yearsOfService: number, _state?: string | null): number {
+  return eaNoticePeriodWeeks(yearsOfService);
 }
 
 /**
@@ -270,10 +278,10 @@ export function malaysiaMaxWeeklyHours(state: string | null | undefined): number
 export function eaJurisdictionNote(branchName: string, state: string | null | undefined): string | null {
   const regime = malaysiaLabourRegime(state);
   if (regime === "sabah") {
-    return `${branchName} is in Sabah: the Sabah Labour Ordinance (Cap. 67) applies. Leave floors match the Ordinance; weekly hours are checked against 48.`;
+    return `${branchName} is in Sabah: the Sabah Labour Ordinance (Cap. 67) applies. Leave floors match the Ordinance; weekly hours are checked against 45. Overtime, rest-day and public-holiday rates match Cap. 67 ss.103–104C.`;
   }
   if (regime === "sarawak") {
-    return `${branchName} is in Sarawak: the Sarawak Labour Ordinance (Cap. 76) applies. Leave floors match the Ordinance; weekly hours are checked against 48.`;
+    return `${branchName} is in Sarawak: the Sarawak Labour Ordinance (Cap. 76) applies. Leave floors match the Ordinance; weekly hours are checked against 48. Overtime, rest-day and public-holiday rates match Cap. 76 ss.104–105C.`;
   }
   return null;
 }

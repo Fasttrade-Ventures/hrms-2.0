@@ -1,4 +1,6 @@
 import { buildSimplePdf } from "@/lib/files/simple-pdf";
+import { sumTp1ReliefClaims, type Tp1ClaimMap } from "@hrms/domain";
+
 import { buildTp1InputFromEmployeeData } from "@/lib/payroll/tp1-profile";
 
 import { storePayrollExport } from "./store";
@@ -419,7 +421,7 @@ async function loadYearEndEmployees(
       pcbCategory: tp1.pcbCategory,
       childCount: tp1.childCount,
       childRelief: Number(tp1.tp1.children),
-      tp1Reliefs: Number((taxProfile?.tp1_payload as { otherReliefs?: number } | null)?.otherReliefs ?? 0),
+      tp1Reliefs: sumTp1ReliefClaims((taxProfile?.tp1_payload ?? {}) as Tp1ClaimMap, `${calendarYear}-12-31`),
       tp1Zakat: Number(taxProfile?.zakat_annual ?? 0),
       bikAmount: Number(taxProfile?.bik_amount ?? 0),
       livingAccommodation: Number(taxProfile?.living_accommodation ?? 0),
@@ -596,6 +598,83 @@ export async function generateBorangESummary(
     fileName: `borang-e-summary-${calendarYear}-${branchId ?? "org"}.pdf`,
     contentType: "application/pdf",
     body: pdf,
+    generatedBy: actorUserId,
+  });
+}
+
+const PCB2_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** LHDN PCB 2(II) statement of MTD/CP38 deducted, required for payroll-software verification. */
+export async function generatePcb2Pdf(employeeId: string, calendarYear: number, actorUserId: string) {
+  await assertMalaysianOrganization();
+  const { createClient } = await import("@/lib/supabase/server");
+  const organizationId = await requireOrganizationId();
+  const supabase = await createClient();
+  const { data: employee } = await supabase
+    .from("employees")
+    .select("id, employee_number, full_name, employee_profiles(ic_number, passport_number, tax_number)")
+    .eq("organization_id", organizationId)
+    .eq("id", employeeId)
+    .maybeSingle();
+  if (!employee) throw new Error("Employee not found.");
+  const profile = Array.isArray(employee.employee_profiles)
+    ? employee.employee_profiles[0]
+    : employee.employee_profiles;
+
+  const { data: items, error } = await supabase
+    .from("payroll_payrun_items")
+    .select("pcb, payroll_payruns!inner(status, period_year, period_month)")
+    .eq("organization_id", organizationId)
+    .eq("employee_id", employeeId)
+    .eq("payroll_payruns.status", "locked")
+    .eq("payroll_payruns.period_year", calendarYear);
+  if (error) throw new Error(error.message);
+
+  const byMonth = new Map<number, number>();
+  for (const item of items ?? []) {
+    const payrun = Array.isArray(item.payroll_payruns) ? item.payroll_payruns[0] : item.payroll_payruns;
+    const month = Number((payrun as { period_month?: number } | null)?.period_month ?? 0);
+    if (month >= 1 && month <= 12) byMonth.set(month, (byMonth.get(month) ?? 0) + Number(item.pcb ?? 0));
+  }
+
+  const employer = await resolveEmployerIdentity(null);
+  const total = [...byMonth.values()].reduce((sum, value) => sum + value, 0);
+  const lines = [
+    `PCB 2(II)  STATEMENT OF TAX DEDUCTION  ${calendarYear}`,
+    `Employer: ${employer.employerName}     No. E: ${employer.employerNumber || "-"}`,
+    `Employee: ${employee.full_name}     Staff no.: ${employee.employee_number ?? "-"}`,
+    `IC / passport: ${profile?.ic_number || profile?.passport_number || "-"}     Tax no.: ${profile?.tax_number || "-"}`,
+    "",
+    "Month                 PCB (RM)        CP38 (RM)",
+    ...PCB2_MONTHS.map((name, index) => {
+      const pcb = byMonth.get(index + 1) ?? 0;
+      return `${name.padEnd(20)} ${pcb.toFixed(2).padStart(10)}     0.00`;
+    }),
+    "",
+    `Total PCB: RM ${total.toFixed(2)}`,
+    "Generated from locked payruns. Receipt numbers are recorded when the employer remits CP39.",
+  ];
+
+  return storePayrollExport({
+    payrunId: null,
+    branchId: null,
+    exportType: "pcb2_pdf",
+    fileName: `pcb2-${calendarYear}-${employee.employee_number || employeeId.slice(0, 8)}.pdf`,
+    contentType: "application/pdf",
+    body: buildSimplePdf(lines),
     generatedBy: actorUserId,
   });
 }
