@@ -480,16 +480,14 @@ async function ensureAdminEmployee(
     shifts: WEEKDAYS_9_TO_5,
   };
   await check(
-    admin
-      .from("employee_profiles")
-      .upsert(
-        {
-          employee_id: employeeId,
-          organization_id: organizationId,
-          ...auProfile(adminProfile, 0, new Map()),
-        },
-        { onConflict: "employee_id" },
-      ),
+    admin.from("employee_profiles").upsert(
+      {
+        employee_id: employeeId,
+        organization_id: organizationId,
+        ...auProfile(adminProfile, 0, new Map()),
+      },
+      { onConflict: "employee_id" },
+    ),
     "employee_profiles (admin)",
   );
   await upsertCompensation(admin, organizationId, employeeId, adminProfile);
@@ -547,16 +545,14 @@ async function ensureEmployees(
     }
 
     await check(
-      admin
-        .from("employee_profiles")
-        .upsert(
-          {
-            employee_id: employeeId,
-            organization_id: organizationId,
-            ...auProfile(employee, offset + 1, packs),
-          },
-          { onConflict: "employee_id" },
-        ),
+      admin.from("employee_profiles").upsert(
+        {
+          employee_id: employeeId,
+          organization_id: organizationId,
+          ...auProfile(employee, offset + 1, packs),
+        },
+        { onConflict: "employee_id" },
+      ),
       `employee_profiles ${employee.number}`,
     );
     await upsertCompensation(admin, organizationId, employeeId, employee);
@@ -665,7 +661,7 @@ async function typeIds(
   return new Map((data ?? []).map((row) => [row.name as string, row.id as string]));
 }
 
-/** Inserts the rows once; rows tagged "[seed]" are left alone on later runs. */
+/** Inserts the rows once; a later run finds them by their reason or description and skips. */
 async function insertSeedRowsOnce(
   admin: SupabaseClient,
   table: "leave_requests" | "claims" | "overtime_requests",
@@ -677,7 +673,10 @@ async function insertSeedRowsOnce(
     .from(table)
     .select("id", { count: "exact", head: true })
     .eq("organization_id", organizationId)
-    .like(textColumn, "[seed]%");
+    .in(
+      textColumn,
+      rows.map((row) => String(row[textColumn])),
+    );
   if (error) throw new Error(`${table}: ${error.message}`);
   if (count) return;
   await check(admin.from(table).insert(rows), table);
@@ -706,7 +705,7 @@ async function seedRequests(
         end_date: "2026-12-15",
         days: 2,
         half_day: false,
-        reason: "[seed] Family holiday (15.2 h)",
+        reason: "Family holiday (15.2 h)",
         status: "approved",
       },
       {
@@ -716,7 +715,7 @@ async function seedRequests(
         end_date: "2026-12-09",
         days: 0.5,
         half_day: true,
-        reason: "[seed] GP appointment (3.8 h)",
+        reason: "GP appointment (3.8 h)",
         status: "approved",
       },
       {
@@ -726,7 +725,7 @@ async function seedRequests(
         end_date: "2027-01-08",
         days: 5,
         half_day: false,
-        reason: "[seed] Summer break (38 h)",
+        reason: "Summer break (38 h)",
         status: "pending",
       },
     ].map((row) => ({ organization_id: organizationId, ...row })),
@@ -742,7 +741,7 @@ async function seedRequests(
         claim_type_id: required(claims.get("Transport"), "Transport"),
         amount: 64.5,
         receipt_date: "2026-12-08",
-        description: "[seed] Opal card top-up for client visit",
+        description: "Opal card top-up for client visit",
         status: "approved",
       },
       {
@@ -750,7 +749,7 @@ async function seedRequests(
         claim_type_id: required(claims.get("Meal"), "Meal"),
         amount: 48.9,
         receipt_date: "2026-12-10",
-        description: "[seed] Working lunch with auditors",
+        description: "Working lunch with auditors",
         status: "approved",
       },
       {
@@ -758,7 +757,7 @@ async function seedRequests(
         claim_type_id: required(claims.get("Other"), "Other"),
         amount: 129,
         receipt_date: "2026-12-16",
-        description: "[seed] RSA refresher course",
+        description: "RSA refresher course",
         status: "pending",
       },
     ].map((row) => ({ organization_id: organizationId, ...row })),
@@ -774,7 +773,7 @@ async function seedRequests(
         work_date: "2026-12-17",
         hours: 2,
         rate_type: "1.5",
-        reason: "[seed] End-of-year campaign launch",
+        reason: "End-of-year campaign launch",
         status: "approved",
       },
       {
@@ -782,7 +781,7 @@ async function seedRequests(
         work_date: "2026-12-22",
         hours: 1.5,
         rate_type: "1.5",
-        reason: "[seed] Newsletter send",
+        reason: "Newsletter send",
         status: "pending",
       },
     ].map((row) => ({ organization_id: organizationId, ...row })),
