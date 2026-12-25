@@ -448,6 +448,25 @@ describe("award pack extensions", () => {
     expect(lines.find((row) => row.code === "paid_leave")).toMatchObject({ amount: 228 });
   });
 
+  it("pays the leave loading on the exact percentage, not a rate rounded to cents", () => {
+    const lines = interpretAward({
+      pack: {
+        ...retailLike,
+        classifications: [{ code: "L3", name: "Level 3", hourlyRate: 31.11 }],
+      },
+      classificationCode: "L3",
+      employmentBasis: "full_time",
+      slices: [],
+      paidLeaveHours: [{ hours: 22.8, kind: "annual_leave" }],
+      allowanceCodes: [],
+    });
+    expect(lines.find((row) => row.code === "annual_leave")?.amount).toBe(709.31);
+    expect(lines.find((row) => row.code === "leave_loading")).toMatchObject({
+      rate: 5.4443,
+      amount: 124.13,
+    });
+  });
+
   it("pays no leave loading when the pack has none", () => {
     const lines = interpretAward({
       pack: fixturePack,

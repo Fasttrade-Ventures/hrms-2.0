@@ -433,10 +433,11 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
     hours: number,
     rate: number,
     name?: string,
+    exactRate = false,
   ) => {
     const roundedHours = round2(hours);
     if (roundedHours === 0) return;
-    const roundedRate = round2(rate);
+    const roundedRate = exactRate ? money(rate).toDecimalPlaces(4).toNumber() : round2(rate);
     lines.push({
       code,
       name: name ?? LINE_NAMES[code],
@@ -452,7 +453,13 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
   push("annual_leave", annualLeaveHours, base);
   push("paid_leave", leaveHours, base);
   if (input.pack.annualLeaveLoading) {
-    push("leave_loading", annualLeaveHours, base * input.pack.annualLeaveLoading);
+    push(
+      "leave_loading",
+      annualLeaveHours,
+      money(base).times(input.pack.annualLeaveLoading).toNumber(),
+      undefined,
+      true,
+    );
   }
   const overtimeLoading =
     casual && input.pack.casualOvertimeIncludesLoading ? input.pack.casualLoadingRate : 0;
