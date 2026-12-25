@@ -85,7 +85,7 @@ export function AnalyticsDashboard({
         <StatCard hint="In selected period" label="Joiners" value={String(cockpit.kpis.joiners)} />
         <StatCard hint="Best-effort exits" label="Leavers" value={String(cockpit.kpis.leavers)} />
         <StatCard
-          hint={`${cockpit.kpis.leaveRemainingDays} days remaining`}
+          hint={cockpit.kpis.leaveRemainingHint}
           label="Leave liability (est.)"
           value={formatMoney(cockpit.kpis.leaveLiability, cockpit.currency)}
         />

@@ -4,6 +4,8 @@ export type ReportDefinition = {
   slug: ReportSlug;
   title: string;
   description: string;
+  /** Australian organizations show leave in hours. */
+  auDescription?: string;
   usesDateRange: boolean;
   usesAsOf: boolean;
 };
@@ -13,6 +15,7 @@ export const REPORT_CATALOG: ReportDefinition[] = [
     slug: "leave-balances",
     title: "Leave balances",
     description: "Entitlement, used, pending, and remaining days per employee and leave type.",
+    auDescription: "Entitlement, used, pending, and remaining hours per employee and leave type.",
     usesDateRange: false,
     usesAsOf: true,
   },
@@ -74,6 +77,16 @@ export const REPORT_CATALOG: ReportDefinition[] = [
   },
 ];
 
-export function getReportDefinition(slug: ReportSlug): ReportDefinition | undefined {
-  return REPORT_CATALOG.find((report) => report.slug === slug);
+export function reportForCountry(report: ReportDefinition, country: "MY" | "AU"): ReportDefinition {
+  return country === "AU" && report.auDescription
+    ? { ...report, description: report.auDescription }
+    : report;
+}
+
+export function getReportDefinition(
+  slug: ReportSlug,
+  country: "MY" | "AU" = "MY",
+): ReportDefinition | undefined {
+  const report = REPORT_CATALOG.find((row) => row.slug === slug);
+  return report ? reportForCountry(report, country) : undefined;
 }

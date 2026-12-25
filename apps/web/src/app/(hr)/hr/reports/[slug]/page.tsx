@@ -26,7 +26,7 @@ export default async function HrReportSlugPage({
   if (!isReportSlug(slug)) notFound();
   const country = await getOrganizationCountry();
 
-  const definition = getReportDefinition(slug);
+  const definition = getReportDefinition(slug, country);
   if (!definition) notFound();
 
   const raw = await searchParams;

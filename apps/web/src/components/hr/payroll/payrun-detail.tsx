@@ -14,6 +14,7 @@ import { PayrunTotalsSummary } from "@/components/hr/payroll/payrun-totals-summa
 import { PayrunCalculatorCompare } from "@/components/hr/payroll/payrun-calculator-compare";
 import { DeletePayrunButton } from "@/components/hr/payroll/delete-payrun-button";
 import { HrPagination } from "@/components/hr/hr-ui.client";
+import { orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
 import type { AuAccountingSyncStatus } from "@/lib/integrations/au-payroll/sync";
 import type { BukucloudSyncStatus } from "@/lib/integrations/bukucloud/sync";
 import type { PayrunDetail } from "@/lib/payroll/queries";
@@ -63,6 +64,7 @@ export function PayrunDetailView({
   } | null;
 }) {
   const periodLabel = `${payrun.periodYear}-${String(payrun.periodMonth).padStart(2, "0")}`;
+  const timeZone = orgTimezoneForCountry(payrun.country, null);
   const totalPages = Math.max(1, Math.ceil(payrun.itemTotal / payrun.pageSize));
   const pageLinks = Array.from({ length: totalPages }, (_, index) => {
     const pageNumber = index + 1;
@@ -198,7 +200,9 @@ export function PayrunDetailView({
 
       <p className="text-xs text-muted-foreground">
         Period {periodLabel} · {formatDate(payrun.earningPeriodStart)} → {formatDate(payrun.earningPeriodEnd)}
-        {payrun.lockedAt ? ` · Locked ${formatDateTime(payrun.lockedAt)}` : ""}
+        {payrun.lockedAt
+          ? ` · Locked ${formatDateTime(payrun.lockedAt, payrun.country, timeZone)}`
+          : ""}
       </p>
     </div>
   );

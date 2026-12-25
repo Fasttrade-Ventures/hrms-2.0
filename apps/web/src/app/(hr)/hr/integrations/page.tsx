@@ -69,7 +69,7 @@ export default async function IntegrationsHubPage({
     {
       href: "/hr/integrations/api?tab=hirix-core",
       title: "Hirix Core",
-      description: "Add newly onboarded hires from Hirix Core to BukuHR without re-typing.",
+      description: "Add newly onboarded hires from Hirix Core to Hirix HR without re-typing.",
       tier: "Enterprise",
       enabled: hasApi,
     },

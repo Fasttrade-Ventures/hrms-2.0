@@ -25,7 +25,7 @@ export default async function AuditorReportSlugPage({
   const country = await getOrganizationCountry();
   if (!isReportSlug(slug)) notFound();
 
-  const definition = getReportDefinition(slug);
+  const definition = getReportDefinition(slug, country);
   if (!definition) notFound();
 
   const raw = await searchParams;

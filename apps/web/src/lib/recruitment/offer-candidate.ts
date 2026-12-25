@@ -352,6 +352,7 @@ async function sendAgreementForAcceptedOffer(
         workLocation: letterContext.workLocation,
         companyEmail: letterContext.companyEmail,
         companyPhone: letterContext.companyPhone,
+        timeZone: letterContext.timeZone,
       }),
       letterhead,
     );

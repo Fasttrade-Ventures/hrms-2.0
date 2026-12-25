@@ -110,7 +110,9 @@ export function EmployeeCompensationPanel({
           <label className="space-y-1 text-sm">
             <span className="text-muted-foreground">Hourly OT rate override ({unit})</span>
             <p className="text-xs text-muted-foreground">
-              Optional. Leave blank to use standard salary formula: basic / 26 * multiplier * hours.
+              {isMy
+                ? "Optional. Leave blank to use standard salary formula: basic / 26 * multiplier * hours."
+                : "Optional. Leave blank to use the hourly rate above (or annual salary / 52 / 38 when it is blank) * multiplier * hours."}
             </p>
             <input
               className="flex h-9 w-full rounded-md border border-input bg-background px-3"

@@ -16,10 +16,16 @@ export function formatPortalMonth(date: Date, country?: DisplayCountry | null): 
   return date.toLocaleDateString(localeForCountry(country), { month: "long", year: "numeric" });
 }
 
-export function formatPortalTime(date: Date, country?: DisplayCountry | null, hour12 = true): string {
+export function formatPortalTime(
+  date: Date,
+  country?: DisplayCountry | null,
+  hour12 = true,
+  timeZone?: string,
+): string {
   return date.toLocaleTimeString(localeForCountry(country), {
     hour: "2-digit",
     minute: "2-digit",
     hour12,
+    timeZone,
   });
 }

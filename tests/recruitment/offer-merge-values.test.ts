@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import { buildOfferMergeValues, formatEmploymentTypeLabel } from "@/lib/recruitment/offers";
+import {
+  buildOfferMergeValues,
+  formatEmploymentTypeLabel,
+  formatOfferDate,
+} from "@/lib/recruitment/offers";
 
 describe("buildOfferMergeValues", () => {
   it("includes requisition, offer date, and company contact tags", () => {
@@ -38,5 +42,12 @@ describe("buildOfferMergeValues", () => {
     expect(formatEmploymentTypeLabel("intern")).toBe("Intern");
     expect(formatEmploymentTypeLabel("Seasonal")).toBe("Seasonal");
     expect(formatEmploymentTypeLabel(null)).toBe("");
+  });
+
+  it("dates the offer in the organization timezone", () => {
+    const instant = new Date("2026-11-10T14:30:00Z");
+    expect(formatOfferDate(instant)).toBe("10 November 2026");
+    expect(formatOfferDate(instant, "Asia/Kuala_Lumpur")).toBe("10 November 2026");
+    expect(formatOfferDate(instant, "Australia/Sydney")).toBe("11 November 2026");
   });
 });

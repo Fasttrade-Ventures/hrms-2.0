@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { REPORT_CATALOG } from "@/lib/reports/catalog";
+import { REPORT_CATALOG, reportForCountry } from "@/lib/reports/catalog";
 
 const BRANCH_ADMIN_EXCLUDED = new Set(["asset-register", "performance-snapshot"]);
 
@@ -49,10 +49,11 @@ export function ReportsHub({
 }) {
   const payrollHref = portal === "hr" ? "/hr/payroll" : undefined;
   const showQuickExports = portal === "hr";
-  const catalog =
+  const catalog = (
     portal === "branch-admin"
       ? REPORT_CATALOG.filter((report) => !BRANCH_ADMIN_EXCLUDED.has(report.slug))
-      : REPORT_CATALOG;
+      : REPORT_CATALOG
+  ).map((report) => reportForCountry(report, country));
 
   return (
     <div className="space-y-6">

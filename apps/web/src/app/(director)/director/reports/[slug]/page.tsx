@@ -28,7 +28,7 @@ export default async function DirectorReportSlugPage({
   const { slug } = await params;
   if (!isReportSlug(slug)) notFound();
 
-  const definition = getReportDefinition(slug);
+  const definition = getReportDefinition(slug, country);
   if (!definition) notFound();
 
   const raw = await searchParams;

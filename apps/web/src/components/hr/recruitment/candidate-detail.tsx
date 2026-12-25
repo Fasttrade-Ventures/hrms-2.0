@@ -50,10 +50,11 @@ function formatStageLabel(stage: string): string {
   return stage.replaceAll("_", " ");
 }
 
-function formatTimestamp(iso: string): string {
+function formatTimestamp(iso: string, timeZone: string): string {
   return new Date(iso).toLocaleString(undefined, {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone,
   });
 }
 
@@ -248,6 +249,7 @@ export function CandidateDetail({
   offerTemplates,
   hasAgreementTemplate,
   canManageLetters,
+  timeZone,
 }: {
   detail: ApplicationDetail;
   requisitionId: string;
@@ -255,6 +257,7 @@ export function CandidateDetail({
   offerTemplates: OfferTemplateOption[];
   hasAgreementTemplate: boolean;
   canManageLetters: boolean;
+  timeZone: string;
 }) {
   const [moveState, moveAction, movePending] = useActionState(moveStageAction, initialState);
   const [createOfferState, createOfferFormAction, createOfferPending] = useActionState(
@@ -544,6 +547,7 @@ export function CandidateDetail({
             updateOfferFormAction={updateOfferFormAction}
             editLetterBody={editLetterBody}
             editTemplateId={editTemplateId}
+            timeZone={timeZone}
           />
         ) : (
           <p className="text-sm text-muted-foreground">
@@ -583,7 +587,7 @@ export function CandidateDetail({
                     : ""}
                   {formatStageLabel(row.to_stage)}
                 </p>
-                <p className="text-xs text-muted-foreground">{formatTimestamp(row.created_at)}</p>
+                <p className="text-xs text-muted-foreground">{formatTimestamp(row.created_at, timeZone)}</p>
                 {row.notes?.trim() ? (
                   <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{row.notes}</p>
                 ) : null}
@@ -643,6 +647,7 @@ function OfferPanel({
   onEditLetterBodyChange,
   agreementBody,
   onAgreementBodyChange,
+  timeZone,
 }: {
   offer: OfferRow;
   offerStatus: OfferStatus;
@@ -665,6 +670,7 @@ function OfferPanel({
   onEditLetterBodyChange: (html: string) => void;
   agreementBody: string;
   onAgreementBodyChange: (html: string) => void;
+  timeZone: string;
 }) {
   const isDraft = offer.status === "draft";
   const canEditAgreement = canEditAgreementBody({
@@ -722,11 +728,13 @@ function OfferPanel({
 
       {offer.sent_at || offer.accepted_at || offer.agreement_sent_at ? (
         <p className="text-xs text-muted-foreground">
-          {offer.sent_at ? `Sent ${formatTimestamp(offer.sent_at)}` : null}
+          {offer.sent_at ? `Sent ${formatTimestamp(offer.sent_at, timeZone)}` : null}
           {offer.sent_at && offer.accepted_at ? " · " : null}
-          {offer.accepted_at ? `Accepted ${formatTimestamp(offer.accepted_at)}` : null}
+          {offer.accepted_at ? `Accepted ${formatTimestamp(offer.accepted_at, timeZone)}` : null}
           {(offer.sent_at || offer.accepted_at) && offer.agreement_sent_at ? " · " : null}
-          {offer.agreement_sent_at ? `Agreement sent ${formatTimestamp(offer.agreement_sent_at)}` : null}
+          {offer.agreement_sent_at
+            ? `Agreement sent ${formatTimestamp(offer.agreement_sent_at, timeZone)}`
+            : null}
         </p>
       ) : null}
 

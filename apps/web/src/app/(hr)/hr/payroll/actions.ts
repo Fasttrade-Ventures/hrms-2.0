@@ -285,11 +285,12 @@ export async function deletePayrunAction(
   try {
     const session = await guardPayroll();
     await deletePayrun(payrunId, session.user.id);
-    revalidatePath("/hr/payroll");
-    redirect("/hr/payroll");
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Failed to delete payrun." };
   }
+
+  revalidatePath("/hr/payroll");
+  redirect("/hr/payroll");
 }
 
 export async function editPayrunLineAction(

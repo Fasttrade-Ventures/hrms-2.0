@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { CandidateDetail } from "@/components/hr/recruitment/candidate-detail";
 import { PortalPageHeader } from "@/components/portal/portal-primitives";
 import { requireRoleOrPermission } from "@/lib/auth/session";
+import { orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
 import { requireModule } from "@/lib/entitlements";
+import { getOrganizationCountry } from "@/lib/hr/organization";
 import { listActiveTemplatesByType } from "@/lib/letters/templates";
 import { getApplicationDetail } from "@/lib/recruitment/applications";
 
@@ -17,10 +19,11 @@ export default async function Page({
   const session = await requireRoleOrPermission(["hr_administrator", "organization_owner"], ["recruiter"]);
   const { requisitionId, applicationId } = await params;
 
-  const [detail, offerTemplates, agreementTemplates] = await Promise.all([
+  const [detail, offerTemplates, agreementTemplates, country] = await Promise.all([
     getApplicationDetail(requisitionId, applicationId),
     listActiveTemplatesByType("offer"),
     listActiveTemplatesByType("employment_agreement"),
+    getOrganizationCountry(),
   ]);
   if (!detail) notFound();
 
@@ -50,6 +53,7 @@ export default async function Page({
         }))}
         readOnly={readOnly}
         requisitionId={requisitionId}
+        timeZone={orgTimezoneForCountry(country, null)}
       />
     </div>
   );

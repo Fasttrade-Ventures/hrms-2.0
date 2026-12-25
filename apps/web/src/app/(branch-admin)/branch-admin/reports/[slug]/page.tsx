@@ -35,7 +35,7 @@ export default async function BranchReportSlugPage({
   const { slug } = await params;
   if (!isReportSlug(slug) || !BRANCH_REPORT_SLUGS.has(slug)) notFound();
 
-  const definition = getReportDefinition(slug);
+  const definition = getReportDefinition(slug, country);
   if (!definition) notFound();
 
   const raw = await searchParams;

@@ -2,7 +2,7 @@ import { defaultAnnualLeaveDays, leaveLiabilityAmount, paidAnnualLeaveDays } fro
 
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
-import { payrollCompositionNames } from "@/lib/analytics/composition";
+import { leaveRemainingHint, payrollCompositionNames } from "@/lib/analytics/composition";
 
 import {
   addToMonthSeries,
@@ -62,6 +62,7 @@ export type AnalyticsCockpit = {
     leavers: number;
     leaveLiability: number;
     leaveRemainingDays: number;
+    leaveRemainingHint: string;
     lastPayrunNet: number;
     lastPayrunLabel: string | null;
     openRequisitions: number;
@@ -451,6 +452,7 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
       leavers,
       leaveLiability: Math.round(leaveLiability),
       leaveRemainingDays,
+      leaveRemainingHint: leaveRemainingHint(leaveRemainingDays, country, standardDayHours),
       lastPayrunNet: Math.round(lastPayrunNet),
       lastPayrunLabel: lastPayrun?.period_label ?? null,
       openRequisitions,

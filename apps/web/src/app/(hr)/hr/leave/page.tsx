@@ -23,7 +23,7 @@ export default async function HrLeavePage({
   const raw = await searchParams;
   const filters = parseReportFilters(raw);
   const slug = "leave-balances" as const;
-  const definition = getReportDefinition(slug)!;
+  const definition = getReportDefinition(slug, country)!;
 
   const [pendingApprovals, { branches, departments }, result, entitlements] = await Promise.all([
     listOrgPendingApprovals().then((rows) => rows.filter((row) => row.requestType === "leave")),

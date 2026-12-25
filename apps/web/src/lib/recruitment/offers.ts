@@ -11,6 +11,7 @@ import { renderLetterPdf } from "@/lib/letters/render-pdf";
 import { OFFER_TOKEN_TTL_DAYS, createOfferToken } from "@/lib/recruitment/offer-tokens";
 import { copyStarterPack } from "@/lib/recruitment/starter-pack";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { DEFAULT_ORG_TIMEZONE } from "@/lib/datetime/org-timezone";
 import { getNextEmployeeNumber } from "@/lib/employees/organization";
 
 import {
@@ -136,13 +137,13 @@ export function formatEmploymentTypeLabel(value: string | null | undefined): str
   return EMPLOYMENT_TYPE_LABELS[key] ?? value.trim();
 }
 
-/** Offer letter date in Malaysia locale (e.g. 11 November 2026). */
-export function formatOfferDate(date: Date = new Date()): string {
+/** Offer letter date in the org timezone (e.g. 11 November 2026). */
+export function formatOfferDate(date: Date = new Date(), timeZone = DEFAULT_ORG_TIMEZONE): string {
   return date.toLocaleDateString("en-MY", {
     day: "numeric",
     month: "long",
     year: "numeric",
-    timeZone: "Asia/Kuala_Lumpur",
+    timeZone,
   });
 }
 
@@ -161,6 +162,7 @@ export function buildOfferMergeValues(input: {
   workLocation?: string | null;
   companyEmail?: string | null;
   companyPhone?: string | null;
+  timeZone?: string;
 }): LetterMergeValues {
   return {
     candidate_name: input.candidateName,
@@ -171,7 +173,7 @@ export function buildOfferMergeValues(input: {
     start_date: input.startDate,
     organization_name: input.organizationName,
     requisition_title: input.requisitionTitle,
-    offer_date: input.offerDate?.trim() || formatOfferDate(),
+    offer_date: input.offerDate?.trim() || formatOfferDate(new Date(), input.timeZone),
     department: input.department?.trim() || "",
     employment_type: formatEmploymentTypeLabel(input.employmentType),
     work_location: input.workLocation?.trim() || "",
@@ -353,6 +355,7 @@ export type OfferLetterContext = {
   companyEmail: string;
   companyPhone: string;
   organizationName: string;
+  timeZone: string;
 };
 
 /** Candidate + requisition + org contact fields used when merging letter templates. */
@@ -382,7 +385,7 @@ export async function loadApplicationLetterContext(
 
   const { data: organization } = await admin
     .from("organizations")
-    .select("name, company_email, company_phone")
+    .select("name, company_email, company_phone, timezone")
     .eq("id", organizationId)
     .maybeSingle();
 
@@ -398,6 +401,7 @@ export async function loadApplicationLetterContext(
     companyEmail: (organization?.company_email as string | null | undefined) ?? "",
     companyPhone: (organization?.company_phone as string | null | undefined) ?? "",
     organizationName: (organization?.name as string | null | undefined) ?? "Organization",
+    timeZone: (organization?.timezone as string | null | undefined) || DEFAULT_ORG_TIMEZONE,
   };
 }
 
@@ -445,6 +449,7 @@ export async function createOfferForApplication(
       workLocation: context.workLocation,
       companyEmail: context.companyEmail,
       companyPhone: context.companyPhone,
+      timeZone: context.timeZone,
     }),
     actorUserId: input.actorUserId,
   });
@@ -530,6 +535,7 @@ export async function updateDraftOffer(
       workLocation: context.workLocation,
       companyEmail: context.companyEmail,
       companyPhone: context.companyPhone,
+      timeZone: context.timeZone,
     }),
     actorUserId: input.actorUserId,
   });

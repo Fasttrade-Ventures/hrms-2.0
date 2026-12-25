@@ -20,15 +20,22 @@ export function RequestStatusPill({ status }: { status: string }) {
   return <StatusPill label={label} tone={tone} />;
 }
 
-export function formatDateTime(value: string | null | undefined, country?: DisplayCountry | null): string {
+export function formatDateTime(
+  value: string | null | undefined,
+  country?: DisplayCountry | null,
+  timeZone?: string,
+): string {
   if (!value) return "—";
 
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-  const day = String(d.getDate()).padStart(2, "0");
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}, ${formatPortalTime(d, country)}`;
+  const date = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone,
+  }).format(d);
+  return `${date}, ${formatPortalTime(d, country, true, timeZone)}`;
 }
 
 export function formatDate(value: string | null | undefined): string {
