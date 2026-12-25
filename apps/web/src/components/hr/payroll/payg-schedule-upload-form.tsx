@@ -43,8 +43,9 @@ export function PaygScheduleUploadForm() {
         {pending ? "Loading schedule…" : "Load PAYG schedule"}
       </Button>
       <p className="basis-full text-sm text-muted-foreground">
-        Hirix HR withholds from this schedule on the pay run. A missing schedule stops the pay run.
-        Nothing is sent to the ATO.
+        The ATO schedule for 1 July 2026 to 30 June 2027 is built in. Load a schedule here only when
+        the ATO publishes a new one; a loaded schedule is used before the built-in one. Nothing is
+        sent to the ATO.
       </p>
       {state.error ? (
         <p className="basis-full text-sm text-destructive" role="alert">

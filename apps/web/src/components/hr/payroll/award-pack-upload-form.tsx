@@ -43,6 +43,7 @@ export function AwardPackUploadForm() {
         {pending ? "Loading pack…" : "Load award pack"}
       </Button>
       <p className="basis-full text-sm text-muted-foreground">
+        The Clerks, General Retail and Hospitality award packs from 1 July 2026 are built in.
         The file is stored only when the checksum matches its bytes. Employees with no pack keep the
         stored hourly rate.
       </p>
