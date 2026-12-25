@@ -49,7 +49,7 @@ type ServerClient = Awaited<ReturnType<typeof createClient>>;
  * Recomputes a draft item from its stored lines. An Australian adjustment item stores only the
  * difference, so what was already paid is added back before PAYG and super are worked out.
  */
-async function recomputeItem(input: {
+export async function recomputePayrunItem(input: {
   supabase: ServerClient;
   organizationId: string;
   country: "MY" | "AU";
@@ -241,7 +241,7 @@ export async function editPayrunLine(
         : "monthly";
 
   const country = await loadOrganizationCountry(supabase, organizationId);
-  const result = await recomputeItem({
+  const result = await recomputePayrunItem({
     supabase,
     organizationId,
     country,
@@ -419,7 +419,7 @@ export async function overridePayrunPcb(
         : "monthly";
 
   const country = await loadOrganizationCountry(supabase, organizationId);
-  const result = await recomputeItem({
+  const result = await recomputePayrunItem({
     supabase,
     organizationId,
     country,

@@ -1,13 +1,11 @@
-import { computeEmployeePayrun, money, type PayrunLine } from "@hrms/domain";
-
-import { markRecomputedAuLines } from "@/lib/payroll/au/award-pay";
-import { australianPayInput } from "@/lib/payroll/au/statutory";
+import { money, type PayrunLine } from "@hrms/domain";
 
 import { requireRoleOrPermission } from "@/lib/auth/session";
 import {
   buildEmployeePayrunComputeInput,
   payrunItemPatchFromResult,
 } from "@/lib/payroll/build-compute-input";
+import { recomputePayrunItem } from "@/lib/payroll/edit";
 import { loadOrganizationCountry } from "@/lib/payroll/organization-country";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
@@ -63,7 +61,7 @@ export async function spotCheckFirstPayrunLine(payrunId: string): Promise<Payrun
     .from("payroll_payrun_items")
     .select(
       `id, gross_pay, epf_employee, epf_employer, socso_employee, socso_employer, eis_employee, eis_employer, pcb, hrdf_employer, net_pay, payg_withholding, super_guarantee, ordinary_time_earnings, employee_id, branch_id,
-       payroll_payruns(period_year, earning_period_end, pay_groups(cycle)),
+       payroll_payruns(period_year, payrun_type, earning_period_start, earning_period_end, pay_date, pay_groups(cycle)),
        employees(employee_number, full_name,
          employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, tax_free_threshold, study_loan, payg_scale),
          employee_compensation(voluntary_epf_extra_rate, socso_category_override),
@@ -147,20 +145,34 @@ export async function spotCheckFirstPayrunLine(payrunId: string): Promise<Payrun
 
   const country = await loadOrganizationCountry(supabase, organizationId);
   const asOf = payrun?.earning_period_end ?? new Date().toISOString().slice(0, 10);
-  const computeInput = buildEmployeePayrunComputeInput({
-    lines: country === "AU" ? markRecomputedAuLines(lines) : lines,
-    profile: profile ?? null,
-    compensation: compensation ?? null,
-    taxProfile: taxProfile ?? null,
-    dependents,
-    branch: branch ?? null,
-    frequency,
-    asOf,
-    ytd: ytd ?? null,
+  const result = await recomputePayrunItem({
+    supabase,
+    organizationId,
     country,
+    payrunId,
+    employeeId: item.employee_id,
+    payrun: {
+      payrun_type: payrun?.payrun_type,
+      earning_period_start: payrun?.earning_period_start ?? asOf,
+      earning_period_end: asOf,
+      pay_date: payrun?.pay_date ?? asOf,
+    },
+    profile: profile ?? null,
+    lines,
+    buildInput: (computeLines) =>
+      buildEmployeePayrunComputeInput({
+        lines: computeLines,
+        profile: profile ?? null,
+        compensation: compensation ?? null,
+        taxProfile: taxProfile ?? null,
+        dependents,
+        branch: branch ?? null,
+        frequency,
+        asOf,
+        ytd: ytd ?? null,
+        country,
+      }),
   });
-  const au = await australianPayInput(supabase, country, asOf, profile ?? null);
-  const result = computeEmployeePayrun(au ? { ...computeInput, au } : computeInput);
   const computed = payrunItemPatchFromResult(result);
 
   const compareFields =
