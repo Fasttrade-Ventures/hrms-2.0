@@ -1,3 +1,6 @@
+import { daysToHours } from "@hrms/domain";
+
+import { loadLeaveUnits } from "@/lib/leave/units";
 import { createClient } from "@/lib/supabase/server";
 
 import { getOrganizationIdForReports, listReportEmployees, paginateRows } from "./context";
@@ -17,7 +20,7 @@ export async function listLeaveBalanceRows(filters: ReportFilters): Promise<{
 
   const yearStart = `${filters.asOf.slice(0, 4)}-01-01`;
 
-  const [typesRes, requestsRes] = await Promise.all([
+  const [typesRes, requestsRes, units] = await Promise.all([
     supabase
       .from("leave_types")
       .select("id, name, entitlement_days, is_unpaid")
@@ -33,11 +36,14 @@ export async function listLeaveBalanceRows(filters: ReportFilters): Promise<{
           .gte("start_date", yearStart)
           .lte("start_date", filters.asOf)
       : Promise.resolve({ data: [], error: null }),
+    loadLeaveUnits(supabase, organizationId),
   ]);
 
   if (typesRes.error) throw new Error(typesRes.error.message);
   if (requestsRes.error) throw new Error(requestsRes.error.message);
 
+  const inHours = units.country === "AU";
+  const amount = (days: number) => (inHours ? daysToHours(days, units.standardDayHours) : days);
   const leaveTypes = typesRes.data ?? [];
   const requests = requestsRes.data ?? [];
 
@@ -65,10 +71,10 @@ export async function listLeaveBalanceRows(filters: ReportFilters): Promise<{
         branch: employee.branchName,
         department: employee.departmentName,
         leaveType: leaveType.name,
-        entitlementDays,
-        usedDays,
-        pendingDays,
-        remainingDays,
+        entitlementDays: amount(entitlementDays),
+        usedDays: amount(usedDays),
+        pendingDays: amount(pendingDays),
+        remainingDays: remainingDays === null ? null : amount(remainingDays),
       });
     }
   }
@@ -81,10 +87,10 @@ export async function listLeaveBalanceRows(filters: ReportFilters): Promise<{
       { key: "branch", label: "Branch" },
       { key: "department", label: "Department" },
       { key: "leaveType", label: "Leave type" },
-      { key: "entitlementDays", label: "Entitlement" },
-      { key: "usedDays", label: "Used" },
-      { key: "pendingDays", label: "Pending" },
-      { key: "remainingDays", label: "Remaining" },
+      { key: "entitlementDays", label: inHours ? "Entitlement (hours)" : "Entitlement" },
+      { key: "usedDays", label: inHours ? "Used (hours)" : "Used" },
+      { key: "pendingDays", label: inHours ? "Pending (hours)" : "Pending" },
+      { key: "remainingDays", label: inHours ? "Remaining (hours)" : "Remaining" },
     ],
     rows,
     total,
