@@ -65,11 +65,19 @@ export function markStoredRateLines(lines: PayrunLine[]): PayrunLine[] {
   }));
 }
 
-const AU_ORDINARY_CODES = new Set(["BASIC", "ordinary", "casual_loading"]);
+const AU_ORDINARY_CODES = new Set([
+  "BASIC",
+  "ordinary",
+  "casual_loading",
+  "evening_penalty",
+  "saturday_penalty",
+  "sunday_penalty",
+  "public_holiday_penalty",
+]);
 
 /**
- * A stored component row has no ordinary-time flag. Ordinary, casual loading, and the
- * stored basic line count as ordinary time. Allowances stay out of ordinary time here
+ * A stored component row has no ordinary-time flag. Ordinary hours, their penalties, casual
+ * loading, and the stored basic line count as ordinary time. Allowances stay out of ordinary time here
  * because the component row does not keep the pack's allowance flag.
  */
 export function markRecomputedAuLines(lines: PayrunLine[]): PayrunLine[] {

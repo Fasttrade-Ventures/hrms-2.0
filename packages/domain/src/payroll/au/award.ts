@@ -317,7 +317,7 @@ export function interpretAward(input: InterpretAwardInput): AwardEarningLine[] {
       hours: hrs,
       rate,
       amount: round2(hrs * rate),
-      ordinaryTime: code === "ordinary",
+      ordinaryTime: code !== "overtime",
       taxable: true,
     });
   }

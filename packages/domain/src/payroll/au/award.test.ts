@@ -99,7 +99,7 @@ describe("interpretAward", () => {
       },
       "saturday_penalty",
     );
-    expect(saturday).toMatchObject({ hours: 4, rate: 37.5, amount: 150, ordinaryTime: false });
+    expect(saturday).toMatchObject({ hours: 4, rate: 37.5, amount: 150, ordinaryTime: true });
 
     const holiday = line(
       {

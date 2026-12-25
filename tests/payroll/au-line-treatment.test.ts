@@ -2,6 +2,7 @@ import { money, type PayrunLine } from "@hrms/domain";
 import { describe, expect, it } from "vitest";
 
 import {
+  markRecomputedAuLines,
   markStoredRateLines,
   replaceBasicWithAward,
 } from "../../apps/web/src/lib/payroll/au/award-pay";
@@ -22,6 +23,21 @@ describe("Australian pay line treatment", () => {
       ["OT_PAY", false, true],
       ["CLAIM_REIMB", false, false],
       ["CLAIM_TAXABLE", false, true],
+    ]);
+  });
+
+  it("counts penalties for ordinary hours as ordinary time when recomputing stored lines", () => {
+    const marked = markRecomputedAuLines([
+      line("ordinary", 500),
+      line("saturday_penalty", 150),
+      line("overtime", 90),
+      line("CLAIM_REIMB", 20),
+    ]);
+    expect(marked.map((row) => [row.code, row.ordinaryTime, row.taxable])).toEqual([
+      ["ordinary", true, true],
+      ["saturday_penalty", true, true],
+      ["overtime", false, true],
+      ["CLAIM_REIMB", false, false],
     ]);
   });
 
