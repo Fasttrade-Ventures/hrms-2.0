@@ -127,6 +127,9 @@ export async function processNotificationOutbox(
             payg_withholding,
             super_guarantee,
             organization_id,
+            payruns (
+              pay_date
+            ),
             employees (
               full_name,
               employee_number
@@ -138,21 +141,46 @@ export async function processNotificationOutbox(
 
         if (item) {
           const employee = Array.isArray(item.employees) ? item.employees[0] : item.employees;
+          const payrun = Array.isArray(item.payruns) ? item.payruns[0] : item.payruns;
           const employeeName = employee?.full_name ?? "Employee";
           const employeeNumber = employee?.employee_number ?? "";
 
           const itemOrganizationId = String(
             (item as { organization_id?: string }).organization_id ?? payload.organizationId ?? "",
           );
-          const { data: itemOrganization } = itemOrganizationId
-            ? await admin
-                .from("organizations")
-                .select("country")
-                .eq("id", itemOrganizationId)
-                .maybeSingle()
-            : { data: null };
+          const [{ data: itemOrganization }, { data: itemComponents }] = await Promise.all([
+            itemOrganizationId
+              ? admin
+                  .from("organizations")
+                  .select("name, country")
+                  .eq("id", itemOrganizationId)
+                  .maybeSingle()
+              : Promise.resolve({ data: null }),
+            admin
+              .from("payroll_item_components")
+              .select("amount, payroll_components(name, component_type)")
+              .eq("payrun_item_id", item.id)
+              .order("created_at"),
+          ]);
+
+          const earnings: Array<{ label: string; amount: number }> = [];
+          const deductions: Array<{ label: string; amount: number }> = [];
+          for (const row of itemComponents ?? []) {
+            const comp = Array.isArray(row.payroll_components)
+              ? row.payroll_components[0]
+              : row.payroll_components;
+            if (!comp?.name) continue;
+            const amount = Number(row.amount ?? 0);
+            if (comp.component_type === "deduction") {
+              deductions.push({ label: comp.name, amount: Math.abs(amount) });
+            } else {
+              earnings.push({ label: comp.name, amount });
+            }
+          }
 
           const pdfBuffer = generatePayslipPdf({
+            companyName: itemOrganization?.name ?? undefined,
+            payDate: payrun?.pay_date ?? null,
             country: itemOrganization?.country === "AU" ? "AU" : "MY",
             employeeName,
             employeeNumber,
@@ -168,6 +196,8 @@ export async function processNotificationOutbox(
             pcb: Number(item.pcb ?? 0),
             paygWithholding: Number(item.payg_withholding ?? 0),
             superGuarantee: Number(item.super_guarantee ?? 0),
+            earnings,
+            deductions,
           });
 
           const adapter = getStorageAdapter();

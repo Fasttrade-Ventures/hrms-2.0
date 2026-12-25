@@ -1,4 +1,24 @@
+export type PayslipLine = {
+  label: string;
+  amount: number;
+};
+
+function pdfText(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+}
+
+function formatPayDate(value?: string | null): string {
+  if (value && /^\d{4}-\d{2}-\d{2}/.test(value)) {
+    const [year, month, day] = value.slice(0, 10).split("-");
+    return `${day}/${month}/${year}`;
+  }
+  const now = new Date();
+  return `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
+}
+
 export function generatePayslipPdf(data: {
+  companyName?: string;
+  payDate?: string | null;
   employeeName: string;
   employeeNumber: string;
   periodLabel: string;
@@ -15,20 +35,25 @@ export function generatePayslipPdf(data: {
   country?: "MY" | "AU";
   paygWithholding?: number;
   superGuarantee?: number;
+  /** Itemised earnings (Employment Regulations 1957 Reg. 9). Falls back to Gross Pay when omitted. */
+  earnings?: PayslipLine[];
+  /** Itemised non-statutory deductions (e.g. unpaid leave, advances). */
+  deductions?: PayslipLine[];
 }): Uint8Array {
   let stream = "";
   const isAu = data.country === "AU";
   const amount = (value: number) => `${isAu ? "A$" : "RM "}${value.toFixed(2)}`;
+  const companyName = (data.companyName?.trim() || "Hirix HR").toUpperCase();
 
   // 1. Draw Green Header Bar
   stream += "0.11 0.23 0.16 rg\n"; // Deep forest green fill (#1b3a28)
   stream += "0 760 595 82 re f\n"; // Green bar at the top
 
   // 2. Header Text (White)
-  stream += "BT\n/F2 16 Tf\n1.0 1.0 1.0 rg\n50 800 Td (FASTTRADE VENTURES) Tj\nET\n";
+  stream += `BT\n/F2 16 Tf\n1.0 1.0 1.0 rg\n50 800 Td (${pdfText(companyName)}) Tj\nET\n`;
   stream += "BT\n/F1 9 Tf\n1.0 1.0 1.0 rg\n50 780 Td (Employee Salary Statement - Locked Payroll) Tj\nET\n";
   stream += "BT\n/F2 12 Tf\n1.0 1.0 1.0 rg\n420 790 Td (PAYSLIP) Tj\nET\n";
-  stream += `BT\n/F1 10 Tf\n1.0 1.0 1.0 rg\n420 775 Td (${data.periodLabel}) Tj\nET\n`;
+  stream += `BT\n/F1 10 Tf\n1.0 1.0 1.0 rg\n420 775 Td (${pdfText(data.periodLabel)}) Tj\nET\n`;
 
   // 3. Section 1: Employee Information
   stream += "0.89 0.93 0.90 rg\n"; // Soft mint/sage background (#e4ede6)
@@ -36,10 +61,9 @@ export function generatePayslipPdf(data: {
   stream += "BT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n60 716 Td (EMPLOYEE DETAILS) Tj\nET\n"; // Forest green text
 
   // Details text
-  stream += `BT\n/F2 9 Tf\n0.29 0.42 0.32 rg\n50 685 Td (Employee Name:) Tj\nET\nBT\n/F1 9 Tf\n0.11 0.23 0.16 rg\n150 685 Td (${data.employeeName}) Tj\nET\n`;
-  stream += `BT\n/F2 9 Tf\n0.29 0.42 0.32 rg\n50 665 Td (Employee ID:) Tj\nET\nBT\n/F1 9 Tf\n0.11 0.23 0.16 rg\n150 665 Td (${data.employeeNumber}) Tj\nET\n`;
-  const now = new Date();
-  const paymentDateStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
+  stream += `BT\n/F2 9 Tf\n0.29 0.42 0.32 rg\n50 685 Td (Employee Name:) Tj\nET\nBT\n/F1 9 Tf\n0.11 0.23 0.16 rg\n150 685 Td (${pdfText(data.employeeName)}) Tj\nET\n`;
+  stream += `BT\n/F2 9 Tf\n0.29 0.42 0.32 rg\n50 665 Td (Employee ID:) Tj\nET\nBT\n/F1 9 Tf\n0.11 0.23 0.16 rg\n150 665 Td (${pdfText(data.employeeNumber)}) Tj\nET\n`;
+  const paymentDateStr = formatPayDate(data.payDate);
   stream += `BT\n/F2 9 Tf\n0.29 0.42 0.32 rg\n320 665 Td (Payment Date:) Tj\nET\nBT\n/F1 9 Tf\n0.11 0.23 0.16 rg\n430 665 Td (${paymentDateStr}) Tj\nET\n`;
 
   // Horizontal divider (Warm Sand border: #d5d0c4)
@@ -56,12 +80,23 @@ export function generatePayslipPdf(data: {
 
   // Table rows
   stream += "0.11 0.23 0.16 rg\n";
-  stream += `BT\n/F1 9 Tf\n50 550 Td (Basic Salary) Tj\nET\nBT\n/F1 9 Tf\n140 550 Td (${amount(data.grossPay)}) Tj\nET\n`;
+  const earningLines =
+    data.earnings && data.earnings.length > 0
+      ? data.earnings
+      : [{ label: "Basic Salary", amount: data.grossPay }];
 
+  let earningY = 550;
+  for (const line of earningLines) {
+    stream += `BT\n/F1 9 Tf\n50 ${earningY} Td (${pdfText(line.label.slice(0, 22))}) Tj\nET\nBT\n/F1 9 Tf\n140 ${earningY} Td (${amount(line.amount)}) Tj\nET\n`;
+    earningY -= 16;
+  }
+
+  let deductionY = 550;
   if (isAu) {
     const payg = data.paygWithholding ?? 0;
     const superAmount = data.superGuarantee ?? 0;
-    stream += `BT\n/F1 9 Tf\n230 550 Td (PAYG) Tj\nET\nBT\n/F1 9 Tf\n320 550 Td (${amount(payg)}) Tj\nET\n`;
+    stream += `BT\n/F1 9 Tf\n230 ${deductionY} Td (PAYG) Tj\nET\nBT\n/F1 9 Tf\n320 ${deductionY} Td (${amount(payg)}) Tj\nET\n`;
+    deductionY -= 16;
     stream += `BT\n/F1 9 Tf\n410 550 Td (Super \\(employer\\)) Tj\nET\nBT\n/F1 9 Tf\n410 536 Td (${amount(superAmount)}) Tj\nET\n`;
   } else {
     stream += `BT\n/F1 9 Tf\n230 550 Td (EPF) Tj\nET\nBT\n/F1 9 Tf\n320 550 Td (${amount(data.epfEmployee)}) Tj\nET\n`;
@@ -74,28 +109,44 @@ export function generatePayslipPdf(data: {
     stream += `BT\n/F1 9 Tf\n410 514 Td (EIS) Tj\nET\nBT\n/F1 9 Tf\n500 514 Td (${amount(data.eisEmployer)}) Tj\nET\n`;
 
     stream += `BT\n/F1 9 Tf\n230 496 Td (PCB (Tax)) Tj\nET\nBT\n/F1 9 Tf\n320 496 Td (${amount(data.pcb)}) Tj\nET\n`;
+    deductionY = 480;
   }
 
+  let extraDeductionsTotal = 0;
+  for (const line of data.deductions ?? []) {
+    const val = Math.abs(line.amount);
+    extraDeductionsTotal += val;
+    stream += `BT\n/F1 9 Tf\n230 ${deductionY} Td (${pdfText(line.label.slice(0, 22))}) Tj\nET\nBT\n/F1 9 Tf\n320 ${deductionY} Td (${amount(val)}) Tj\nET\n`;
+    deductionY -= 16;
+  }
+
+  const lowestY = Math.min(earningY, deductionY, 480);
+  const dividerY = Math.max(240, lowestY - 6);
+  const totalsY = dividerY - 25;
+  const netBoxY = totalsY - 60;
+  const footerY = netBoxY - 65;
+
   // Draw another divider
-  stream += "0.84 0.82 0.77 RG\n0.5 w\n50 480 m 545 480 l S\n";
+  stream += `0.84 0.82 0.77 RG\n0.5 w\n50 ${dividerY} m 545 ${dividerY} l S\n`;
 
   // Totals
-  stream += `BT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n50 455 Td (Gross Pay:) Tj\nET\nBT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n140 455 Td (${amount(data.grossPay)}) Tj\nET\n`;
+  stream += `BT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n50 ${totalsY} Td (Gross Pay:) Tj\nET\nBT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n140 ${totalsY} Td (${amount(data.grossPay)}) Tj\nET\n`;
 
-  const totalDeductions = isAu
-    ? (data.paygWithholding ?? 0)
-    : data.epfEmployee + data.socsoEmployee + data.eisEmployee + data.pcb;
-  stream += `BT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n230 455 Td (Total Deductions:) Tj\nET\nBT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n320 455 Td (${amount(totalDeductions)}) Tj\nET\n`;
+  const totalDeductions =
+    (isAu
+      ? (data.paygWithholding ?? 0)
+      : data.epfEmployee + data.socsoEmployee + data.eisEmployee + data.pcb) + extraDeductionsTotal;
+  stream += `BT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n230 ${totalsY} Td (Total Deductions:) Tj\nET\nBT\n/F2 9 Tf\n0.11 0.23 0.16 rg\n320 ${totalsY} Td (${amount(totalDeductions)}) Tj\nET\n`;
 
   // Draw Net Pay highlight box
   stream += "0.11 0.23 0.16 rg\n"; // Deep forest green background
-  stream += "50 395 495 36 re f\n"; // Solid green block
-  stream += `BT\n/F2 11 Tf\n1.0 1.0 1.0 rg\n70 409 Td (NET PAY RECEIVED:) Tj\nET\n`;
-  stream += `BT\n/F2 11 Tf\n1.0 1.0 1.0 rg\n250 409 Td (${amount(data.netPay)}) Tj\nET\n`;
+  stream += `50 ${netBoxY} 495 36 re f\n`; // Solid green block
+  stream += `BT\n/F2 11 Tf\n1.0 1.0 1.0 rg\n70 ${netBoxY + 14} Td (NET PAY RECEIVED:) Tj\nET\n`;
+  stream += `BT\n/F2 11 Tf\n1.0 1.0 1.0 rg\n250 ${netBoxY + 14} Td (${amount(data.netPay)}) Tj\nET\n`;
 
   // Footer note
-  stream += "BT\n/F1 8 Tf\n0.48 0.56 0.49 rg\n50 330 Td (* This is a computer-generated document and does not require a physical signature.) Tj\nET\n";
-  stream += "BT\n/F1 8 Tf\n0.48 0.56 0.49 rg\n50 318 Td (Generated securely via Hirix HR.) Tj\nET\n";
+  stream += `BT\n/F1 8 Tf\n0.48 0.56 0.49 rg\n50 ${footerY} Td (* This is a computer-generated document and does not require a physical signature.) Tj\nET\n`;
+  stream += `BT\n/F1 8 Tf\n0.48 0.56 0.49 rg\n50 ${footerY - 12} Td (Generated securely via Hirix HR.) Tj\nET\n`;
 
   const catalog = `1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n`;
   const pages = `2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n`;

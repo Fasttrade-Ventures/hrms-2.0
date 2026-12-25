@@ -1,4 +1,7 @@
 import {
+  EA_HOSPITALISATION_AGGREGATE_DAYS,
+  EA_MATERNITY_LEAVE_DAYS,
+  EA_PATERNITY_LEAVE_DAYS,
   NES_COMPASSIONATE_DAYS_PER_OCCASION,
   NES_FDV_LEAVE_DAYS,
   NES_PERSONAL_CARERS_DAYS,
@@ -12,7 +15,9 @@ import { bundledAwardPacks } from "../payroll/au/bundled";
 const LEAVE_TYPES = [
   { name: "Annual Leave", entitlement_days: 14, requires_attachment: false, is_unpaid: false },
   { name: "Medical Leave", entitlement_days: 14, requires_attachment: true, is_unpaid: false },
-  { name: "Hospitalization Leave", entitlement_days: 60, requires_attachment: true, is_unpaid: false },
+  { name: "Hospitalization Leave", entitlement_days: EA_HOSPITALISATION_AGGREGATE_DAYS, requires_attachment: true, is_unpaid: false },
+  { name: "Maternity Leave", entitlement_days: EA_MATERNITY_LEAVE_DAYS, requires_attachment: true, is_unpaid: false },
+  { name: "Paternity Leave", entitlement_days: EA_PATERNITY_LEAVE_DAYS, requires_attachment: true, is_unpaid: false },
   { name: "Unpaid Leave", entitlement_days: 0, requires_attachment: false, is_unpaid: true },
   { name: "Replacement Leave", entitlement_days: 0, requires_attachment: false, is_unpaid: false },
 ] as const;

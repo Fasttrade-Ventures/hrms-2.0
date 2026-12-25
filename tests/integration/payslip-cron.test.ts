@@ -60,4 +60,36 @@ describe("generatePayslipPdf", () => {
     expect(pdfStr).not.toContain("(EPF)");
     expect(pdfStr).not.toContain("(PCB");
   });
+
+  it("prints organization name, actual pay date, and itemised earnings and deductions", () => {
+    const pdfBuffer = generatePayslipPdf({
+      companyName: "Hirix Sdn Bhd",
+      payDate: "2026-12-31",
+      employeeName: "Aisyah Rahman",
+      employeeNumber: "MY-001",
+      periodLabel: "December 2026",
+      grossPay: 5300,
+      netPay: 4400,
+      epfEmployee: 583,
+      epfEmployer: 689,
+      socsoEmployee: 24.75,
+      socsoEmployer: 86.65,
+      eisEmployee: 10.6,
+      eisEmployer: 10.6,
+      pcb: 120,
+      earnings: [
+        { label: "Basic Salary", amount: 5000 },
+        { label: "Overtime Pay", amount: 300 },
+      ],
+      deductions: [{ label: "Unpaid Leave", amount: 161.65 }],
+    });
+    const pdfStr = new TextDecoder().decode(pdfBuffer);
+    expect(pdfStr).toContain("(HIRIX SDN BHD)");
+    expect(pdfStr).not.toContain("FASTTRADE VENTURES");
+    expect(pdfStr).toContain("(31/12/2026)");
+    expect(pdfStr).toContain("(Overtime Pay)");
+    expect(pdfStr).toContain("RM 300.00");
+    expect(pdfStr).toContain("(Unpaid Leave)");
+    expect(pdfStr).toContain("RM 161.65");
+  });
 });
