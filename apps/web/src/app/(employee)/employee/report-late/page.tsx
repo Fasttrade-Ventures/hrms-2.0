@@ -1,15 +1,15 @@
 import { submitLateReport } from "@/app/(employee)/employee/actions";
 import { TimeRequestView } from "@/components/employee/time-request-view";
 import { listLateReports } from "@/lib/employee/requests";
-import { orgLocalDateString, orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
-import { getOrganizationCountry } from "@/lib/hr/organization";
+import { orgLocalDateString } from "@/lib/datetime/org-timezone";
+import { getOrganizationTimezone } from "@/lib/hr/organization";
 import { requestDay } from "../request-day";
 import { shiftTime } from "@/lib/employee/time-display";
 
 export default async function Page() {
-  const [country, rows] = await Promise.all([getOrganizationCountry(), listLateReports()]);
+  const [orgTimeZone, rows] = await Promise.all([getOrganizationTimezone(), listLateReports()]);
 
-  const initialDate = orgLocalDateString(new Date(), orgTimezoneForCountry(country, null));
+  const initialDate = orgLocalDateString(new Date(), orgTimeZone);
   return (
     <TimeRequestView
       key={initialDate}

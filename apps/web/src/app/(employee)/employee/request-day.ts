@@ -1,13 +1,12 @@
 "use server";
 
 import { employeeHolidayNames } from "@/lib/calendar/queries";
-import { orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
 import { getTodayAttendance } from "@/lib/employee/attendance";
 import { getEmployeeAttendanceContext } from "@/lib/employee/attendance-context";
 import { requireEmployeeContext } from "@/lib/employee/leave";
 import { isWorkDate } from "@/lib/employee/time-display";
 import { requireModule } from "@/lib/entitlements";
-import { getOrganizationCountry } from "@/lib/hr/organization";
+import { getOrganizationTimezone } from "@/lib/hr/organization";
 
 export async function requestDay(
   kind: "manual-attendance" | "report-late" | "replacement-credit",
@@ -15,12 +14,12 @@ export async function requestDay(
 ) {
   if (!isWorkDate(date)) throw new Error("Invalid work date");
   if (kind === "manual-attendance") {
-    const [record, country] = await Promise.all([
+    const [record, orgTimeZone] = await Promise.all([
       getTodayAttendance(date),
-      getOrganizationCountry(),
+      getOrganizationTimezone(),
     ]);
     const formatter = new Intl.DateTimeFormat("en-GB", {
-      timeZone: orgTimezoneForCountry(country, null),
+      timeZone: orgTimeZone,
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",

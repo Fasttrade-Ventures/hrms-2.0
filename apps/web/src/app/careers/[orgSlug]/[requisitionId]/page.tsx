@@ -36,7 +36,7 @@ export default async function Page({ params }: { params: Params }) {
     job: detail.job,
     organizationName: detail.organizationName,
     url: publicCareerUrl(detail.orgSlug, detail.job.id),
-    datePosted: calendarDate(detail.createdAt, detail.job.currency),
+    datePosted: calendarDate(detail.createdAt, detail.job.currency, detail.timeZone),
     branchName: detail.branchName,
   });
 

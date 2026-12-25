@@ -168,6 +168,7 @@ export type PublicJobDetail = {
   job: PublicJob;
   createdAt: string;
   branchName: string | null;
+  timeZone: string | null;
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -183,7 +184,7 @@ export async function loadPublicJob(
   const admin = createAdminClient();
   const { data: org, error } = await admin
     .from("organizations")
-    .select("id, name, slug, currency")
+    .select("id, name, slug, currency, timezone")
     .eq("slug", slug)
     .maybeSingle();
   if (error) throw new Error(error.message);
@@ -223,5 +224,6 @@ export async function loadPublicJob(
     job,
     createdAt: row.created_at,
     branchName: branch?.name ?? null,
+    timeZone: (org.timezone as string | null) ?? null,
   };
 }

@@ -78,8 +78,8 @@ export function buildJobPostingJsonLd(input: {
   };
 }
 
-/** The calendar date (YYYY-MM-DD) in the company's time zone, from the currency. */
-export function calendarDate(iso: string, currency: string): string {
-  const timeZone = currency === "AUD" ? "Australia/Sydney" : "Asia/Kuala_Lumpur";
-  return new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date(iso));
+/** The calendar date (YYYY-MM-DD) in the company's time zone, or the currency's default zone. */
+export function calendarDate(iso: string, currency: string, timeZone?: string | null): string {
+  const zone = timeZone || (currency === "AUD" ? "Australia/Sydney" : "Asia/Kuala_Lumpur");
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(iso));
 }

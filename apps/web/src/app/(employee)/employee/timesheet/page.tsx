@@ -1,11 +1,10 @@
 import { TimesheetView } from "@/components/employee/timesheet-view";
-import { orgLocalDateString, orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
-import { getOrganizationCountry } from "@/lib/hr/organization";
+import { orgLocalDateString } from "@/lib/datetime/org-timezone";
+import { getOrganizationTimezone } from "@/lib/hr/organization";
 import { listRecentAttendance } from "@/lib/employee/attendance";
 
 export default async function Page() {
-  const [country, rows] = await Promise.all([getOrganizationCountry(), listRecentAttendance(30)]);
-  const timeZone = orgTimezoneForCountry(country, null);
+  const [timeZone, rows] = await Promise.all([getOrganizationTimezone(), listRecentAttendance(30)]);
   return (
     <TimesheetView
       today={orgLocalDateString(new Date(), timeZone)}

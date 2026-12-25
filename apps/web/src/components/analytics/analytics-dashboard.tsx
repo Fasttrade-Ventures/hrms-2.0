@@ -132,9 +132,9 @@ export function AnalyticsDashboard({
         <div className="grid gap-6 lg:grid-cols-2">
           <SingleBarChart
             data={cockpit.leaveDaysByMonth}
-            dataKey="days"
+            dataKey={cockpit.leaveUnit}
             onSelect={(month) => openDetail("leave_days", month)}
-            title="Leave days taken by month"
+            title={`Leave ${cockpit.leaveUnit} taken by month`}
           />
           <HorizontalBarChart
             data={leaveLiabilityBars}

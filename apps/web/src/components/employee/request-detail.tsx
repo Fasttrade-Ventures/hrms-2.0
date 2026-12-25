@@ -5,8 +5,7 @@ import { DetailCard, DetailPage } from "./detail";
 import { DetailAttachment, RequestDecision } from "./detail-actions";
 import { Status } from "./time-leave";
 import { requestTimestamp } from "./approval-timeline";
-import { orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
-import { getOrganizationCountry } from "@/lib/hr/organization";
+import { getOrganizationTimezone } from "@/lib/hr/organization";
 
 export async function RequestDetail({
   request,
@@ -36,7 +35,7 @@ export async function RequestDetail({
   extra?: ReactNode;
 }) {
   const { createdAt, status } = request;
-  const timeZone = orgTimezoneForCountry(await getOrganizationCountry(), null);
+  const timeZone = await getOrganizationTimezone();
   const closed = status === "cancelled" || status === "revoked";
   const message = closed
     ? `This request was ${status}.${kind === "leave" ? " Your leave balance has been restored." : ""}`

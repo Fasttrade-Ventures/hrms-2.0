@@ -94,5 +94,7 @@ describe("description text and dates", () => {
     // 2026-12-04 17:30 UTC is already 5 December in Kuala Lumpur.
     expect(calendarDate("2026-12-04T17:30:00Z", "MYR")).toBe("2026-12-05");
     expect(calendarDate("2026-12-04T17:30:00Z", "AUD")).toBe("2026-12-05");
+    expect(calendarDate("2026-12-04T15:30:00Z", "AUD", "Australia/Perth")).toBe("2026-12-04");
+    expect(calendarDate("2026-12-04T15:30:00Z", "AUD", "Australia/Sydney")).toBe("2026-12-05");
   });
 });

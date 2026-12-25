@@ -1,6 +1,7 @@
 import { ClaimSubmissionForm } from "@/components/employee/claim-submission-form";
 import { ClaimHistory, ClaimSummary } from "@/components/employee/claim-history";
-import { orgLocalDateString, orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
+import { orgLocalDateString } from "@/lib/datetime/org-timezone";
+import { getOrganizationTimezone } from "@/lib/hr/organization";
 import { listClaimTypes } from "@/lib/employee/catalog";
 import { listClaims } from "@/lib/employee/requests";
 import { requireModule } from "@/lib/entitlements";
@@ -8,12 +9,12 @@ import { getOrganizationDisplay } from "@/lib/organization-display";
 
 export default async function Page() {
   await requireModule("claims");
-  const [claimTypes, claims, { currency, country }] = await Promise.all([
+  const [claimTypes, claims, { currency }, zone] = await Promise.all([
     listClaimTypes(),
     listClaims(),
     getOrganizationDisplay(),
+    getOrganizationTimezone(),
   ]);
-  const zone = orgTimezoneForCountry(country, null);
   const today = orgLocalDateString(new Date(), zone);
   const month = today.slice(0, 7);
   let approved = 0;

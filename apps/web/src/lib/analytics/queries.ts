@@ -17,6 +17,7 @@ import {
   type AnalyticsFilterInput,
   type AnalyticsPeriod,
 } from "./period";
+import { loadLeaveUnits } from "@/lib/leave/units";
 
 export type HeadcountMetrics = {
   total: number;
@@ -71,6 +72,8 @@ export type AnalyticsCockpit = {
   headcountByBranch: NamedCount[];
   headcountByDepartment: NamedCount[];
   joinersLeaversByMonth: Array<Record<string, string | number>>;
+  /** Australia shows leave in hours, Malaysia in days. Also the key in `leaveDaysByMonth`. */
+  leaveUnit: "days" | "hours";
   leaveDaysByMonth: Array<Record<string, string | number>>;
   leaveLiabilityByDepartment: NamedCount[];
   payrollByMonth: Array<Record<string, string | number>>;
@@ -257,13 +260,20 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
         .in("status", ["pending", "approved"])
     : { data: [] as Array<{ employee_id: string; days: number; start_date: string; status: string }> };
 
-  const leaveDaysByMonth = emptyMonthSeries(range.months, ["days"]);
+  const leaveUnit = country === "AU" ? "hours" : "days";
+  const leavePerDay = country === "AU" ? standardDayHours : 1;
+  const leaveDaysByMonth = emptyMonthSeries(range.months, [leaveUnit]);
   const usedByEmployee = new Map<string, number>();
   for (const row of leaveRequests ?? []) {
     usedByEmployee.set(row.employee_id, (usedByEmployee.get(row.employee_id) ?? 0) + Number(row.days ?? 0));
     const month = toMonthKey(row.start_date);
     if (month && row.start_date >= startDate && row.start_date <= endDate) {
-      addToMonthSeries(leaveDaysByMonth, month, "days", Number(row.days ?? 0));
+      addToMonthSeries(
+        leaveDaysByMonth,
+        month,
+        leaveUnit,
+        Math.round(Number(row.days ?? 0) * leavePerDay * 100) / 100,
+      );
     }
   }
 
@@ -461,6 +471,7 @@ export async function getAnalyticsCockpit(filters: AnalyticsFilterInput): Promis
     headcountByBranch: sortedNamedCounts(branchMap),
     headcountByDepartment: sortedNamedCounts(deptMap),
     joinersLeaversByMonth,
+    leaveUnit,
     leaveDaysByMonth,
     leaveLiabilityByDepartment: sortedNamedCounts(liabilityByDept),
     payrollByMonth,
@@ -551,6 +562,9 @@ export async function getAnalyticsDetail(input: {
     case "leave_days": {
       const month = input.segmentKey;
       const ids = filtered.map((e) => e.id);
+      const units = await loadLeaveUnits(supabase, organizationId);
+      const unitColumn = units.country === "AU" ? "Hours" : "Days";
+      const perDay = units.country === "AU" ? units.standardDayHours : 1;
       const { data: requests } = ids.length
         ? await supabase
             .from("leave_requests")
@@ -567,12 +581,17 @@ export async function getAnalyticsDetail(input: {
           return {
             Employee: employee?.full_name ?? "—",
             Email: employee?.email ?? "—",
-            Days: Number(row.days ?? 0),
+            [unitColumn]: Math.round(Number(row.days ?? 0) * perDay * 100) / 100,
             Start: String(row.start_date ?? ""),
             Status: String(row.status ?? ""),
           };
         });
-      return { title: `Leave days · ${month}`, total: rows.length, columns: ["Employee", "Email", "Days", "Start", "Status"], rows };
+      return {
+        title: `Leave ${unitColumn.toLowerCase()} · ${month}`,
+        total: rows.length,
+        columns: ["Employee", "Email", unitColumn, "Start", "Status"],
+        rows,
+      };
     }
     case "recruitment_funnel": {
       const { data: applications } = await supabase

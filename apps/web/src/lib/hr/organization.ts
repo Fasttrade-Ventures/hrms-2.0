@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ListHolidaysInput } from "@hrms/validation";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
 import { loadOrganizationCountry } from "@/lib/payroll/organization-country";
+import { orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
 
 export async function getOrganizationId(): Promise<string> {
   return requireOrganizationId();
@@ -20,6 +21,25 @@ export async function getOrganizationCountry(): Promise<"MY" | "AU"> {
     return loadOrganizationCountry(supabase, organizationId);
   } catch {
     return "MY";
+  }
+}
+
+/** The time zone saved on the organization, or the country default when none is set. */
+export async function getOrganizationTimezone(): Promise<string> {
+  await cookies();
+  try {
+    const organizationId = await requireOrganizationId();
+    const supabase = await createClient();
+    const { data } = await supabase
+      .from("organizations")
+      .select("country, timezone")
+      .eq("id", organizationId)
+      .maybeSingle();
+    const saved = String(data?.timezone ?? "").trim();
+    if (saved) return saved;
+    return orgTimezoneForCountry(data?.country === "AU" ? "AU" : "MY", null);
+  } catch {
+    return orgTimezoneForCountry("MY", null);
   }
 }
 

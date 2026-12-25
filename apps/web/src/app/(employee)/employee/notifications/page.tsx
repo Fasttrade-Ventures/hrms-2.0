@@ -1,7 +1,7 @@
 import { EmployeeInbox } from "@/components/employee/employee-inbox";
 import { getNotificationTabCounts, listUserNotifications } from "@/lib/notifications/inbox";
-import { orgTimezoneForCountry, orgLocalDateString } from "@/lib/datetime/org-timezone";
-import { getOrganizationCountry } from "@/lib/hr/organization";
+import { orgLocalDateString } from "@/lib/datetime/org-timezone";
+import { getOrganizationTimezone } from "@/lib/hr/organization";
 
 interface PageProps {
   searchParams: Promise<{ page?: string; tab?: string; filter?: string }>;
@@ -15,12 +15,11 @@ export default async function Page({ searchParams }: PageProps) {
   const filter = params.filter ?? "all";
   const unreadOnly = filter === "unread";
 
-  const [notificationsResult, counts, country] = await Promise.all([
+  const [notificationsResult, counts, timeZone] = await Promise.all([
     listUserNotifications(tab, page, 10, unreadOnly),
     getNotificationTabCounts(true),
-    getOrganizationCountry(),
+    getOrganizationTimezone(),
   ]);
-  const timeZone = orgTimezoneForCountry(country, null);
 
   return (
     <EmployeeInbox

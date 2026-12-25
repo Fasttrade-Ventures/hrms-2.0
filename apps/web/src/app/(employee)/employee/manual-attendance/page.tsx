@@ -1,20 +1,18 @@
 import { submitManualAttendance } from "@/app/(employee)/employee/actions";
 import { TimeRequestView } from "@/components/employee/time-request-view";
 import { listAttendanceCorrections } from "@/lib/employee/requests";
-import { orgLocalDateString, orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
-import { getOrganizationCountry } from "@/lib/hr/organization";
+import { orgLocalDateString } from "@/lib/datetime/org-timezone";
+import { getOrganizationTimezone } from "@/lib/hr/organization";
 import { requestDay } from "../request-day";
 import { isWorkDate, shiftTime } from "@/lib/employee/time-display";
 
 export default async function Page({ searchParams }: { searchParams: Promise<{ date?: string }> }) {
-  const [country, rows] = await Promise.all([
-    getOrganizationCountry(),
+  const [orgTimeZone, rows] = await Promise.all([
+    getOrganizationTimezone(),
     listAttendanceCorrections(),
   ]);
   const { date } = await searchParams;
-  const initialDate = isWorkDate(date)
-    ? date
-    : orgLocalDateString(new Date(), orgTimezoneForCountry(country, null));
+  const initialDate = isWorkDate(date) ? date : orgLocalDateString(new Date(), orgTimeZone);
   return (
     <TimeRequestView
       key={initialDate}

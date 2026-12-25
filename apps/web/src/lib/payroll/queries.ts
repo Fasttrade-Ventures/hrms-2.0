@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { requireOrganizationId } from "@/lib/auth/organization-context";
+import { orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
 import { currencyOrDefault, type DisplayCurrency } from "@/lib/money";
 
 export type PayrunListItem = {
@@ -52,6 +53,8 @@ export type PayrunDetail = {
   /** Organization country and currency, for display. */
   country: "MY" | "AU";
   currency: DisplayCurrency;
+  /** Organization time zone for timestamps such as the lock time. */
+  timeZone: string;
   lockedAt: string | null;
   flaggedCount: number;
   itemTotal: number;
@@ -184,7 +187,7 @@ export async function getPayrunDetail(
 
   const { data: organization } = await supabase
     .from("organizations")
-    .select("country, currency")
+    .select("country, currency, timezone")
     .eq("id", organizationId)
     .maybeSingle();
 
@@ -321,6 +324,9 @@ export async function getPayrunDetail(
     payGroupName: (payGroup as { name?: string } | null)?.name ?? null,
     country: organization?.country === "AU" ? "AU" : "MY",
     currency: currencyOrDefault(organization?.currency),
+    timeZone:
+      String(organization?.timezone ?? "").trim() ||
+      orgTimezoneForCountry(organization?.country === "AU" ? "AU" : "MY", null),
     lockedAt: payrun.locked_at,
     flaggedCount: flaggedCount ?? 0,
     itemTotal: itemCount ?? mappedItems.length,

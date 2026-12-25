@@ -1,20 +1,20 @@
 import { submitReplacementCredit } from "@/app/(employee)/employee/actions";
 import { TimeRequestView } from "@/components/employee/time-request-view";
 import { listReplacementCredits, getReplacementCreditStats } from "@/lib/employee/requests";
-import { orgLocalDateString, orgTimezoneForCountry } from "@/lib/datetime/org-timezone";
-import { getOrganizationCountry } from "@/lib/hr/organization";
+import { orgLocalDateString } from "@/lib/datetime/org-timezone";
+import { getOrganizationTimezone } from "@/lib/hr/organization";
 import { requestDay } from "../request-day";
 import { requireModule } from "@/lib/entitlements";
 
 export default async function Page() {
   await requireModule("replacement");
-  const [country, rows, stats] = await Promise.all([
-    getOrganizationCountry(),
+  const [orgTimeZone, rows, stats] = await Promise.all([
+    getOrganizationTimezone(),
     listReplacementCredits(),
     getReplacementCreditStats(),
   ]);
 
-  const initialDate = orgLocalDateString(new Date(), orgTimezoneForCountry(country, null));
+  const initialDate = orgLocalDateString(new Date(), orgTimeZone);
   return (
     <TimeRequestView
       key={initialDate}
