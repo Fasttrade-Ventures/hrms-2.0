@@ -27,13 +27,34 @@ export default async function Page() {
         title={`${greetingForHour(hour)}, ${name}`}
       />
 
+      <div className="grid gap-3 sm:grid-cols-3">
+        <StatCard
+          hint="Active headcount"
+          icon={<PortalIcon name="employees" />}
+          label="Employees"
+          value={String(data.employeeCount)}
+        />
+        <StatCard
+          hint="Locations"
+          icon={<PortalIcon name="organization" />}
+          label="Branches"
+          value={String(data.branchCount)}
+        />
+        <StatCard
+          hint="Draft or in workflow"
+          icon={<PortalIcon name="payroll" />}
+          label="Open payruns"
+          value={String(data.activePayruns)}
+        />
+      </div>
+
       <ListCard
         columns={[
           { key: "module", label: "Module" },
           { key: "tier", label: "Tier", className: "w-32" },
           { key: "status", label: "Status", className: "w-28" },
         ]}
-        header={<p className="text-sm font-medium text-[var(--foreground-primary)]">Module entitlements</p>}
+        header={<p className="text-sm font-semibold text-[var(--foreground-primary)]">Module entitlements</p>}
         rows={data.modules.map((module) => ({
           id: module.key,
           cells: {
@@ -56,27 +77,6 @@ export default async function Page() {
           },
         }))}
       />
-
-      <div className="grid gap-3 sm:grid-cols-3">
-        <StatCard
-          hint="Active headcount"
-          icon={<PortalIcon name="employees" />}
-          label="Employees"
-          value={String(data.employeeCount)}
-        />
-        <StatCard
-          hint="Locations"
-          icon={<PortalIcon name="organization" />}
-          label="Branches"
-          value={String(data.branchCount)}
-        />
-        <StatCard
-          hint="Draft or in workflow"
-          icon={<PortalIcon name="payroll" />}
-          label="Open payruns"
-          value={String(data.activePayruns)}
-        />
-      </div>
 
       <PortalCard padding="lg">
         <p className="text-sm font-medium text-[var(--foreground-primary)]">Organization settings</p>

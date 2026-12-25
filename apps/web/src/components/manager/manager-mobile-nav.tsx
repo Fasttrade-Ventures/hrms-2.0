@@ -60,7 +60,7 @@ export function ManagerMobileNav({ enabledModules }: { enabledModules?: ModuleKe
 
   return (
     <>
-      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-primary)] bg-[var(--surface-card)] px-1 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border-primary)] bg-white/95 px-1 pb-[calc(6px+env(safe-area-inset-bottom))] pt-1.5 backdrop-blur lg:hidden">
         <ul className="grid grid-cols-5 gap-1">
           {visibleItems.map((item) => {
             const active = isActive(pathname, item.href);
@@ -110,7 +110,13 @@ export function ManagerMobileNav({ enabledModules }: { enabledModules?: ModuleKe
             className="fixed inset-0 z-45 bg-black/30 backdrop-blur-xs transition-opacity lg:hidden"
             onClick={() => setMenuOpen(false)}
           />
-          <div className="fixed inset-x-0 bottom-0 z-50 rounded-t-[var(--radius-xl)] border-t border-[var(--border-primary)] bg-[var(--surface-card)] px-4 pb-[calc(76px+16px+env(safe-area-inset-bottom))] pt-4 shadow-[var(--shadow-elevated)] transition-all lg:hidden animate-in slide-in-from-bottom duration-200">
+          <div
+            aria-label="Menu"
+            aria-modal="true"
+            className="fixed inset-x-0 bottom-0 z-50 max-h-[72dvh] overflow-y-auto rounded-t-3xl border-t border-[var(--border-primary)] bg-[var(--surface-card)] px-4 pb-[calc(76px+16px+env(safe-area-inset-bottom))] pt-3 shadow-[var(--shadow-elevated)] transition-all lg:hidden animate-in slide-in-from-bottom duration-200"
+            role="dialog"
+          >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--border-primary)]" />
             <div className="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-primary)]/50">
               <span className="text-sm font-semibold text-[var(--foreground-primary)]">Menu</span>
               <button

@@ -12,7 +12,7 @@ import { getHrMobileMoreItems, moduleForNavHref } from "@/lib/portal-nav";
 const tabs: Array<{ href: string; label: string; icon: PortalIconName }> = [
   { href: "/hr/dashboard", label: "Home", icon: "dashboard" },
   { href: "/hr/employees", label: "People", icon: "employees" },
-  { href: "/hr/operations", label: "Queue", icon: "approvals" },
+  { href: "/hr/leave", label: "Leave", icon: "leave" },
   { href: "/hr/payroll", label: "Pay", icon: "payroll" },
 ];
 
