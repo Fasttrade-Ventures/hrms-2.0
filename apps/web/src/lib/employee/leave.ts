@@ -392,6 +392,13 @@ export async function createLeaveRequest(
     leaveTypeId: input.leaveTypeId,
     days,
   });
+  const { assertParentalLeaveEligibility } = await import("@/lib/leave/parental-eligibility");
+  await assertParentalLeaveEligibility({
+    organizationId,
+    employeeId,
+    leaveTypeId: input.leaveTypeId,
+    asOf: input.startDate,
+  });
   // Runs as service_role: employeeId and organizationId come from the session above.
   const rpc = await callAtomicRpc<unknown>("create_leave_request_atomic", {
     p_organization_id: organizationId,

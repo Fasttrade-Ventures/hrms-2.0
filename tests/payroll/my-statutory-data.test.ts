@@ -8,7 +8,7 @@ import { inferCitizenshipFromIc } from "@hrms/domain";
 import { createEmployeeSchema } from "@hrms/validation";
 
 import { parseEmployeeProfileFormData } from "@/lib/employees/parse-profile-form";
-import { statutoryGapsFor } from "@/lib/payroll/statutory-precheck";
+import { electionDocumentGapsFor, statutoryGapsFor } from "@/lib/payroll/statutory-precheck";
 
 describe("Malaysian statutory employee data", () => {
   it("infers citizen only from a 12-digit MyKad number", () => {
@@ -26,6 +26,22 @@ describe("Malaysian statutory employee data", () => {
         gap.split(" (")[0],
       ),
     ).toEqual(["Date of birth", "Citizenship status"]);
+  });
+
+  it("requires stored KWSP 17A and LINDUNG forms when those elections are used", () => {
+    expect(
+      electionDocumentGapsFor({ epfEmployeeRate: 13, lindungOptedOut: true, documentTypes: [] }),
+    ).toEqual([
+      "KWSP 17A (AHL) form for the higher EPF employee rate",
+      "LINDUNG 24 Jam opt-out form",
+    ]);
+    expect(
+      electionDocumentGapsFor({
+        epfEmployeeRate: 13,
+        lindungOptedOut: true,
+        documentTypes: ["KWSP 17A (AHL)", "LINDUNG 24 Jam opt-out"],
+      }),
+    ).toEqual([]);
   });
 
   it("accepts a passport instead of an IC for foreign workers", () => {

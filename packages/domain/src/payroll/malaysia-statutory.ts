@@ -66,6 +66,11 @@ export function epfThirdSchedule(input: {
   wage: Money;
   part: EpfSchedulePart;
   normalWage?: Money;
+  parts?: {
+    A: { low: [number, number]; high: [number, number] };
+    C: { low: [number, number]; high: [number, number] };
+    E: { low: [number, number]; high: [number, number] };
+  };
 }): { employee: Money; employer: Money } {
   const wage = input.wage.toNumber();
   if (wage <= 10) return { employee: money(0), employer: money(0) };
@@ -73,7 +78,7 @@ export function epfThirdSchedule(input: {
     const amount = ceilToNextRinggit(input.wage.mul(2).div(100));
     return { employee: amount, employer: amount };
   }
-  const rates = EPF_PART_RATES[input.part];
+  const rates = input.parts?.[input.part] ?? EPF_PART_RATES[input.part];
   let base: Money;
   let [er, ee] = rates.high;
   if (wage <= 5000) {
@@ -152,8 +157,14 @@ export function eisEmployer(
  * permanent residents only. Workers who reach 57 without any prior contribution are also excluded,
  * which needs contribution history and is left to the `eis_eligible` profile flag.
  */
-export function isEisCovered(input: { citizenship: Citizenship; age: number; profileEligible: boolean }): boolean {
+export function isEisCovered(input: {
+  citizenship: Citizenship;
+  age: number;
+  profileEligible: boolean;
+  domesticWorker?: boolean;
+}): boolean {
   if (!input.profileEligible) return false;
+  if (input.domesticWorker) return false;
   if (input.citizenship === "foreign") return false;
   return input.age >= 18 && input.age < 60;
 }

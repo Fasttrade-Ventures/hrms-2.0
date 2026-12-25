@@ -104,6 +104,32 @@ describe("pcbMtdFull", () => {
     expect(withStatutory.lt(without)).toBe(true);
   });
 
+  it("taxes a REP employee at 15% of chargeable income", () => {
+    const standard = pcbMtdFull({
+      frequency: "monthly",
+      periodGross: money(10500),
+      periodEpf: money(1100),
+      tp1: { ...zeroTp1, children: money(2000) },
+      ytd: zeroYtd,
+      asOf: "2026-09-30",
+      category: 3,
+      ceil5Sen: false,
+    });
+    const rep = pcbMtdFull({
+      frequency: "monthly",
+      periodGross: money(10500),
+      periodEpf: money(1100),
+      tp1: { ...zeroTp1, children: money(2000) },
+      ytd: zeroYtd,
+      asOf: "2026-09-30",
+      category: 3,
+      specialScheme: "rep",
+      ceil5Sen: false,
+    });
+    expect(rep.toNumber()).not.toBe(standard.toNumber());
+    expect(rep.toNumber()).toBeGreaterThan(0);
+  });
+
   it("supports weekly pay frequency", () => {
     const pcb = pcbMtdFull({
       frequency: "weekly",

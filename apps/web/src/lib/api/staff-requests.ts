@@ -158,6 +158,14 @@ export async function applyLeaveFromApi(
     days,
     client: admin,
   });
+  const { assertParentalLeaveEligibility } = await import("@/lib/leave/parental-eligibility");
+  await assertParentalLeaveEligibility({
+    organizationId,
+    employeeId: employee.id,
+    leaveTypeId: parsed.data.leaveTypeId,
+    asOf: parsed.data.startDate,
+    client: admin,
+  });
 
   const { data: leaveType } = await admin
     .from("leave_types")

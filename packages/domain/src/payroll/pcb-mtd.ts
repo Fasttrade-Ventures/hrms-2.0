@@ -60,6 +60,11 @@ export type PcbMtdInput = {
   /** Defaults to resident. Non-residents pay a flat 30%. */
   resident?: boolean;
   ceil5Sen?: boolean;
+  /** REP, IRDA knowledge worker, or approved C-suite: 15% of chargeable income. */
+  specialScheme?: "rep" | "knowledge_worker" | "c_suite" | null;
+  /** Optional pack tables; omitted uses the built-in YA2026 / YA2027 tables. */
+  table?: Array<[number, number, number, number]>;
+  individualRelief?: number;
 };
 
 export type PcbMtdBreakdown = {
@@ -121,6 +126,19 @@ function taxOnChargeable(P: Money, category: PcbCategory, table: TaxTable): Mone
   return P.sub(M).mul(R).add(category === 2 ? B2 : B13);
 }
 
+/** REP / knowledge worker / C-suite: 15% of P, with the RM400 / RM800 rebate when P ≤ RM35,000 except C-suite. */
+function taxForScheme(
+  P: Money,
+  category: PcbCategory,
+  table: TaxTable,
+  scheme: PcbMtdInput["specialScheme"],
+): Money {
+  if (!scheme) return taxOnChargeable(P, category, table);
+  const rebate =
+    scheme !== "c_suite" && P.lte(35000) ? money(category === 2 ? 800 : 400) : money(0);
+  return P.mul(0.15).sub(rebate);
+}
+
 export function pcbMtdBreakdown(input: PcbMtdInput): PcbMtdBreakdown {
   const roundUp = input.ceil5Sen === false ? (value: Money) => value : ceil5;
   const Y1 = input.periodGross;
@@ -132,7 +150,9 @@ export function pcbMtdBreakdown(input: PcbMtdInput): PcbMtdBreakdown {
   }
 
   const category = input.category ?? 1;
-  const { table, individualRelief } = pcbYearParameters(input.asOf);
+  const defaults = pcbYearParameters(input.asOf);
+  const table = input.table ?? defaults.table;
+  const individualRelief = input.individualRelief ?? defaults.individualRelief;
   const n = Math.max(0, remainingPeriodsInYear(input.frequency, input.asOf) - 1);
   const capRemaining = (used: Money) => max0(money(EPF_RELIEF_CAP).sub(used));
 
@@ -155,7 +175,8 @@ export function pcbMtdBreakdown(input: PcbMtdInput): PcbMtdBreakdown {
   const Z = (input.ytd.zakat ?? money(0)).add(input.tp1.zakatAnnual);
 
   const pNormal = trunc2(priorNet.add(Y1.sub(K1)).add(Y1.sub(K2(money(0))).mul(n)).sub(reliefs));
-  const mtdNormalRaw = max0(trunc2(taxOnChargeable(max0(pNormal), category, table).sub(Z.add(X)).div(n + 1)));
+  const taxNormal = taxForScheme(max0(pNormal), category, table, input.specialScheme);
+  const mtdNormalRaw = max0(trunc2(taxNormal.sub(Z.add(X)).div(n + 1)));
   let normalBeforeZakat = roundUp(mtdNormalRaw);
   if (normalBeforeZakat.lt(MINIMUM_MTD)) normalBeforeZakat = money(0);
   const normal = max0(normalBeforeZakat.sub(input.zakatCurrent ?? money(0)));
@@ -165,7 +186,7 @@ export function pcbMtdBreakdown(input: PcbMtdInput): PcbMtdBreakdown {
   const pFull = trunc2(
     priorNet.add(Y1.sub(K1)).add(Y1.sub(K2(Kt)).mul(n)).add(Yt.sub(Kt)).sub(reliefs),
   );
-  const totalTax = trunc2(taxOnChargeable(max0(pFull), category, table));
+  const totalTax = trunc2(taxForScheme(max0(pFull), category, table, input.specialScheme));
   const mtdForYear = X.add(normalBeforeZakat.mul(n + 1));
   let additional = roundUp(max0(totalTax.sub(mtdForYear.add(Z))));
   if (additional.lt(MINIMUM_MTD)) additional = money(0);

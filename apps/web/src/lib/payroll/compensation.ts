@@ -17,6 +17,7 @@ export type EmployeeCompensation = {
   lindungOptedOut?: boolean;
   /** First SOCSO-covered job started at 55 or older: Second Category only, no EIS. */
   socsoFirstContributionAfter55?: boolean;
+  domesticWorker?: boolean;
 };
 
 export type RecurringAllowance = {
@@ -43,6 +44,9 @@ export type EmployeeTaxProfile = {
   zakatAnnual: number;
   zakatMonthly: number;
   otherReliefs: number;
+  tp1Claims: Record<string, number>;
+  tp3Claims: Record<string, number>;
+  pcbSpecialScheme: "rep" | "knowledge_worker" | "c_suite" | null;
   ytdGross: number;
   ytdEpf: number;
   ytdPcb: number;
@@ -86,7 +90,7 @@ export async function getEmployeeCompensation(
   const { data: employee } = await supabase
     .from("employees")
     .select(
-      `employee_profiles(pay_basis, basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, lindung_opted_out, socso_first_contribution_after_55),
+      `employee_profiles(pay_basis, basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, lindung_opted_out, socso_first_contribution_after_55, is_domestic_worker),
        employee_compensation(pay_basis, basic_salary, hourly_rate, daily_rate, ot_hourly_rate, voluntary_epf_extra_rate, socso_category_override)`,
     )
     .eq("organization_id", organizationId)
@@ -120,6 +124,7 @@ export async function getEmployeeCompensation(
     eisEligible: profile?.eis_eligible ?? true,
     lindungOptedOut: profile?.lindung_opted_out ?? false,
     socsoFirstContributionAfter55: profile?.socso_first_contribution_after_55 ?? false,
+    domesticWorker: profile?.is_domestic_worker ?? false,
   };
 }
 
@@ -191,6 +196,7 @@ export async function upsertEmployeeCompensation(
       ...(input.socsoFirstContributionAfter55 !== undefined
         ? { socso_first_contribution_after_55: input.socsoFirstContributionAfter55 }
         : {}),
+      ...(input.domesticWorker !== undefined ? { is_domestic_worker: input.domesticWorker } : {}),
     })
     .eq("employee_id", employeeId);
 }
@@ -306,7 +312,7 @@ export async function getEmployeeTaxProfile(
     .from("employees")
     .select(
       `employee_profiles(marital_status),
-       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount, pcb_manual_reason, bik_amount, living_accommodation, esos_benefit, tax_borne_by_employer),
+       employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, tp3_payload, pcb_special_scheme, pcb_manual_amount, pcb_manual_reason, bik_amount, living_accommodation, esos_benefit, tax_borne_by_employer),
        employee_dependents(dependent_type, is_working)`,
     )
     .eq("organization_id", organizationId)
@@ -326,7 +332,9 @@ export async function getEmployeeTaxProfile(
     | { dependent_type: string; is_working?: boolean | null }
     | undefined;
   const childCount = dependents.filter((row) => row.dependent_type === "child").length;
-  const tp1Payload = (tax?.tp1_payload ?? {}) as { otherReliefs?: number };
+  const tp1Payload = (tax?.tp1_payload ?? {}) as Record<string, number>;
+  const tp3Payload = (tax?.tp3_payload ?? {}) as Record<string, number>;
+  const scheme = (tax as { pcb_special_scheme?: string | null } | null)?.pcb_special_scheme;
 
   const { data: ytd } = await supabase
     .from("payroll_ytd_balances")
@@ -343,6 +351,10 @@ export async function getEmployeeTaxProfile(
     zakatAnnual: Number(tax?.zakat_annual ?? 0),
     zakatMonthly: Number(tax?.zakat_monthly ?? 0),
     otherReliefs: Number(tp1Payload.otherReliefs ?? 0),
+    tp1Claims: tp1Payload,
+    tp3Claims: tp3Payload,
+    pcbSpecialScheme:
+      scheme === "rep" || scheme === "knowledge_worker" || scheme === "c_suite" ? scheme : null,
     ytdGross: Number(ytd?.ytd_gross ?? 0),
     ytdEpf: Number(ytd?.ytd_epf_employee ?? 0),
     ytdPcb: Number(ytd?.ytd_pcb ?? 0),
@@ -371,6 +383,8 @@ export async function upsertEmployeeTaxProfile(
     zakatAnnual: number;
     zakatMonthly?: number;
     otherReliefs?: number;
+    tp1Claims?: Record<string, number>;
+    pcbSpecialScheme?: "rep" | "knowledge_worker" | "c_suite" | null;
     pcbManualAmount?: number | null;
   },
 ): Promise<void> {
@@ -385,7 +399,8 @@ export async function upsertEmployeeTaxProfile(
     spouse_working: boolean | null;
     zakat_annual: number;
     zakat_monthly: number;
-    tp1_payload: { otherReliefs: number };
+    tp1_payload: Record<string, number>;
+    pcb_special_scheme?: string | null;
     updated_at: string;
     pcb_manual_amount?: number | null;
     spouse_disabled?: boolean;
@@ -396,7 +411,8 @@ export async function upsertEmployeeTaxProfile(
     spouse_working: input.spouseWorking ?? null,
     zakat_annual: input.zakatAnnual,
     zakat_monthly: input.zakatMonthly ?? 0,
-    tp1_payload: { otherReliefs: input.otherReliefs ?? 0 },
+    tp1_payload: { otherReliefs: input.otherReliefs ?? 0, ...(input.tp1Claims ?? {}) },
+    pcb_special_scheme: input.pcbSpecialScheme ?? null,
     updated_at: new Date().toISOString(),
   };
 
@@ -498,6 +514,7 @@ export async function saveEmployeeYearEndBenefits(
     livingAccommodation: number;
     esosBenefit: number;
     taxBorneByEmployer: number;
+    tp3Claims?: Record<string, number>;
   },
 ): Promise<void> {
   await requireRole("hr_administrator");
@@ -510,6 +527,7 @@ export async function saveEmployeeYearEndBenefits(
       living_accommodation: benefits.livingAccommodation,
       esos_benefit: benefits.esosBenefit,
       tax_borne_by_employer: benefits.taxBorneByEmployer,
+      ...(benefits.tp3Claims ? { tp3_payload: benefits.tp3Claims } : {}),
     })
     .eq("employee_id", employeeId)
     .eq("organization_id", organizationId);

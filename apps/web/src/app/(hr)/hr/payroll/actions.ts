@@ -28,6 +28,21 @@ import { assertPackChecksum } from "@/lib/payroll/au/pack-checksum";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
+function claimsFromForm(formData: FormData, prefix: string): Record<string, number> {
+  const claims: Record<string, number> = {};
+  for (const [key, value] of formData.entries()) {
+    if (!key.startsWith(prefix)) continue;
+    const amount = Number(value);
+    if (Number.isFinite(amount) && amount > 0) claims[key.slice(prefix.length)] = amount;
+  }
+  return claims;
+}
+
+function schemeFromForm(formData: FormData): "rep" | "knowledge_worker" | "c_suite" | null {
+  const value = String(formData.get("pcbSpecialScheme") ?? "");
+  return value === "rep" || value === "knowledge_worker" || value === "c_suite" ? value : null;
+}
+
 export type HrActionState = {
   error?: string;
   success?: string;
@@ -141,6 +156,7 @@ export async function updateEmployeeCompensationAction(
         ? {
             lindungOptedOut: formData.get("lindungOptedOut") === "on",
             socsoFirstContributionAfter55: formData.get("socsoFirstContributionAfter55") === "on",
+            domesticWorker: formData.get("domesticWorker") === "on",
           }
         : {}),
     });
@@ -220,6 +236,7 @@ export async function updateEmployeeTaxProfileAction(
         livingAccommodation: Number(formData.get("livingAccommodation") ?? 0),
         esosBenefit: Number(formData.get("esosBenefit") ?? 0),
         taxBorneByEmployer: Number(formData.get("taxBorneByEmployer") ?? 0),
+        tp3Claims: claimsFromForm(formData, "tp3_"),
       });
       revalidateEmployee(employeeId);
       return { success: "TP3 opening balances saved." };
@@ -232,6 +249,8 @@ export async function updateEmployeeTaxProfileAction(
       zakatAnnual: Number(formData.get("zakatAnnual") ?? 0),
       zakatMonthly: Number(formData.get("zakatMonthly") ?? 0),
       otherReliefs: Number(formData.get("otherReliefs") ?? 0),
+      tp1Claims: claimsFromForm(formData, "tp1_"),
+      pcbSpecialScheme: schemeFromForm(formData),
     });
     revalidateEmployee(employeeId);
     return { success: "TP1 profile saved." };
@@ -454,6 +473,24 @@ export async function generateBorangEAction(
     return exportReadyState(result);
   } catch (error) {
     return { error: error instanceof Error ? error.message : "Failed to generate Borang E summary." };
+  }
+}
+
+export async function generatePcb2Action(
+  _prev: HrActionState,
+  formData: FormData,
+): Promise<HrActionState> {
+  const employeeId = String(formData.get("employeeId") ?? "");
+  const calendarYear = Number(formData.get("calendarYear"));
+  if (!employeeId) return { error: "Missing employee." };
+  try {
+    const session = await guardPayroll();
+    await assertMalaysianOrganization();
+    const { generatePcb2Pdf } = await import("@/lib/payroll/exports/year-end");
+    const result = await generatePcb2Pdf(employeeId, calendarYear, session.user.id);
+    return exportReadyState(result);
+  } catch (error) {
+    return { error: error instanceof Error ? error.message : "Failed to generate PCB II." };
   }
 }
 

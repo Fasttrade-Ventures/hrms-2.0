@@ -465,6 +465,14 @@ export async function createBehalfLeave(
     overrideReason: input.overrideReason,
     client: admin,
   });
+  const { assertParentalLeaveEligibility } = await import("@/lib/leave/parental-eligibility");
+  await assertParentalLeaveEligibility({
+    organizationId,
+    employeeId: input.employeeId,
+    leaveTypeId: input.leaveTypeId,
+    asOf: input.startDate,
+    client: admin,
+  });
 
   const { data, error } = await admin
     .from("leave_requests")

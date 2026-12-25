@@ -1,11 +1,28 @@
 import { SOCSO_CAT1_BANDS, SOCSO_CAT2_BANDS, type SocsoBand } from "./socso-bands";
 
+export type EpfPartRates = {
+  low: [number, number];
+  high: [number, number];
+};
+
+export type PcbPackTable = Array<[number, number, number, number]>;
+
 export type StatutoryRuleContext = {
   socsoCat1Bands: readonly SocsoBand[];
   socsoCat2Bands: readonly SocsoBand[];
   wageCeiling: number;
   eisEmployeeRate: number;
   eisEmployerRate: number;
+  epfParts?: {
+    A: EpfPartRates;
+    C: EpfPartRates;
+    E: EpfPartRates;
+  };
+  pcb?: {
+    taxYear: number;
+    individualRelief: number;
+    table: PcbPackTable;
+  };
 };
 
 export const DEFAULT_STATUTORY_RULES: StatutoryRuleContext = {
@@ -54,6 +71,22 @@ export function buildStatutoryRuleContextFromPacks(packs: DbRulePack[]): Statuto
       if (Number.isFinite(employeeRate)) context.eisEmployeeRate = employeeRate;
       const employerRate = Number(pack.payload.employerRate);
       if (Number.isFinite(employerRate)) context.eisEmployerRate = employerRate;
+    }
+    if (pack.ruleSet.includes("epf")) {
+      const parts = pack.payload.parts as StatutoryRuleContext["epfParts"] | undefined;
+      if (parts?.A?.low && parts.C?.low && parts.E?.low) context.epfParts = parts;
+    }
+    if (pack.ruleSet.includes("pcb")) {
+      const table = pack.payload.table;
+      const individualRelief = Number(pack.payload.individualRelief);
+      const taxYear = Number(pack.payload.taxYear);
+      if (Array.isArray(table) && table.length > 0 && Number.isFinite(individualRelief)) {
+        context.pcb = {
+          taxYear: Number.isFinite(taxYear) ? taxYear : 2026,
+          individualRelief,
+          table: table as PcbPackTable,
+        };
+      }
     }
   }
 

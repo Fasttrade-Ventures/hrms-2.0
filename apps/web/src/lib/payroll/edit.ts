@@ -150,9 +150,9 @@ export async function editPayrunLine(
        payroll_payruns(status, period_year, payrun_type, earning_period_start, earning_period_end, pay_date, pay_groups(cycle)),
        employees(
          join_date,
-         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, tax_free_threshold, study_loan, payg_scale),
+         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, is_domestic_worker, tax_free_threshold, study_loan, payg_scale),
          employee_compensation(voluntary_epf_extra_rate, socso_category_override, basic_salary, pay_basis, hourly_rate, daily_rate),
-         employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount),
+         employee_tax_profiles(marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, tp3_payload, pcb_special_scheme, bik_amount, living_accommodation, pcb_manual_amount),
          employee_dependents(dependent_type, is_disabled, in_higher_education)
        )`,
     )
@@ -354,7 +354,7 @@ export async function overridePayrunPcb(
        payroll_payruns(status, period_year, payrun_type, earning_period_start, earning_period_end, pay_date, pay_groups(cycle)),
        employees(
          join_date,
-         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, tax_free_threshold, study_loan, payg_scale),
+         employee_profiles(basic_salary, epf_employee_rate, epf_employer_rate, eis_eligible, date_of_birth, marital_status, is_foreign_worker, citizenship, tax_resident, is_disabled, lindung_opted_out, socso_first_contribution_after_55, is_domestic_worker, tax_free_threshold, study_loan, payg_scale),
          employee_compensation(voluntary_epf_extra_rate, socso_category_override, basic_salary, pay_basis, hourly_rate, daily_rate),
          employee_dependents(dependent_type, is_disabled, in_higher_education)
        )`,
@@ -421,7 +421,7 @@ export async function overridePayrunPcb(
   const { data: taxProfile, error: taxProfileError } = await supabase
     .from("employee_tax_profiles")
     .select(
-      "marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, pcb_manual_amount",
+      "marital_status, spouse_working, spouse_disabled, zakat_annual, zakat_monthly, tp1_payload, tp3_payload, pcb_special_scheme, bik_amount, living_accommodation, pcb_manual_amount",
     )
     .eq("employee_id", item.employee_id)
     .eq("organization_id", organizationId)
