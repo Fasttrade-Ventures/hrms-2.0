@@ -47,6 +47,26 @@ describe("PAYG lookup", () => {
     expect(requirePaygSchedule([schedule], "2026-12-04").checksum).toBe("fixture");
   });
 
+  it("uses the no-threshold study-loan bands when the payee did not claim the threshold", () => {
+    const loaded = loadPaygSchedule({
+      ...schedule,
+      studyLoanNoTaxFreeThreshold: {
+        weekly: [{ upTo: 2000, withholding: 25 }],
+        biweekly: [{ upTo: 4000, withholding: 50 }],
+        monthly: [{ upTo: 8000, withholding: 100 }],
+      },
+    });
+    expect(lookupPaygWithholding({
+      taxableEarnings: 1000, frequency: "weekly", taxFreeThreshold: false, studyLoan: true, schedule: loaded,
+    })).toBe(205);
+    expect(lookupPaygWithholding({
+      taxableEarnings: 1000, frequency: "weekly", taxFreeThreshold: true, studyLoan: true, schedule: loaded,
+    })).toBe(110);
+    expect(() => loadPaygSchedule({ ...schedule, studyLoanNoTaxFreeThreshold: { weekly: [] } })).toThrow(
+      "PAYG schedule is missing bands.",
+    );
+  });
+
   it("rejects a schedule file with no source", () => {
     expect(() => loadPaygSchedule({ ...schedule, sourceUrl: "" })).toThrow("PAYG schedule is missing sourceUrl.");
   });

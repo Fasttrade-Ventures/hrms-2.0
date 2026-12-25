@@ -1,0 +1,88 @@
+{
+  "id": "MA000002",
+  "name": "Clerks—Private Sector Award 2020 [MA000002]",
+  "sourceUrl": "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799283.pdf",
+  "effectiveFrom": "2026-07-01",
+  "ordinaryHoursPerWeek": 38,
+  "classifications": [
+    {
+      "code": "L1Y1",
+      "name": "Level 1—Year 1",
+      "hourlyRate": 26.97
+    },
+    {
+      "code": "L1Y2",
+      "name": "Level 1—Year 2",
+      "hourlyRate": 28.24
+    },
+    {
+      "code": "L1Y3",
+      "name": "Level 1—Year 3",
+      "hourlyRate": 29.11
+    },
+    {
+      "code": "L2Y1",
+      "name": "Level 2—Year 1",
+      "hourlyRate": 29.45
+    },
+    {
+      "code": "L2Y2",
+      "name": "Level 2—Year 2",
+      "hourlyRate": 30
+    },
+    {
+      "code": "L3",
+      "name": "Level 3",
+      "hourlyRate": 31.11
+    },
+    {
+      "code": "CC_PCCS",
+      "name": "Call centre principal customer contact specialist",
+      "hourlyRate": 31.33
+    },
+    {
+      "code": "L4",
+      "name": "Level 4",
+      "hourlyRate": 32.67
+    },
+    {
+      "code": "L5",
+      "name": "Level 5",
+      "hourlyRate": 33.99
+    },
+    {
+      "code": "CC_TA",
+      "name": "Call centre technical associate",
+      "hourlyRate": 37.24
+    }
+  ],
+  "casualLoadingRate": 0.25,
+  "casualLoadingAppliesTo": "ordinary_only",
+  "overtime": [
+    {
+      "afterHours": 0,
+      "multiplier": 1.5
+    },
+    {
+      "afterHours": 2,
+      "multiplier": 2
+    }
+  ],
+  "penalties": [
+    {
+      "code": "saturday_penalty",
+      "multiplier": 1.25
+    },
+    {
+      "code": "sunday_penalty",
+      "multiplier": 2
+    },
+    {
+      "code": "public_holiday_penalty",
+      "multiplier": 2.5
+    }
+  ],
+  "allowances": [],
+  "minimumEngagementHours": 3,
+  "checksum": "eec155fc9fd36c9eb51693bb3a69b30504db46df74fc5ecce7df460e41f43423"
+}

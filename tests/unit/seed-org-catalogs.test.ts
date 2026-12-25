@@ -89,4 +89,23 @@ describe("seedOrgCatalogs", () => {
       .map((row) => (row.payload as { code?: string }).code);
     expect(codes).toEqual(["nes_annual", "nes_personal", "nes_compassionate", "nes_fdv", "unpaid"]);
   });
+
+  it("loads the bundled award packs for an Australian organization only", async () => {
+    const au = createAdminMock();
+    const result = await seedOrgCatalogs(au.client as never, "org-1", "AU");
+    const packs = au.upserts
+      .filter((row) => row.table === "award_packs")
+      .flatMap((row) => row.payload as Array<{ organization_id: string; name: string; checksum: string }>);
+    expect(result.awardPacks).toBe(3);
+    expect(packs.map((row) => row.name)).toEqual([
+      "Clerks—Private Sector Award 2020 [MA000002]",
+      "General Retail Industry Award 2020 [MA000004]",
+      "Hospitality Industry (General) Award 2020 [MA000009]",
+    ]);
+    expect(packs.every((row) => row.organization_id === "org-1" && /^[0-9a-f]{64}$/.test(row.checksum))).toBe(true);
+
+    const my = createAdminMock();
+    await expect(seedOrgCatalogs(my.client as never, "org-1")).resolves.toMatchObject({ awardPacks: 0 });
+    expect(my.upserts.some((row) => row.table === "award_packs")).toBe(false);
+  });
 });

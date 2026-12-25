@@ -1,0 +1,73 @@
+{
+  "id": "MA000009",
+  "name": "Hospitality Industry (General) Award 2020 [MA000009]",
+  "sourceUrl": "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799290.pdf",
+  "effectiveFrom": "2026-07-01",
+  "ordinaryHoursPerWeek": 38,
+  "classifications": [
+    {
+      "code": "INTRO",
+      "name": "Introductory level",
+      "hourlyRate": 25.74
+    },
+    {
+      "code": "L1",
+      "name": "Level 1",
+      "hourlyRate": 26.44
+    },
+    {
+      "code": "L2",
+      "name": "Level 2",
+      "hourlyRate": 27.08
+    },
+    {
+      "code": "L3",
+      "name": "Level 3",
+      "hourlyRate": 27.97
+    },
+    {
+      "code": "L4",
+      "name": "Level 4",
+      "hourlyRate": 29.45
+    },
+    {
+      "code": "L5",
+      "name": "Level 5",
+      "hourlyRate": 31.3
+    },
+    {
+      "code": "L6",
+      "name": "Level 6",
+      "hourlyRate": 32.13
+    }
+  ],
+  "casualLoadingRate": 0.25,
+  "casualLoadingAppliesTo": "ordinary_only",
+  "overtime": [
+    {
+      "afterHours": 0,
+      "multiplier": 1.5
+    },
+    {
+      "afterHours": 2,
+      "multiplier": 2
+    }
+  ],
+  "penalties": [
+    {
+      "code": "saturday_penalty",
+      "multiplier": 1.25
+    },
+    {
+      "code": "sunday_penalty",
+      "multiplier": 1.5
+    },
+    {
+      "code": "public_holiday_penalty",
+      "multiplier": 2.25
+    }
+  ],
+  "allowances": [],
+  "minimumEngagementHours": 2,
+  "checksum": "bfb25bbbbe07283c2f232753ca3ffbe7cba044c93d65dc10e5a9010621d9b425"
+}

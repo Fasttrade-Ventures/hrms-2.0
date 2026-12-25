@@ -7,6 +7,8 @@ import {
 } from "@hrms/domain";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { bundledAwardPacks } from "../payroll/au/bundled";
+
 const LEAVE_TYPES = [
   { name: "Annual Leave", entitlement_days: 14, requires_attachment: false, is_unpaid: false },
   { name: "Medical Leave", entitlement_days: 14, requires_attachment: true, is_unpaid: false },
@@ -60,6 +62,27 @@ const CLAIM_TYPES = [
   { name: "Other", max_amount: null },
 ] as const;
 
+/** Loads the bundled Fair Work award packs. A pack the company already has is skipped. */
+export async function seedBundledAwardPacks(
+  admin: SupabaseClient,
+  organizationId: string,
+): Promise<number> {
+  const packs = bundledAwardPacks();
+  const { error } = await admin.from("award_packs").upsert(
+    packs.map(({ checksum, pack }) => ({
+      organization_id: organizationId,
+      name: pack.name,
+      source_url: pack.sourceUrl,
+      effective_from: pack.effectiveFrom,
+      checksum,
+      payload: pack,
+    })),
+    { onConflict: "organization_id,checksum", ignoreDuplicates: true },
+  );
+  if (error) throw new Error(`award_packs: ${error.message}`);
+  return packs.length;
+}
+
 /**
  * Idempotent leave / claim / payroll catalog seed for a single organization.
  * Safe to call on provision and from CLI seed scripts.
@@ -68,7 +91,12 @@ export async function seedOrgCatalogs(
   admin: SupabaseClient,
   organizationId: string,
   country: "MY" | "AU" = "MY",
-): Promise<{ leaveTypes: number; claimTypes: number; payrollComponents: number }> {
+): Promise<{
+  leaveTypes: number;
+  claimTypes: number;
+  payrollComponents: number;
+  awardPacks: number;
+}> {
   let leaveTypes = 0;
   let claimTypes = 0;
   let payrollComponents = 0;
@@ -126,5 +154,7 @@ export async function seedOrgCatalogs(
     payrollComponents = missingComponents.length;
   }
 
-  return { leaveTypes, claimTypes, payrollComponents };
+  const awardPacks = country === "AU" ? await seedBundledAwardPacks(admin, organizationId) : 0;
+
+  return { leaveTypes, claimTypes, payrollComponents, awardPacks };
 }

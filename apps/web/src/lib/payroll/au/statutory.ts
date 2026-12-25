@@ -7,12 +7,24 @@ import {
   type SuperRateRow,
 } from "@hrms/domain";
 
+import { bundledPaygSchedules } from "@/lib/payroll/au/bundled";
 import type { createClient } from "@/lib/supabase/server";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 function dateOnly(value: unknown): string {
   return String(value ?? "").slice(0, 10);
+}
+
+/**
+ * Uploaded schedules come first so they win over a bundled one with the same start date.
+ * requirePaygSchedule keeps that order because the sort is stable.
+ */
+export function mergePaygSchedules(
+  uploaded: PaygSchedule[],
+  bundled: PaygSchedule[],
+): PaygSchedule[] {
+  return [...uploaded, ...bundled];
 }
 
 /** Loads the company PAYG schedule and the super guarantee rate for a pay date. */
@@ -42,7 +54,10 @@ export async function loadAustralianStatutory(
   }
 
   return {
-    paygSchedule: requirePaygSchedule(schedules, payDate),
+    paygSchedule: requirePaygSchedule(
+      mergePaygSchedules(schedules, await bundledPaygSchedules()),
+      payDate,
+    ),
     superRate: requireSuperRate(rates, payDate),
   };
 }

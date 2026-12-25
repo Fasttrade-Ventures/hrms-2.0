@@ -18,6 +18,8 @@ export type PaygSchedule = {
   studyLoanWeeklyExtra: PaygBand[];
   studyLoanBiweeklyExtra: PaygBand[];
   studyLoanMonthlyExtra: PaygBand[];
+  /** Schedule 8 starts the study-loan component lower when the threshold is not claimed. */
+  studyLoanNoTaxFreeThreshold?: Record<PayFrequency, PaygBand[]>;
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -58,7 +60,7 @@ export function loadPaygSchedule(raw: unknown): PaygSchedule {
   if (!ISO_DATE.test(effectiveFrom)) throw new Error("PAYG schedule is missing effectiveFrom.");
   if (!ISO_DATE.test(effectiveTo)) throw new Error("PAYG schedule is missing effectiveTo.");
 
-  return {
+  const schedule: PaygSchedule = {
     sourceUrl,
     effectiveFrom,
     effectiveTo,
@@ -70,6 +72,16 @@ export function loadPaygSchedule(raw: unknown): PaygSchedule {
     studyLoanBiweeklyExtra: bands(raw.studyLoanBiweeklyExtra),
     studyLoanMonthlyExtra: bands(raw.studyLoanMonthlyExtra),
   };
+  const noThreshold = raw.studyLoanNoTaxFreeThreshold;
+  if (noThreshold !== undefined) {
+    if (!isRecord(noThreshold)) throw new Error("PAYG schedule is missing bands.");
+    schedule.studyLoanNoTaxFreeThreshold = {
+      weekly: bands(noThreshold.weekly),
+      biweekly: bands(noThreshold.biweekly),
+      monthly: bands(noThreshold.monthly),
+    };
+  }
+  return schedule;
 }
 
 export function requirePaygSchedule(schedules: PaygSchedule[], payDate: string): PaygSchedule {
@@ -98,8 +110,10 @@ export function lookupPaygWithholding(input: {
   const rows = input.taxFreeThreshold ? table.withTaxFreeThreshold : table.noTaxFreeThreshold;
   const withholding = withholdingFor(rows, input.taxableEarnings);
   if (!input.studyLoan) return withholding;
-  const extra =
-    input.frequency === "weekly"
+  const noThreshold = input.taxFreeThreshold ? undefined : input.schedule.studyLoanNoTaxFreeThreshold;
+  const extra = noThreshold
+    ? noThreshold[input.frequency]
+    : input.frequency === "weekly"
       ? input.schedule.studyLoanWeeklyExtra
       : input.frequency === "biweekly"
         ? input.schedule.studyLoanBiweeklyExtra

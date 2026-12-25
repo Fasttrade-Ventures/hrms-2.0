@@ -1,5 +1,6 @@
 /**
  * Seed default leave, claim, and payroll catalogs.
+ * Australian organizations also get the bundled Fair Work award packs.
  *
  * Usage:
  *   set -a && source apps/web/.env.local && set +a
@@ -27,8 +28,16 @@ async function main() {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const result = await seedOrgCatalogs(admin, organizationId);
-  console.log("Catalogs seeded for org", organizationId, result);
+  const { data: org, error } = await admin
+    .from("organizations")
+    .select("country")
+    .eq("id", organizationId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  const country = org?.country === "AU" ? "AU" : "MY";
+
+  const result = await seedOrgCatalogs(admin, organizationId, country);
+  console.log("Catalogs seeded for org", organizationId, country, result);
 }
 
 main().catch((error) => {

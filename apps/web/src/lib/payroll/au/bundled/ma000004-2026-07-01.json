@@ -1,0 +1,84 @@
+{
+  "id": "MA000004",
+  "name": "General Retail Industry Award 2020 [MA000004]",
+  "sourceUrl": "https://www.fwc.gov.au/documents/sites/wage-reviews/2026/pr799285.pdf",
+  "effectiveFrom": "2026-07-01",
+  "ordinaryHoursPerWeek": 38,
+  "classifications": [
+    {
+      "code": "RE1",
+      "name": "Retail Employee Level 1",
+      "hourlyRate": 27.81
+    },
+    {
+      "code": "RE2",
+      "name": "Retail Employee Level 2",
+      "hourlyRate": 28.45
+    },
+    {
+      "code": "RE3",
+      "name": "Retail Employee Level 3",
+      "hourlyRate": 28.89
+    },
+    {
+      "code": "RE4",
+      "name": "Retail Employee Level 4",
+      "hourlyRate": 29.45
+    },
+    {
+      "code": "RE5",
+      "name": "Retail Employee Level 5",
+      "hourlyRate": 30.66
+    },
+    {
+      "code": "RE6",
+      "name": "Retail Employee Level 6",
+      "hourlyRate": 31.11
+    },
+    {
+      "code": "RE7",
+      "name": "Retail Employee Level 7",
+      "hourlyRate": 32.67
+    },
+    {
+      "code": "RE8",
+      "name": "Retail Employee Level 8",
+      "hourlyRate": 33.99
+    }
+  ],
+  "casualLoadingRate": 0.25,
+  "casualLoadingAppliesTo": "ordinary_only",
+  "overtime": [
+    {
+      "afterHours": 0,
+      "multiplier": 1.5
+    },
+    {
+      "afterHours": 3,
+      "multiplier": 2
+    }
+  ],
+  "penalties": [
+    {
+      "code": "evening_penalty",
+      "multiplier": 1.25,
+      "fromMinutes": 1080,
+      "toMinutes": 1440
+    },
+    {
+      "code": "saturday_penalty",
+      "multiplier": 1.25
+    },
+    {
+      "code": "sunday_penalty",
+      "multiplier": 1.5
+    },
+    {
+      "code": "public_holiday_penalty",
+      "multiplier": 2.25
+    }
+  ],
+  "allowances": [],
+  "minimumEngagementHours": 3,
+  "checksum": "a5acd4e7230e64a0059c01325c2029898b345e9361e2b057429e2469ed30dfdc"
+}
