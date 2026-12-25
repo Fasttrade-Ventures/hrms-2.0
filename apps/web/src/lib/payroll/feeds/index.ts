@@ -61,7 +61,14 @@ export async function buildEmployeePayLines(
     fetchAttendanceHoursForPeriod(supabase, organizationId, periodStart, periodEnd, employees),
   ]);
 
-  const otByEmployee = aggregateOtPayByEmployee(otRows, employees, country);
+  const { data: organization, error: organizationError } = await supabase
+    .from("organizations")
+    .select("standard_day_hours")
+    .eq("id", organizationId)
+    .maybeSingle();
+  if (organizationError) throw new Error(organizationError.message);
+  const standardDayHours = Number(organization?.standard_day_hours) > 0 ? Number(organization?.standard_day_hours) : 8;
+  const otByEmployee = aggregateOtPayByEmployee(otRows, employees, country, standardDayHours);
   const claimsByEmployee = aggregateClaimsByEmployee(claimRows);
 
   const allowancesByEmployee = new Map<string, PayrunLine[]>();

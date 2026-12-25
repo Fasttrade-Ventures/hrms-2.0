@@ -5,8 +5,11 @@ import { computeOtPay } from "./overtime";
 import { prorateMonthlySalary, unpaidLeaveDeduction, workingDaysInPeriod } from "./proration";
 
 describe("computeOtPay", () => {
-  it("uses EA formula on RM5200 basic", () => {
-    expect(computeOtPay(2, 1.5, money(5200)).toNumber()).toBe(600);
+  it("uses the Employment Act hourly rate on RM5200 basic", () => {
+    // 5200 / 26 / 8 = RM25 an hour; 25 * 1.5 * 2 = 75
+    expect(computeOtPay(2, 1.5, money(5200)).toNumber()).toBe(75);
+    // 7.5 normal hours: 5200 / 26 / 7.5 * 1.5 * 2 = 80
+    expect(computeOtPay(2, 1.5, money(5200), 26, null, 7.5).toNumber()).toBe(80);
   });
 
   it("uses custom hourly rate override when provided", () => {
@@ -19,9 +22,9 @@ describe("computeOtPay", () => {
   });
 
   it("falls back to standard formula when override is null, undefined, or zero", () => {
-    expect(computeOtPay(2, 1.5, money(5200), 26, null).toNumber()).toBe(600);
-    expect(computeOtPay(2, 1.5, money(5200), 26, undefined).toNumber()).toBe(600);
-    expect(computeOtPay(2, 1.5, money(5200), 26, money(0)).toNumber()).toBe(600);
+    expect(computeOtPay(2, 1.5, money(5200), 26, null).toNumber()).toBe(75);
+    expect(computeOtPay(2, 1.5, money(5200), 26, undefined).toNumber()).toBe(75);
+    expect(computeOtPay(2, 1.5, money(5200), 26, money(0)).toNumber()).toBe(75);
   });
 });
 

@@ -36,6 +36,20 @@ describe("aggregateOtPayByEmployee for Australian organizations", () => {
     const totals = aggregateOtPayByEmployee(rows, [
       { employeeId: "e1", joinDate: "2026-07-01", monthlyBasic: 5200 },
     ]);
-    expect(totals.get("e1")).toBe(600);
+    expect(totals.get("e1")).toBe(75);
+  });
+
+  it("pays Malaysian hourly and daily staff from their own rate", () => {
+    const totals = aggregateOtPayByEmployee(
+      [...rows, { employee_id: "e2", hours: 2, rate_type: "1.5" }],
+      [
+        { employeeId: "e1", joinDate: "2026-07-01", monthlyBasic: 0, payBasis: "hourly", hourlyRate: 12 },
+        { employeeId: "e2", joinDate: "2026-07-01", monthlyBasic: 0, payBasis: "daily", dailyRate: 90 },
+      ],
+      "MY",
+      7.5,
+    );
+    expect(totals.get("e1")).toBe(36);
+    expect(totals.get("e2")).toBe(36);
   });
 });

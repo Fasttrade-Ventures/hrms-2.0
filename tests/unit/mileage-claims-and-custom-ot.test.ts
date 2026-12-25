@@ -23,8 +23,8 @@ describe("Custom Overtime Hourly Rates", () => {
 
   it("falls back to standard basic salary formula when custom rate is not set or null", () => {
     // Standard EA formula: 5200 / 26 * 2 * 1.5 = 600.00
-    expect(computeOtPay(2, 1.5, money(5200), 26, null).toNumber()).toBe(600.00);
-    expect(computeOtPay(2, 1.5, money(5200), 26, undefined).toNumber()).toBe(600.00);
+    expect(computeOtPay(2, 1.5, money(5200), 26, null).toNumber()).toBe(75.00);
+    expect(computeOtPay(2, 1.5, money(5200), 26, undefined).toNumber()).toBe(75.00);
   });
 
   it("aggregates OT pay across employees with and without overrides in payroll feed", () => {
@@ -50,8 +50,8 @@ describe("Custom Overtime Hourly Rates", () => {
 
     const aggregated = aggregateOtPayByEmployee(rows, employees);
 
-    // Standard: 5200 / 26 * 2 * 1.5 = 600.00
-    expect(aggregated.get("emp-standard")).toBe(600.00);
+    // Standard: 5200 / 26 / 8 * 2 * 1.5 = 75.00
+    expect(aggregated.get("emp-standard")).toBe(75.00);
 
     // Custom: 35 * 1.5 * 2 = 105.00
     expect(aggregated.get("emp-custom")).toBe(105.00);
