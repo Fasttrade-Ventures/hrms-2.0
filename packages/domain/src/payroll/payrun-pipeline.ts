@@ -52,6 +52,8 @@ export type PayrunLine = {
   taxable?: boolean;
   /** Bonus, arrears, commission: LHDN additional remuneration. Omitted means decided by `code`. */
   additionalRemuneration?: boolean;
+  hours?: number | null;
+  rate?: number | null;
 };
 
 /** Component codes LHDN treats as additional remuneration (Yt) rather than normal monthly pay. */

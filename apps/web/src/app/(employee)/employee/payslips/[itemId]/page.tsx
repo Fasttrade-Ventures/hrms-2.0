@@ -47,12 +47,24 @@ export default async function PayslipDetailPage({
     include(employer, "ER_EIS", "EIS", payslip.eisEmployer);
   } else {
     include(deductions, "DED_PAYG", "PAYG", payslip.paygWithholding);
-    include(employer, "ER_SUPER", "Super", payslip.superGuarantee);
+    include(
+      employer,
+      "ER_SUPER",
+      payslip.superFundName ? `Super · ${payslip.superFundName}` : "Super",
+      payslip.superGuarantee,
+    );
   }
   const total = (Math.round(payslip.grossPay * 100) - Math.round(payslip.netPay * 100)) / 100;
-  const lines = (rows: typeof deductions) =>
+  const lines = (rows: Array<{ code: string; name: string; amount: number; hours?: number | null; rate?: number | null }>) =>
     rows.map((row, i) => (
-      <Fact key={`${row.code}-${i}`} label={row.name}>
+      <Fact
+        key={`${row.code}-${i}`}
+        label={
+          row.hours != null && row.rate != null
+            ? `${row.name} · ${row.hours.toFixed(2)} h × ${money(row.rate)}`
+            : row.name
+        }
+      >
         {money(row.amount)}
       </Fact>
     ));
@@ -65,6 +77,9 @@ export default async function PayslipDetailPage({
         </>
       )}
       <Fact label="Pay period">{payslip.periodLabel}</Fact>
+      {payslip.payDate && <Fact label="Payment date">{payslip.payDate}</Fact>}
+      {payslip.employerName && <Fact label="Employer">{payslip.employerName}</Fact>}
+      {payslip.country === "AU" && payslip.abn && <Fact label="ABN">{payslip.abn}</Fact>}
       {payslip.lockedAt && <Fact label="Finalized">{workplaceDate(payslip.lockedAt)}</Fact>}
     </>
   );

@@ -1,6 +1,7 @@
 import {
   buildStpPayEvent,
   buildSuperContributionCsv,
+  paydaySuperDueDate,
   serializeStpPayEvent,
   stpEarningBuckets,
   type StpPayee,
@@ -48,7 +49,7 @@ export async function loadLockedAuPayRunFiles(payrunId: string): Promise<AuCompl
 
   const { data: payrun, error: payrunError } = await supabase
     .from("payroll_payruns")
-    .select("id, status, earning_period_start, earning_period_end")
+    .select("id, status, earning_period_start, earning_period_end, pay_date")
     .eq("id", payrunId)
     .eq("organization_id", organizationId)
     .maybeSingle();
@@ -99,6 +100,10 @@ export async function loadLockedAuPayRunFiles(payrunId: string): Promise<AuCompl
       overtime: buckets.overtime,
       allowances: buckets.allowances,
       paidLeave: buckets.paidLeave,
+      paidLeaveAnnual: buckets.paidLeaveAnnual,
+      paidLeaveOther: buckets.paidLeaveOther,
+      salarySacrifice: buckets.salarySacrifice,
+      lumpSum: buckets.lumpSum,
       gross: Number(item.gross_pay ?? 0),
       paygWithholding: Number(item.payg_withholding ?? 0),
       superGuarantee: Number(item.super_guarantee ?? 0),
@@ -133,6 +138,8 @@ export async function loadLockedAuPayRunFiles(payrunId: string): Promise<AuCompl
         superMemberNumber: payee.superMemberNumber,
         ordinaryTimeEarnings: payee.ordinaryTimeEarnings,
         superGuarantee: payee.superGuarantee,
+        payDate: dateOnly(payrun.pay_date ?? payrun.earning_period_end),
+        contributionDueDate: paydaySuperDueDate(dateOnly(payrun.pay_date ?? payrun.earning_period_end)),
       })),
     ),
   };

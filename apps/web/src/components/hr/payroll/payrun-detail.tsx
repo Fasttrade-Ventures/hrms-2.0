@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { paydaySuperDueDate } from "@hrms/domain";
 import { StatusPill } from "@hrms/ui";
 
 import { formatDate, formatDateTime } from "@/components/employee/employee-shared";
@@ -85,6 +86,11 @@ export function PayrunDetailView({
         </span>
         {payrun.payDate ? (
           <span className="text-sm text-muted-foreground">Pay date {payrun.payDate}</span>
+        ) : null}
+        {payrun.country === "AU" && payrun.payDate ? (
+          <span className="text-sm text-muted-foreground">
+            Super due {paydaySuperDueDate(payrun.payDate)} (7 business days after payday)
+          </span>
         ) : null}
         <Link className="text-sm text-[var(--accent-primary)]" href={backHref}>
           Back to payroll
