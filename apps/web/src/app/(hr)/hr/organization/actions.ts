@@ -174,6 +174,9 @@ async function syncBranchCurrentAndNextYear(input: {
   const state = input.state?.trim();
   if (!state) return true;
   const currentYear = new Date().getUTCFullYear();
+  // Next year's Australian list may not be bundled yet. That is not a problem with this branch.
+  const skipNextYear =
+    input.country === "AU" && !isSupportedAustralianHolidayYear(currentYear + 1);
   try {
     const result = await syncBranchHolidaysForYears(input.supabase, {
       organizationId: input.organizationId,
@@ -181,7 +184,7 @@ async function syncBranchCurrentAndNextYear(input: {
       country: input.country,
       state,
       weekendMode: input.weekendMode,
-      years: [currentYear, currentYear + 1],
+      years: skipNextYear ? [currentYear] : [currentYear, currentYear + 1],
     });
     if (!result.error) return true;
     console.error("Branch holiday auto-sync failed", input.branchId, result.error);

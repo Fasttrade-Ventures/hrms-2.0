@@ -23,5 +23,5 @@ export async function GET(request: Request) {
   }
 
   const result = await syncBranchesWithYears(years);
-  return NextResponse.json({ ok: true, years, ...result });
+  return NextResponse.json({ ok: result.failed === 0, years, ...result });
 }

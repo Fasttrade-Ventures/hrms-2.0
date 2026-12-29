@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     performMonthlyLeaveAccrual({ asOfDate: asOf, organizationId: orgId, dryRun }),
   );
 
-  const notificationsSent = await processNotificationOutbox(50);
+  const notificationsSent = dryRun ? null : await processNotificationOutbox(50);
   const elapsedMs = Date.now() - startMs;
 
   return NextResponse.json({

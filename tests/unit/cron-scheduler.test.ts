@@ -1,11 +1,12 @@
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   loadCronJobs,
   matchesCronExpression,
   matchesCronField,
   runCronJob,
+  startInAppCronScheduler,
 } from "../../apps/web/cron-scheduler.mjs";
 
 describe("matchesCronField", () => {
@@ -60,6 +61,33 @@ describe("leave job schedules", () => {
     expect(
       matchesCronExpression(schedule("leave-accrual"), new Date("2027-01-01T00:30:00Z")),
     ).toBe(true);
+  });
+});
+
+describe("startInAppCronScheduler", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("runs jobs that fall due while the startup holiday sync is still going", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-31T23:59:30Z") });
+    const called: string[] = [];
+    const scheduler = startInAppCronScheduler({
+      baseUrl: "http://127.0.0.1:3000",
+      cronSecret: "secret-123",
+      vercelJsonPath: path.resolve(process.cwd(), "apps/web/vercel.json"),
+      fetchImpl: (url: string) => {
+        const { pathname } = new URL(url);
+        called.push(pathname);
+        return pathname === "/api/cron/state-holidays"
+          ? new Promise<Response>(() => {})
+          : Promise.resolve(new Response("{}", { status: 200 }));
+      },
+    });
+
+    await vi.advanceTimersByTimeAsync(31_000);
+    scheduler.stop();
+
+    expect(called).toContain("/api/cron/state-holidays");
+    expect(called).toContain("/api/cron/leave-rollover");
   });
 });
 

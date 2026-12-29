@@ -264,6 +264,12 @@ describe("australianHolidays (2027)", () => {
     expect(tasDates).toContain("2027-12-27");
   });
 
+  it("leaves out the 2027 AFL Grand Final Friday until Victoria publishes the date", () => {
+    const names = australianHolidays("VIC", 2027).map((h) => h.name);
+    expect(names).toContain("Melbourne Cup Day");
+    expect(names).not.toContain("Friday before the AFL Grand Final");
+  });
+
   it("has one holiday per date and only 2027 dates inside every state", () => {
     for (const state of AUSTRALIAN_STATES) {
       const rows = australianHolidays(state, 2027);

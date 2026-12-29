@@ -171,7 +171,7 @@ describe("syncBranchAustralianHolidays", () => {
     expect(second.skipped).toBe(first.imported);
   });
 
-  it("skips gracefully for unsupported year or non-Australian state", async () => {
+  it("fails for a year that is not bundled and skips a non-Australian state", async () => {
     const { client } = createFakeSupabase({});
     expect(
       await syncBranchAustralianHolidays(client, {
@@ -180,7 +180,7 @@ describe("syncBranchAustralianHolidays", () => {
         year: 2028,
         state: "NSW",
       }),
-    ).toEqual({ imported: 0, updated: 0, skipped: 0 });
+    ).toMatchObject({ imported: 0, error: expect.stringContaining("2028") });
 
     expect(
       await syncBranchAustralianHolidays(client, {
@@ -331,6 +331,33 @@ describe("syncBranchHolidaysForYears and syncBranchesWithYears", () => {
     expect(holidays.some((h) => h.branch_id === "b-au" && h.holiday_date === "2027-11-02")).toBe(true);
   });
 
+  it("reports an Australian branch as failed for 2028 but keeps its 2027 holidays", async () => {
+    const { client, holidays } = createFakeSupabase({
+      branches: [
+        {
+          id: "b-au",
+          organization_id: "org-au",
+          state: "NSW",
+          weekend_mode: "sat_sun",
+          organizations: { country: "AU" },
+        },
+      ],
+    });
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const summary = await syncBranchesWithYears([2027, 2028], { admin: client });
+
+    expect(summary.failed).toBe(1);
+    expect(summary.imported).toBe(australianHolidays("NSW", 2027).length);
+    expect(holidays).toHaveLength(summary.imported);
+    expect(logged).toHaveBeenCalledWith(
+      "State holiday sync failed",
+      "b-au",
+      expect.stringContaining("2028"),
+    );
+    logged.mockRestore();
+  });
+
   it("aggregates counts across years in syncBranchHolidaysForYears", async () => {
     const { client } = createFakeSupabase({});
     const fetchMalaysiaHolidays = vi.fn(async (_state: string, year: number) => [
@@ -386,6 +413,22 @@ describe("GET /api/cron/state-holidays", () => {
     const body = await res.json();
     expect(body.years).toEqual([currentYear, currentYear + 1]);
     expect(mockSyncBranchesWithYears).toHaveBeenCalledWith([currentYear, currentYear + 1]);
+  });
+
+  it("does not report ok when a branch failed", async () => {
+    mockSyncBranchesWithYears.mockResolvedValue({
+      branches: 2,
+      imported: 10,
+      updated: 0,
+      skipped: 0,
+      failed: 1,
+    });
+    const res = await getCronStateHolidays(
+      new Request("https://app.test/api/cron/state-holidays", {
+        headers: { Authorization: "Bearer test-secret" },
+      }),
+    );
+    expect(await res.json()).toMatchObject({ ok: false, failed: 1 });
   });
 
   it("syncs a specific year when ?year=2027 is passed and rejects invalid years", async () => {

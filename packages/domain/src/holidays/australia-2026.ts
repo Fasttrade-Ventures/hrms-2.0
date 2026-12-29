@@ -14,7 +14,7 @@
  *
  * Only state-wide days are listed. These include Adelaide Cup Day (SA), Western Australia
  * Day (WA), Reconciliation Day (ACT), Picnic Day (NT), the Friday before the AFL Grand Final
- * (VIC) and Melbourne Cup Day (VIC). Regional and local days (Royal Hobart Regatta, Royal
+ * (VIC, 2026 only) and Melbourne Cup Day (VIC). Regional and local days (Royal Hobart Regatta, Royal
  * Queensland Show, Recreation Day) are not loaded here.
  */
 
@@ -194,6 +194,7 @@ const ANZAC_ACTUAL_2027_STATES: readonly AustralianState[] = ["NSW", "VIC", "SA"
 const ANZAC_ADDITIONAL_2027_STATES: readonly AustralianState[] = ["NSW", "WA", "ACT"];
 const ANZAC_SUBSTITUTE_2027_STATES: readonly AustralianState[] = ["QLD", "NT"];
 
+/** VIC: add the Friday before the AFL Grand Final once the Victorian Government publishes it. */
 const STATE_DAYS_2027: Record<AustralianState, readonly AustralianHoliday[]> = {
   NSW: [
     { holidayDate: "2027-06-14", name: "King's Birthday" },
@@ -202,7 +203,6 @@ const STATE_DAYS_2027: Record<AustralianState, readonly AustralianHoliday[]> = {
   VIC: [
     { holidayDate: "2027-03-08", name: "Labour Day" },
     { holidayDate: "2027-06-14", name: "King's Birthday" },
-    { holidayDate: "2027-10-01", name: "Friday before the AFL Grand Final" },
     { holidayDate: "2027-11-02", name: "Melbourne Cup Day" },
   ],
   QLD: [

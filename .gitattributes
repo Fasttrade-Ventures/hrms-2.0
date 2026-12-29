@@ -1,0 +1,2 @@
+# Checksums are taken over these exact bytes, so Windows must not convert them to CRLF.
+apps/web/src/lib/payroll/au/bundled/*.json text eol=lf

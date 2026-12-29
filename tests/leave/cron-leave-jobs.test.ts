@@ -36,6 +36,10 @@ vi.mock("@/lib/notifications/process-outbox", () => ({
   processNotificationOutbox: vi.fn().mockResolvedValue(2),
 }));
 
+vi.mock("@/lib/employees/probation", () => ({
+  performProbationReminders: vi.fn().mockResolvedValue({ remindedCount: 1 }),
+}));
+
 describe("Leave Background Cron Endpoints", () => {
   const originalEnv = process.env.CRON_SECRET;
 
@@ -47,6 +51,28 @@ describe("Leave Background Cron Endpoints", () => {
   afterAll(() => {
     process.env.CRON_SECRET = originalEnv;
   });
+
+  it.each(["leave-accrual", "leave-rollover", "leave-balance-reminders", "probation-reminder"])(
+    "%s sends pending emails on a real run but not on a dry run",
+    async (job) => {
+      const { processNotificationOutbox } = await import("@/lib/notifications/process-outbox");
+      const { GET } = await import(`../../apps/web/src/app/api/cron/${job}/route.ts`);
+      const run = (query: string) =>
+        GET(
+          new Request(`http://localhost/api/cron/${job}${query}`, {
+            headers: { authorization: "Bearer test-secret-123" },
+          }),
+        );
+
+      const dry = await run("?dryRun=true");
+      expect(dry.status).toBe(200);
+      expect((await dry.json()).notificationsSent).toBeNull();
+      expect(processNotificationOutbox).not.toHaveBeenCalled();
+
+      await run("");
+      expect(processNotificationOutbox).toHaveBeenCalledTimes(1);
+    },
+  );
 
   describe("GET /api/cron/leave-accrual", () => {
     it("rejects unauthorized requests with 401 when CRON_SECRET is set", async () => {

@@ -183,7 +183,8 @@ export function startInAppCronScheduler(options) {
       console.warn("[cron] Server health check timed out; starting scheduler anyway.");
     }
     if (runInitialHolidaySync && jobs.some((j) => j.path === "/api/cron/state-holidays")) {
-      await trigger("/api/cron/state-holidays");
+      // Not awaited: this can take two minutes, and jobs due meanwhile would be missed.
+      void trigger("/api/cron/state-holidays");
     }
     if (!stopped) {
       const msUntilNextMinute = 60_000 - (Date.now() % 60_000) + 50;

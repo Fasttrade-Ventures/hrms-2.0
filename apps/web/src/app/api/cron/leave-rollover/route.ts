@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const notificationsSent = await processNotificationOutbox(50);
+  const notificationsSent = dryRun ? null : await processNotificationOutbox(50);
   const elapsedMs = Date.now() - startMs;
 
   return NextResponse.json({

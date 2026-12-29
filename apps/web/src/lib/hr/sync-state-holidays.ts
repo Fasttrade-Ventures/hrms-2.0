@@ -165,7 +165,7 @@ export async function persistHolidaySync(
 
 /**
  * Persists bundled Australian public holidays for one branch and year.
- * Returns zero counts without error when the year or state is not supported.
+ * Returns an error for a year that is not bundled, and zero counts for an unknown state.
  */
 export async function syncBranchAustralianHolidays(
   supabase: SupabaseClient,
@@ -177,8 +177,14 @@ export async function syncBranchAustralianHolidays(
   },
 ): Promise<HolidaySyncCounts> {
   const auState = normalizeAustralianState(input.state);
-  if (!auState || !isSupportedAustralianHolidayYear(input.year)) {
-    return { imported: 0, updated: 0, skipped: 0 };
+  if (!auState) return { imported: 0, updated: 0, skipped: 0 };
+  if (!isSupportedAustralianHolidayYear(input.year)) {
+    return {
+      imported: 0,
+      updated: 0,
+      skipped: 0,
+      error: `Australian public holidays are not bundled for ${input.year}.`,
+    };
   }
 
   return applyHolidaySync(supabase, {
@@ -292,13 +298,14 @@ export async function syncBranchesWithYears(
         },
         { fetchMalaysiaHolidays: deps.fetchMalaysiaHolidays },
       );
-      if (result.error) {
-        failed += 1;
-        continue;
-      }
+      // Years before the one that failed are already saved, so they still count.
       imported += result.imported;
       updated += result.updated;
       skipped += result.skipped;
+      if (result.error) {
+        console.error("State holiday sync failed", branch.id, result.error);
+        failed += 1;
+      }
     } catch (syncError) {
       console.error("State holiday sync failed", branch.id, syncError);
       failed += 1;
