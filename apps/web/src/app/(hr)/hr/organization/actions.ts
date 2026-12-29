@@ -161,6 +161,7 @@ function revalidateHolidayPaths(extraPaths: string[] = []) {
 /**
  * Best-effort sync of current + next calendar year holidays when a branch's state is set or changed.
  * Never throws so an upstream holiday API outage does not block branch creation or edits.
+ * Returns false when it failed. The scheduled sync then finishes the job.
  */
 async function syncBranchCurrentAndNextYear(input: {
   supabase: Awaited<ReturnType<typeof createClient>>;
@@ -169,12 +170,12 @@ async function syncBranchCurrentAndNextYear(input: {
   country: "MY" | "AU";
   state: string | null;
   weekendMode: string;
-}) {
+}): Promise<boolean> {
   const state = input.state?.trim();
-  if (!state) return;
+  if (!state) return true;
   const currentYear = new Date().getUTCFullYear();
   try {
-    await syncBranchHolidaysForYears(input.supabase, {
+    const result = await syncBranchHolidaysForYears(input.supabase, {
       organizationId: input.organizationId,
       branchId: input.branchId,
       country: input.country,
@@ -182,9 +183,12 @@ async function syncBranchCurrentAndNextYear(input: {
       weekendMode: input.weekendMode,
       years: [currentYear, currentYear + 1],
     });
+    if (!result.error) return true;
+    console.error("Branch holiday auto-sync failed", input.branchId, result.error);
   } catch (error) {
     console.error("Branch holiday auto-sync failed", input.branchId, error);
   }
+  return false;
 }
 
 export async function createBranch(
@@ -265,8 +269,9 @@ export async function updateBranch(
     (previousBranch?.state ?? null) !== (parsed.data.state ?? null) ||
     (previousBranch?.weekend_mode ?? "sat_sun") !== parsed.data.weekendMode;
 
+  let holidaysSynced = true;
   if (parsed.data.state && stateOrWeekendChanged) {
-    await syncBranchCurrentAndNextYear({
+    holidaysSynced = await syncBranchCurrentAndNextYear({
       supabase,
       organizationId,
       branchId,
@@ -282,7 +287,11 @@ export async function updateBranch(
     revalidateOrg(["/hr/organization/branches", `/hr/organization/branches/${branchId}/edit`]);
   }
 
-  return { success: "Branch saved." };
+  return {
+    success: holidaysSynced
+      ? "Branch saved."
+      : "Branch saved, but its public holidays could not be updated. Import them from the Holidays page.",
+  };
 }
 
 export async function deleteBranch(branchId: string): Promise<OrgActionState> {
@@ -647,6 +656,22 @@ export async function createHoliday(
   redirect("/hr/organization/holidays");
 }
 
+/** Stops the holiday sync from adding back a branch date that HR removed or moved. */
+async function excludeHolidayDateFromSync(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  input: { organizationId: string; branchId: string; holidayDate: string },
+): Promise<string | null> {
+  const { error } = await supabase.from("holiday_sync_exclusions").upsert(
+    {
+      organization_id: input.organizationId,
+      branch_id: input.branchId,
+      holiday_date: input.holidayDate,
+    },
+    { onConflict: "organization_id,branch_id,holiday_date", ignoreDuplicates: true },
+  );
+  return error?.message ?? null;
+}
+
 export async function updateHoliday(
   holidayId: string,
   _prevState: OrgActionState,
@@ -666,17 +691,41 @@ export async function updateHoliday(
   }
 
   const supabase = await createClient();
+  const { data: previous, error: previousError } = await supabase
+    .from("holidays")
+    .select("branch_id, holiday_date")
+    .eq("id", holidayId)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  if (previousError) return { error: previousError.message };
+  if (!previous) return { error: "Holiday not found." };
+
+  const branchId = parsed.data.branchId ?? null;
   const { error } = await supabase
     .from("holidays")
     .update({
       name: parsed.data.name,
       holiday_date: parsed.data.holidayDate,
-      branch_id: parsed.data.branchId ?? null,
+      branch_id: branchId,
+      // The row is HR's now, so the holiday sync leaves it alone.
+      sync_key: null,
     })
     .eq("id", holidayId)
     .eq("organization_id", organizationId);
 
   if (error) return { error: error.message };
+
+  const moved =
+    previous.holiday_date !== parsed.data.holidayDate || previous.branch_id !== branchId;
+  if (previous.branch_id && moved) {
+    const exclusionError = await excludeHolidayDateFromSync(supabase, {
+      organizationId,
+      branchId: previous.branch_id,
+      holidayDate: previous.holiday_date,
+    });
+    if (exclusionError) return { error: exclusionError };
+  }
 
   revalidateHolidayPaths([`/hr/organization/holidays/${holidayId}/edit`]);
   return { success: "Holiday saved." };
@@ -686,6 +735,23 @@ export async function deleteHoliday(holidayId: string): Promise<OrgActionState> 
   await requireRole("hr_administrator");
   const organizationId = await getOrganizationId();
   const supabase = await createClient();
+
+  const { data: holiday, error: holidayError } = await supabase
+    .from("holidays")
+    .select("branch_id, holiday_date")
+    .eq("id", holidayId)
+    .eq("organization_id", organizationId)
+    .maybeSingle();
+
+  if (holidayError) return { error: holidayError.message };
+  if (holiday?.branch_id) {
+    const exclusionError = await excludeHolidayDateFromSync(supabase, {
+      organizationId,
+      branchId: holiday.branch_id,
+      holidayDate: holiday.holiday_date,
+    });
+    if (exclusionError) return { error: exclusionError };
+  }
 
   const { error } = await supabase
     .from("holidays")
@@ -792,6 +858,7 @@ export async function importHolidays(input: {
           organizationId,
           branchId: branch.id,
           year: parsed.data.year,
+          state: branch.state!,
           fetched,
           weekendMode: branch.weekend_mode,
         });
@@ -890,6 +957,7 @@ export async function importHolidays(input: {
     organizationId,
     branchId: parsed.data.branchId,
     year: parsed.data.year,
+    state: branch.state,
     fetched,
     weekendMode: branch.weekend_mode,
   });
@@ -967,6 +1035,7 @@ export async function loadAustralianHolidays(input: {
     }
 
     let imported = 0;
+    let updated = 0;
     let skipped = 0;
 
     for (const branch of validBranches) {
@@ -977,15 +1046,16 @@ export async function loadAustralianHolidays(input: {
         state: branch.state!,
       });
       if (result.error) {
-        return { imported, updated: 0, skipped, error: result.error };
+        return { imported, updated, skipped, error: result.error };
       }
       imported += result.imported;
+      updated += result.updated;
       skipped += result.skipped;
     }
 
     revalidateHolidayPaths();
 
-    if (imported === 0) {
+    if (imported === 0 && updated === 0) {
       return {
         imported: 0,
         updated: 0,
@@ -996,11 +1066,11 @@ export async function loadAustralianHolidays(input: {
 
     return {
       imported,
-      updated: 0,
+      updated,
       skipped,
       success: formatImportSummary({
         imported,
-        updated: 0,
+        updated,
         skipped,
         branchesWithoutState: missingStateCount,
         emptyMessage: `${year} holidays are already loaded.`,
@@ -1034,7 +1104,7 @@ export async function loadAustralianHolidays(input: {
 
   revalidateHolidayPaths();
 
-  if (result.imported === 0) {
+  if (result.imported === 0 && result.updated === 0) {
     return {
       imported: 0,
       updated: 0,
@@ -1045,11 +1115,14 @@ export async function loadAustralianHolidays(input: {
 
   return {
     imported: result.imported,
-    updated: 0,
+    updated: result.updated,
     skipped: result.skipped,
-    success: `Loaded ${result.imported} holiday${result.imported === 1 ? "" : "s"} for ${state} (${year})${
-      result.skipped > 0 ? `; ${result.skipped} already loaded` : ""
-    }.`,
+    success: formatImportSummary({
+      imported: result.imported,
+      updated: result.updated,
+      skipped: result.skipped,
+      emptyMessage: `${year} holidays for ${state} are already loaded for this branch.`,
+    }),
   };
 }
 

@@ -87,7 +87,8 @@ export function LoadAustralianHolidaysDialog({
           <DialogTitle>Load state holidays</DialogTitle>
           <DialogDescription>
             Adds the national public holidays and the holidays for the branch state or territory for{" "}
-            {year}. Running it again skips holidays already stored.
+            {year}. Running it again skips holidays already stored, and holidays you edited or
+            deleted are left as they are.
           </DialogDescription>
         </DialogHeader>
 

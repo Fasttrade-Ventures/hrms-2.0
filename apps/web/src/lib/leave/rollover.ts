@@ -1,11 +1,14 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logAuditEvent } from "@/lib/audit/log-event";
 import { queueNotification } from "@/lib/notifications/queue";
+import { updateAnnualLeaveIfUnchanged } from "@/lib/leave/annual-leave-balance";
 import { resolveUserIdForEmployee } from "@/lib/approvals/service";
 
 export type CarryForwardResult = {
   processedCount: number;
   skippedCount: number;
+  /** Employees whose balance could not be rolled over. Running the job again picks them up. */
+  failedCount: number;
   totalCarriedDays: number;
   totalForfeitedDays: number;
   auditLogIds: string[];
@@ -50,7 +53,7 @@ export async function performYearEndCarryForward(options?: {
   if (ltError) throw new Error(ltError.message);
 
   if (!leaveTypes || leaveTypes.length === 0) {
-    return { processedCount: 0, skippedCount: 0, totalCarriedDays: 0, totalForfeitedDays: 0, auditLogIds: [] };
+    return { processedCount: 0, skippedCount: 0, failedCount: 0, totalCarriedDays: 0, totalForfeitedDays: 0, auditLogIds: [] };
   }
 
   // 2. Group leave types by organization
@@ -63,6 +66,7 @@ export async function performYearEndCarryForward(options?: {
 
   let processedCount = 0;
   let skippedCount = 0;
+  let failedCount = 0;
   let totalCarriedDays = 0;
   let totalForfeitedDays = 0;
   const auditLogIds: string[] = [];
@@ -113,11 +117,37 @@ export async function performYearEndCarryForward(options?: {
         const usedDays = (approvedRequests ?? []).reduce((sum, r) => sum + Number(r.days), 0);
         const isAnnualLeave = lt.name.toLowerCase() === "annual leave";
 
+        // Accruals already credited for the new year belong to that year, not the concluding one.
+        let accruedInTargetYear = 0;
+        if (isAnnualLeave && lt.accrual_frequency === "monthly") {
+          const { data: accruals, error: accrualError } = await admin
+            .from("leave_balance_audit_logs")
+            .select("delta_days")
+            .eq("organization_id", orgId)
+            .eq("employee_id", emp.id)
+            .eq("leave_type_id", lt.id)
+            .eq("action_type", "monthly_accrual")
+            .gte("effective_date", `${targetYear}-01-01`)
+            .lte("effective_date", `${targetYear}-12-31`);
+          if (accrualError) {
+            console.error(`Failed to query monthly accruals:`, accrualError);
+            failedCount += 1;
+            continue;
+          }
+          const accrued = (accruals ?? []).reduce((sum, row) => sum + Number(row.delta_days), 0);
+          accruedInTargetYear = Math.round(accrued * 100) / 100;
+        }
+
         const totalEntitlement = isAnnualLeave
-          ? Number(emp.annual_leave_entitlement ?? 14) + Number(emp.annual_leave_carry_forward ?? 0)
+          ? Number(emp.annual_leave_entitlement ?? 14) +
+            Number(emp.annual_leave_carry_forward ?? 0) -
+            accruedInTargetYear
           : Number(lt.entitlement_days ?? 0);
 
-        const remainingUnused = Math.max(0, totalEntitlement - usedDays);
+        const remainingUnused = Math.max(
+          0,
+          Math.round((totalEntitlement - usedDays) * 100) / 100,
+        );
         const maxCap = Number(lt.max_carry_forward_days ?? 0);
         const carriedDays = Math.min(remainingUnused, maxCap);
         const forfeitedDays = Math.max(0, remainingUnused - carriedDays);
@@ -126,15 +156,19 @@ export async function performYearEndCarryForward(options?: {
           // Update employee record with carried forward days and reset base entitlement for new year
           if (isAnnualLeave) {
             const baseEntitlement =
-              lt.accrual_frequency === "monthly" ? 0 : Number(lt.entitlement_days ?? 14);
+              lt.accrual_frequency === "monthly" ? accruedInTargetYear : Number(lt.entitlement_days ?? 14);
 
-            await admin
-              .from("employees")
-              .update({
-                annual_leave_carry_forward: carriedDays,
-                annual_leave_entitlement: baseEntitlement,
-              })
-              .eq("id", emp.id);
+            const saved = await updateAnnualLeaveIfUnchanged(admin, emp, {
+              annual_leave_carry_forward: carriedDays,
+              annual_leave_entitlement: baseEntitlement,
+            });
+            if (!saved) {
+              // Another job or HR changed the balance after we read it. Nothing is logged, so
+              // running the job again rolls this employee over.
+              console.error(`Leave carry-forward not applied, balance changed: ${emp.id}`);
+              failedCount += 1;
+              continue;
+            }
           }
 
           // 1. Log carry forward audit entry
@@ -228,6 +262,7 @@ export async function performYearEndCarryForward(options?: {
   return {
     processedCount,
     skippedCount,
+    failedCount,
     totalCarriedDays,
     totalForfeitedDays,
     auditLogIds,

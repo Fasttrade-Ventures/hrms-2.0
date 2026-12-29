@@ -49,6 +49,20 @@ describe("loadCronJobs", () => {
   });
 });
 
+describe("leave job schedules", () => {
+  it("never starts the year-end rollover and the monthly accrual in the same minute", () => {
+    const jobs = loadCronJobs(path.resolve(process.cwd(), "apps/web/vercel.json"));
+    const schedule = (name: string) =>
+      jobs.find((job: { path: string }) => job.path === `/api/cron/${name}`)!.schedule;
+    const rolloverAt = new Date("2027-01-01T00:00:00Z");
+    expect(matchesCronExpression(schedule("leave-rollover"), rolloverAt)).toBe(true);
+    expect(matchesCronExpression(schedule("leave-accrual"), rolloverAt)).toBe(false);
+    expect(
+      matchesCronExpression(schedule("leave-accrual"), new Date("2027-01-01T00:30:00Z")),
+    ).toBe(true);
+  });
+});
+
 describe("runCronJob", () => {
   it("sends Bearer CRON_SECRET and handles non-2xx or network failures safely", async () => {
     const fetchOk = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));

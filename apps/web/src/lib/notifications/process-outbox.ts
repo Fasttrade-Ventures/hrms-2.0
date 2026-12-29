@@ -39,6 +39,31 @@ function getStorageAdapter(): R2StorageAdapter {
   }
 }
 
+/** A claim older than this belongs to a worker that died, so another may take the row. */
+const CLAIM_LEASE_MS = 10 * 60 * 1000;
+
+/**
+ * Marks a pending row as being sent by this worker. The claim only succeeds if `claimed_at`
+ * still holds the value we read, so one of several overlapping jobs gets the row.
+ */
+async function claimOutboxRow(
+  admin: ReturnType<typeof createAdminClient>,
+  row: { id: string; claimed_at: string | null },
+): Promise<boolean> {
+  const update = admin
+    .from("notification_outbox")
+    .update({ claimed_at: new Date().toISOString() })
+    .eq("id", row.id)
+    .eq("status", "pending");
+  const { data, error } = await (
+    row.claimed_at == null
+      ? update.is("claimed_at", null)
+      : update.eq("claimed_at", row.claimed_at)
+  ).select("id");
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
 export async function processNotificationOutbox(
   limit = 25,
   template?: string,
@@ -48,11 +73,13 @@ export async function processNotificationOutbox(
   failed: number;
 }> {
   const admin = createAdminClient();
+  const staleClaim = new Date(Date.now() - CLAIM_LEASE_MS).toISOString();
   let query = admin
     .from("notification_outbox")
-    .select("id, recipient_user_id, template, payload, status")
+    .select("id, recipient_user_id, template, payload, status, claimed_at")
     .eq("channel", "email")
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .or(`claimed_at.is.null,claimed_at.lt.${staleClaim}`);
 
   if (template) query = query.eq("template", template);
 
@@ -64,6 +91,8 @@ export async function processNotificationOutbox(
   let failed = 0;
 
   for (const row of rows ?? []) {
+    if (!(await claimOutboxRow(admin, row))) continue;
+
     if (!row.recipient_user_id) {
       await admin.from("notification_outbox").update({ status: "failed" }).eq("id", row.id);
       failed += 1;
@@ -387,6 +416,7 @@ export async function processNotificationOutbox(
           row.template === "pulse.survey_opened" ||
           row.template.startsWith("approval."))
       ) {
+        await admin.from("notification_outbox").update({ claimed_at: null }).eq("id", row.id);
         continue;
       }
       await admin.from("notification_outbox").update({ status: "failed" }).eq("id", row.id);

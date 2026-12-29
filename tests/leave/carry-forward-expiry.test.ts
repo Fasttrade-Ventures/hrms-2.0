@@ -20,6 +20,8 @@ vi.mock("@/lib/approvals/service", () => ({
 function createChainableMock(resolvedData: any) {
   const chain: any = {
     eq: vi.fn(() => chain),
+    is: vi.fn(() => chain),
+    select: vi.fn(() => chain),
     gte: vi.fn(() => chain),
     lte: vi.fn(() => chain),
     gt: vi.fn(() => chain),
@@ -69,9 +71,7 @@ describe("Year-End Carry Forward & Expiry Engine", () => {
                   },
                 ]),
               ),
-              update: vi.fn().mockReturnValue({
-                eq: vi.fn().mockResolvedValue({ error: null }),
-              }),
+              update: vi.fn(() => createChainableMock([{ id: "emp-1" }])),
             };
           }
 

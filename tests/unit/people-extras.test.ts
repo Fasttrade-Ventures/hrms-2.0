@@ -1,37 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { planHolidayChanges } from "../../apps/web/src/lib/hr/malaysia-holidays-api";
 import { isAnniversaryOn, isBirthdayOn } from "../../apps/web/src/lib/employees/celebrations";
 import { assertGoalCount, assertPulseScore, averageScore } from "../../apps/web/src/lib/hr/pulse";
-
-describe("planHolidayChanges", () => {
-  it("inserts a new date, updates a changed name, and skips an unchanged row", () => {
-    const first = planHolidayChanges(
-      [{ id: "h1", holidayDate: "2026-01-01", name: "New Year" }],
-      [
-        { holidayDate: "2026-01-01", name: "New Year's Day" },
-        { holidayDate: "2026-05-01", name: "Labour Day" },
-      ],
-    );
-    expect(first.toInsert).toEqual([{ holidayDate: "2026-05-01", name: "Labour Day" }]);
-    expect(first.toUpdate).toEqual([{ id: "h1", name: "New Year · New Year's Day" }]);
-    expect(first.skipped).toBe(0);
-
-    const second = planHolidayChanges(
-      [
-        { id: "h1", holidayDate: "2026-01-01", name: "New Year · New Year's Day" },
-        { id: "h2", holidayDate: "2026-05-01", name: "Labour Day" },
-      ],
-      [
-        { holidayDate: "2026-01-01", name: "New Year · New Year's Day" },
-        { holidayDate: "2026-05-01", name: "Labour Day" },
-      ],
-    );
-    expect(second.toInsert).toEqual([]);
-    expect(second.toUpdate).toEqual([]);
-    expect(second.skipped).toBe(2);
-  });
-});
 
 describe("celebrations", () => {
   it("matches a birthday on the same month and day in any year", () => {

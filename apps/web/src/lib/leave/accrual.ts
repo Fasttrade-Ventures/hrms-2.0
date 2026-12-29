@@ -1,11 +1,14 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logAuditEvent } from "@/lib/audit/log-event";
 import { queueNotification } from "@/lib/notifications/queue";
+import { updateAnnualLeaveIfUnchanged } from "@/lib/leave/annual-leave-balance";
 import { resolveUserIdForEmployee } from "@/lib/approvals/service";
 
 export type MonthlyAccrualResult = {
   processedCount: number;
   skippedCount: number;
+  /** Employees whose balance changed mid-run. Running the job again picks them up. */
+  failedCount: number;
   totalAccruedDays: number;
   auditLogIds: string[];
 };
@@ -34,7 +37,7 @@ export async function performMonthlyLeaveAccrual(options?: {
   if (ltError) throw new Error(ltError.message);
 
   if (!leaveTypes || leaveTypes.length === 0) {
-    return { processedCount: 0, skippedCount: 0, totalAccruedDays: 0, auditLogIds: [] };
+    return { processedCount: 0, skippedCount: 0, failedCount: 0, totalAccruedDays: 0, auditLogIds: [] };
   }
 
   // 2. Group leave types by organization
@@ -47,6 +50,7 @@ export async function performMonthlyLeaveAccrual(options?: {
 
   let processedCount = 0;
   let skippedCount = 0;
+  let failedCount = 0;
   let totalAccruedDays = 0;
   const auditLogIds: string[] = [];
 
@@ -95,12 +99,16 @@ export async function performMonthlyLeaveAccrual(options?: {
         if (!options?.dryRun) {
           // If annual leave, update employee record entitlement
           if (isAnnualLeave) {
-            await admin
-              .from("employees")
-              .update({
-                annual_leave_entitlement: newEntitlement,
-              })
-              .eq("id", emp.id);
+            const saved = await updateAnnualLeaveIfUnchanged(admin, emp, {
+              annual_leave_entitlement: newEntitlement,
+            });
+            if (!saved) {
+              // Another job or HR changed the balance after we read it. Nothing is logged, so
+              // running the job again credits this employee.
+              console.error(`Leave accrual not applied, balance changed: ${emp.id}`);
+              failedCount += 1;
+              continue;
+            }
           }
 
           // Insert immutable audit log
@@ -173,6 +181,7 @@ export async function performMonthlyLeaveAccrual(options?: {
   return {
     processedCount,
     skippedCount,
+    failedCount,
     totalAccruedDays,
     auditLogIds,
   };

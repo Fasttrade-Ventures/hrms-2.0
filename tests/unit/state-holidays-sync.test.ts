@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { australianHolidays } from "@hrms/domain";
 import { importHolidaysSchema, loadAustralianHolidaysSchema } from "@hrms/validation";
 
 const { mockSyncBranchesWithYears } = vi.hoisted(() => ({
@@ -17,6 +18,7 @@ vi.mock("@/lib/hr/sync-state-holidays", async (importOriginal) => {
 
 import { GET as getCronStateHolidays } from "@/app/api/cron/state-holidays/route";
 import {
+  persistHolidaySync,
   syncBranchAustralianHolidays,
   syncBranchHolidaysForYears,
 } from "@/lib/hr/sync-state-holidays";
@@ -31,6 +33,7 @@ type StoredHoliday = {
   branch_id: string | null;
   name: string;
   holiday_date: string;
+  sync_key?: string | null;
 };
 
 type FakeBranch = {
@@ -44,6 +47,7 @@ type FakeBranch = {
 function createFakeSupabase(initial: {
   branches?: FakeBranch[];
   holidays?: StoredHoliday[];
+  exclusions?: Array<{ organization_id: string; branch_id: string; holiday_date: string }>;
 }) {
   const holidays: StoredHoliday[] = [...(initial.holidays ?? [])];
   const branches: FakeBranch[] = [...(initial.branches ?? [])];
@@ -72,63 +76,53 @@ function createFakeSupabase(initial: {
         return builder;
       }
 
-      if (table === "holidays") {
-        let eqOrg: string | undefined;
-        let eqBranch: string | undefined;
-        let gteDate: string | undefined;
-        let lteDate: string | undefined;
-
-        const queryBuilder = {
-          select() {
-            return queryBuilder;
-          },
-          eq(column: string, value: string) {
-            if (column === "organization_id") eqOrg = value;
-            if (column === "branch_id") eqBranch = value;
-            return queryBuilder;
-          },
-          gte(_column: string, value: string) {
-            gteDate = value;
-            return queryBuilder;
-          },
-          lte(_column: string, value: string) {
-            lteDate = value;
-            const rows = holidays.filter(
-              (row) =>
-                (!eqOrg || row.organization_id === eqOrg) &&
-                (!eqBranch || row.branch_id === eqBranch) &&
-                (!gteDate || row.holiday_date >= gteDate) &&
-                (!lteDate || row.holiday_date <= lteDate),
-            );
-            return Promise.resolve({ data: rows, error: null });
-          },
-          insert(rows: Array<Omit<StoredHoliday, "id">>) {
-            for (const row of rows) {
-              holidays.push({ id: `h-${seq++}`, ...row });
-            }
+      if (table === "holidays" || table === "holiday_sync_exclusions") {
+        const rows = (table === "holidays" ? holidays : (initial.exclusions ?? [])) as Array<
+          Record<string, unknown>
+        >;
+        const filters: Array<(row: Record<string, unknown>) => boolean> = [];
+        let mutate: ((matched: Array<Record<string, unknown>>) => void) | undefined;
+        const query = {
+          select: () => query,
+          insert(added: Array<Record<string, unknown>>) {
+            for (const row of added) rows.push({ id: `h-${seq++}`, ...row });
             return Promise.resolve({ error: null });
           },
-          update(patch: { name: string }) {
-            let targetId: string | undefined;
-            let targetOrg: string | undefined;
-            const updateChain = {
-              eq(column: string, value: string) {
-                if (column === "id") targetId = value;
-                if (column === "organization_id") targetOrg = value;
-                if (targetId && targetOrg) {
-                  const found = holidays.find(
-                    (h) => h.id === targetId && h.organization_id === targetOrg,
-                  );
-                  if (found) found.name = patch.name;
-                  return Promise.resolve({ error: null });
-                }
-                return updateChain;
-              },
-            };
-            return updateChain;
+          update(patch: Record<string, unknown>) {
+            mutate = (matched) => matched.forEach((row) => Object.assign(row, patch));
+            return query;
+          },
+          delete() {
+            mutate = (matched) => matched.forEach((row) => rows.splice(rows.indexOf(row), 1));
+            return query;
+          },
+          eq(column: string, value: unknown) {
+            filters.push((row) => row[column] === value);
+            return query;
+          },
+          in(column: string, values: unknown[]) {
+            filters.push((row) => values.includes(row[column]));
+            return query;
+          },
+          not(column: string, _op: string, _value: null) {
+            filters.push((row) => row[column] != null);
+            return query;
+          },
+          gte(column: string, value: string) {
+            filters.push((row) => String(row[column]) >= value);
+            return query;
+          },
+          lte(column: string, value: string) {
+            filters.push((row) => String(row[column]) <= value);
+            return query;
+          },
+          then(resolve: (result: { data: unknown; error: null }) => void) {
+            const matched = rows.filter((row) => filters.every((filter) => filter(row)));
+            mutate?.(matched);
+            resolve({ data: matched.map((row) => ({ ...row })), error: null });
           },
         };
-        return queryBuilder;
+        return query;
       }
 
       throw new Error(`Unexpected table: ${table}`);
@@ -196,6 +190,88 @@ describe("syncBranchAustralianHolidays", () => {
         state: "Selangor",
       }),
     ).toEqual({ imported: 0, updated: 0, skipped: 0 });
+  });
+});
+
+describe("HR edits and calendar changes", () => {
+  const base = { organizationId: "org", branchId: "b", year: 2027 };
+  const row = (id: string, holiday_date: string, name: string, sync_key: string | null) => ({
+    id,
+    organization_id: "org",
+    branch_id: "b",
+    holiday_date,
+    name,
+    sync_key,
+  });
+  const names = (holidays: StoredHoliday[]) =>
+    Object.fromEntries(holidays.map((h) => [h.holiday_date, h.name]));
+  const selangor = {
+    ...base,
+    state: "Selangor",
+    weekendMode: "sat_sun",
+    fetched: [
+      { holidayDate: "2027-01-01", name: "New Year's Day" },
+      { holidayDate: "2027-05-01", name: "Labour Day" },
+    ],
+  };
+
+  it("keeps a renamed holiday and does not restore a deleted one", async () => {
+    const { client, holidays } = createFakeSupabase({
+      holidays: [row("1", "2027-01-01", "Company New Year", null)],
+      exclusions: [{ organization_id: "org", branch_id: "b", holiday_date: "2027-05-01" }],
+    });
+    const result = await persistHolidaySync(client, selangor);
+    expect(result).toEqual({ imported: 1, updated: 0, skipped: 2 });
+    // 1 May 2027 is a Saturday, so its replacement Monday is a separate holiday.
+    expect(holidays.map((h) => [h.holiday_date, h.name])).toEqual([
+      ["2027-01-01", "Company New Year"],
+      ["2027-05-03", expect.stringContaining("Replacement")],
+    ]);
+  });
+
+  it("takes over imports made before sync keys and corrects names it owns", async () => {
+    const { client, holidays } = createFakeSupabase({
+      holidays: [
+        row("1", "2027-01-01", "New Year's Day", null),
+        row("2", "2027-05-01", "Labor Day", "MY:Selangor:sat_sun"),
+      ],
+    });
+    const result = await persistHolidaySync(client, selangor);
+    expect(result.updated).toBe(1);
+    expect(names(holidays)["2027-05-01"]).toBe("Labour Day");
+    expect(holidays.every((h) => h.sync_key === "MY:Selangor:sat_sun")).toBe(true);
+  });
+
+  it("replaces the old state's holidays and keeps HR's own", async () => {
+    const { client, holidays } = createFakeSupabase({
+      holidays: [row("hr", "2027-08-09", "Founder's day", null)],
+    });
+    await syncBranchAustralianHolidays(client, { ...base, state: "VIC" });
+    expect(names(holidays)["2027-11-02"]).toBe("Melbourne Cup Day");
+
+    await syncBranchAustralianHolidays(client, { ...base, state: "NSW" });
+    const after = names(holidays);
+    expect(after["2027-11-02"]).toBeUndefined();
+    expect(after["2027-08-09"]).toBe("Founder's day");
+    expect(Object.keys(after).sort()).toEqual(
+      [...australianHolidays("NSW", 2027).map((h) => h.holidayDate), "2027-08-09"].sort(),
+    );
+  });
+
+  it("drops replacement days that no longer apply when the weekend changes", async () => {
+    const { client, holidays } = createFakeSupabase({});
+    await persistHolidaySync(client, selangor);
+    expect(names(holidays)["2027-05-03"]).toBeDefined();
+    await persistHolidaySync(client, { ...selangor, weekendMode: "sun_only" });
+    expect(names(holidays)["2027-05-03"]).toBeUndefined();
+  });
+
+  it("deletes nothing when the same calendar comes back short", async () => {
+    const { client, holidays } = createFakeSupabase({});
+    await persistHolidaySync(client, selangor);
+    const before = holidays.length;
+    await persistHolidaySync(client, { ...selangor, fetched: selangor.fetched.slice(0, 1) });
+    expect(holidays).toHaveLength(before);
   });
 });
 

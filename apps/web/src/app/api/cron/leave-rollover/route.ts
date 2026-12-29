@@ -1,5 +1,6 @@
 import { authorizeCron } from "@/lib/cron/authorize";
 import { NextResponse } from "next/server";
+import { runLeaveJobWithRetry } from "@/lib/leave/annual-leave-balance";
 import { performYearEndCarryForward, performCarryForwardExpiry } from "@/lib/leave/rollover";
 import { processNotificationOutbox } from "@/lib/notifications/process-outbox";
 
@@ -21,11 +22,9 @@ export async function GET(request: Request) {
   let expiryResult = null;
 
   if (mode === "all" || mode === "rollover") {
-    carryForwardResult = await performYearEndCarryForward({
-      targetYear,
-      organizationId: orgId,
-      dryRun,
-    });
+    carryForwardResult = await runLeaveJobWithRetry(() =>
+      performYearEndCarryForward({ targetYear, organizationId: orgId, dryRun }),
+    );
   }
 
   if (mode === "all" || mode === "expiry") {

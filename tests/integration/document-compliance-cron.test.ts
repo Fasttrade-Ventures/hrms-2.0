@@ -28,6 +28,7 @@ vi.hoisted(() => {
         return Promise.resolve({ error: null });
       }),
       eq: vi.fn().mockImplementation(() => qb),
+      is: vi.fn().mockImplementation(() => qb),
       or: vi.fn().mockImplementation(() => qb),
       order: vi.fn().mockImplementation(() => qb),
       limit: vi.fn().mockImplementation(() => qb),

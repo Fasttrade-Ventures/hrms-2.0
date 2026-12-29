@@ -54,7 +54,7 @@
     },
     {
       "path": "/api/cron/leave-accrual",
-      "schedule": "0 0 1 * *"
+      "schedule": "30 0 1 * *"
     },
     {
       "path": "/api/cron/leave-rollover",
