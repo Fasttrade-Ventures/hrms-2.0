@@ -20,6 +20,8 @@ vi.mock("@/lib/approvals/service", () => ({
 function createChainableMock(resolvedData: any) {
   const chain: any = {
     eq: vi.fn(() => chain),
+    is: vi.fn(() => chain),
+    select: vi.fn(() => chain),
     then: (resolve: (val: any) => void) => resolve({ data: resolvedData, error: null }),
   };
   return chain;
@@ -76,9 +78,7 @@ describe("Monthly Leave Accrual Engine (performMonthlyLeaveAccrual)", () => {
                 },
               ]),
             ),
-            update: vi.fn(() => ({
-              eq: vi.fn().mockResolvedValue({ error: null }),
-            })),
+            update: vi.fn(() => createChainableMock([{ id: "emp-1" }])),
           };
         }
 

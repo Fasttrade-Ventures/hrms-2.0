@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     organizationId: orgId,
     dryRun,
   });
-  const notificationsSent = await processNotificationOutbox(50);
+  const notificationsSent = dryRun ? null : await processNotificationOutbox(50);
 
   return NextResponse.json({
     ok: true,

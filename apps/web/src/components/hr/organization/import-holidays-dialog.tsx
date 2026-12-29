@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
 import { importHolidays } from "@/app/(hr)/hr/organization/actions";
 import { HrField, HrSelect } from "@/components/hr/organization/org-ui";
@@ -30,13 +30,31 @@ export function ImportHolidaysDialog({
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
+  const branchesWithState = branches.filter((branch) => Boolean(branch.state?.trim()));
+  const defaultBranchId =
+    branchesWithState.length > 1
+      ? "all"
+      : (branchesWithState[0]?.id ?? branches[0]?.id ?? "");
+
+  const [branchId, setBranchId] = useState(defaultBranchId);
   const [year, setYear] = useState(String(defaultYear));
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState<string>();
 
+  useEffect(() => {
+    if (open) {
+      setYear(String(defaultYear));
+    }
+  }, [defaultYear, open]);
+
   const yearOptions = getHolidayYearOptions();
-  const selectedBranch = branches.find((branch) => branch.id === branchId);
+  const isAllBranches = branchId === "all";
+  const selectedBranch = isAllBranches
+    ? undefined
+    : branches.find((branch) => branch.id === branchId);
+  const canImport = isAllBranches
+    ? branchesWithState.length > 0
+    : Boolean(branchId && selectedBranch?.state);
 
   function handleClose() {
     if (pending) return;
@@ -77,9 +95,10 @@ export function ImportHolidaysDialog({
           <DialogTitle>Import public holidays</DialogTitle>
           <DialogDescription>
             Fetches confirmed Malaysia public holidays for the branch state. Holidays are matched by
-            date — re-importing will not create duplicates. When a holiday falls on Sunday (KL /
+            date, so re-importing will not create duplicates. When a holiday falls on Sunday (KL /
             Selangor weekend), the following Monday is added as a replacement holiday. Same-day
-            holidays are combined into one entry.
+            holidays are combined into one entry. Holidays you edited or deleted are left as they
+            are.
           </DialogDescription>
         </DialogHeader>
 
@@ -94,10 +113,15 @@ export function ImportHolidaysDialog({
               <option disabled value="">
                 Select branch
               </option>
+              {branchesWithState.length > 0 ? (
+                <option value="all">
+                  All branches with state set ({branchesWithState.length})
+                </option>
+              ) : null}
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.name}
-                  {branch.state ? ` (${branch.state})` : " — state not set"}
+                  {branch.state ? ` (${branch.state})` : " (state not set)"}
                 </option>
               ))}
             </HrSelect>
@@ -132,11 +156,7 @@ export function ImportHolidaysDialog({
           <Button disabled={pending} onClick={handleClose} type="button" variant="outline">
             {success ? "Close" : "Cancel"}
           </Button>
-          <Button
-            disabled={pending || !branchId || !selectedBranch?.state}
-            onClick={handleImport}
-            type="button"
-          >
+          <Button disabled={pending || !canImport} onClick={handleImport} type="button">
             {pending ? "Importing…" : "Import holidays"}
           </Button>
         </DialogFooter>

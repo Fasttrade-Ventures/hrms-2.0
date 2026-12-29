@@ -1,5 +1,6 @@
 import { authorizeCron } from "@/lib/cron/authorize";
 import { NextResponse } from "next/server";
+import { runLeaveJobWithRetry } from "@/lib/leave/annual-leave-balance";
 import { performMonthlyLeaveAccrual } from "@/lib/leave/accrual";
 import { processNotificationOutbox } from "@/lib/notifications/process-outbox";
 
@@ -14,13 +15,11 @@ export async function GET(request: Request) {
   const dryRun = searchParams.get("dryRun") === "true";
 
   const startMs = Date.now();
-  const result = await performMonthlyLeaveAccrual({
-    asOfDate: asOf,
-    organizationId: orgId,
-    dryRun,
-  });
+  const result = await runLeaveJobWithRetry(() =>
+    performMonthlyLeaveAccrual({ asOfDate: asOf, organizationId: orgId, dryRun }),
+  );
 
-  const notificationsSent = await processNotificationOutbox(50);
+  const notificationsSent = dryRun ? null : await processNotificationOutbox(50);
   const elapsedMs = Date.now() - startMs;
 
   return NextResponse.json({
