@@ -1,11 +1,13 @@
 /**
- * Australian public holidays for 2026, stored as data. Nothing is fetched at runtime.
+ * Australian public holidays for 2026 and 2027, stored as data. Nothing is fetched at runtime.
  *
- * Sources (checked against each other, all for 2026):
- * - Fair Work Ombudsman, 2026 public holidays by state and territory:
+ * Sources (checked against each other):
+ * - Fair Work Ombudsman, public holidays by state and territory:
  *   https://www.fairwork.gov.au/employment-conditions/public-holidays/2026-public-holidays
- * - Fair Work Ombudsman, Easter public holidays 2026:
+ *   https://www.fairwork.gov.au/employment-conditions/public-holidays/2027-public-holidays
+ * - Fair Work Ombudsman, Easter public holidays:
  *   https://www.fairwork.gov.au/newsroom/news/easter-public-holidays
+ * - Queensland: https://www.qld.gov.au/recreation/travel/holidays/public
  * - Western Australia: https://www.wa.gov.au/service/employment/workplace-arrangements/public-holidays-western-australia
  * - Tasmania: https://worksafe.tas.gov.au/topics/laws-and-compliance/public-holidays
  * - Victoria: https://business.vic.gov.au/business-information/public-holidays/victorian-public-holidays-2026
@@ -18,6 +20,15 @@
 
 export const AUSTRALIAN_STATES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "NT", "ACT"] as const;
 export type AustralianState = (typeof AUSTRALIAN_STATES)[number];
+
+export const SUPPORTED_AU_HOLIDAY_YEARS = [2026, 2027] as const;
+export type SupportedAustralianHolidayYear = (typeof SUPPORTED_AU_HOLIDAY_YEARS)[number];
+
+export function isSupportedAustralianHolidayYear(
+  year: number,
+): year is SupportedAustralianHolidayYear {
+  return (SUPPORTED_AU_HOLIDAY_YEARS as readonly number[]).includes(year);
+}
 
 export type AustralianHoliday = { holidayDate: string; name: string };
 
@@ -141,6 +152,116 @@ export function australianHolidays2026(state: AustralianState): AustralianHolida
   return rows
     .map((row) => ({ ...row }))
     .sort((a, b) => a.holidayDate.localeCompare(b.holidayDate));
+}
+
+/**
+ * 2027 national public holidays.
+ * Christmas Day falls on Saturday 25 Dec (Monday 27 Dec is an additional public holiday).
+ * Easter Sunday (28 Mar) is observed nationwide starting in 2027 (Tasmania added it from 2027).
+ */
+const NATIONAL_2027: readonly AustralianHoliday[] = [
+  { holidayDate: "2027-01-01", name: "New Year's Day" },
+  { holidayDate: "2027-01-26", name: "Australia Day" },
+  { holidayDate: "2027-03-26", name: "Good Friday" },
+  { holidayDate: "2027-03-28", name: "Easter Sunday" },
+  { holidayDate: "2027-03-29", name: "Easter Monday" },
+  { holidayDate: "2027-12-25", name: "Christmas Day" },
+  { holidayDate: "2027-12-27", name: "Christmas Day holiday" },
+];
+
+/** Boxing Day falls on Sunday 26 Dec 2027. Tasmania moves it to Tuesday 28 Dec. */
+const BOXING_DAY_2027: readonly AustralianHoliday[] = [
+  { holidayDate: "2027-12-26", name: "Boxing Day" },
+  { holidayDate: "2027-12-28", name: "Boxing Day holiday" },
+];
+const BOXING_DAY_TAS_2027: readonly AustralianHoliday[] = [
+  { holidayDate: "2027-12-28", name: "Boxing Day" },
+];
+
+/** Easter Saturday (2027-03-27). WA and TAS do not observe it. */
+const EASTER_SATURDAY_2027: AustralianHoliday = {
+  holidayDate: "2027-03-27",
+  name: "Easter Saturday",
+};
+
+/**
+ * Anzac Day falls on Sunday 25 April 2027:
+ * - NSW, WA, ACT observe Sunday 25 April plus an additional Monday 26 April holiday.
+ * - QLD, NT substitute Monday 26 April.
+ * - VIC, SA, TAS observe Sunday 25 April only.
+ */
+const ANZAC_ACTUAL_2027_STATES: readonly AustralianState[] = ["NSW", "VIC", "SA", "WA", "TAS", "ACT"];
+const ANZAC_ADDITIONAL_2027_STATES: readonly AustralianState[] = ["NSW", "WA", "ACT"];
+const ANZAC_SUBSTITUTE_2027_STATES: readonly AustralianState[] = ["QLD", "NT"];
+
+const STATE_DAYS_2027: Record<AustralianState, readonly AustralianHoliday[]> = {
+  NSW: [
+    { holidayDate: "2027-06-14", name: "King's Birthday" },
+    { holidayDate: "2027-10-04", name: "Labour Day" },
+  ],
+  VIC: [
+    { holidayDate: "2027-03-08", name: "Labour Day" },
+    { holidayDate: "2027-06-14", name: "King's Birthday" },
+    { holidayDate: "2027-10-01", name: "Friday before the AFL Grand Final" },
+    { holidayDate: "2027-11-02", name: "Melbourne Cup Day" },
+  ],
+  QLD: [
+    { holidayDate: "2027-05-03", name: "Labour Day" },
+    { holidayDate: "2027-10-04", name: "King's Birthday" },
+  ],
+  SA: [
+    { holidayDate: "2027-03-08", name: "Adelaide Cup Day" },
+    { holidayDate: "2027-06-14", name: "King's Birthday" },
+    { holidayDate: "2027-10-04", name: "Labour Day" },
+  ],
+  WA: [
+    { holidayDate: "2027-03-01", name: "Labour Day" },
+    { holidayDate: "2027-06-07", name: "Western Australia Day" },
+    { holidayDate: "2027-09-27", name: "King's Birthday" },
+  ],
+  TAS: [
+    { holidayDate: "2027-03-08", name: "Eight Hours Day" },
+    { holidayDate: "2027-06-14", name: "King's Birthday" },
+  ],
+  NT: [
+    { holidayDate: "2027-05-03", name: "May Day" },
+    { holidayDate: "2027-06-14", name: "King's Birthday" },
+    { holidayDate: "2027-08-02", name: "Picnic Day" },
+  ],
+  ACT: [
+    { holidayDate: "2027-03-08", name: "Canberra Day" },
+    { holidayDate: "2027-05-31", name: "Reconciliation Day" },
+    { holidayDate: "2027-06-14", name: "King's Birthday" },
+    { holidayDate: "2027-10-04", name: "Labour Day" },
+  ],
+};
+
+function australianHolidays2027(state: AustralianState): AustralianHoliday[] {
+  const rows: AustralianHoliday[] = [
+    ...NATIONAL_2027,
+    ...(state === "TAS" ? BOXING_DAY_TAS_2027 : BOXING_DAY_2027),
+    ...STATE_DAYS_2027[state],
+  ];
+  if (EASTER_SATURDAY_STATES.includes(state)) rows.push(EASTER_SATURDAY_2027);
+  if (ANZAC_ACTUAL_2027_STATES.includes(state)) {
+    rows.push({ holidayDate: "2027-04-25", name: "Anzac Day" });
+  }
+  if (ANZAC_ADDITIONAL_2027_STATES.includes(state)) {
+    rows.push({ holidayDate: "2027-04-26", name: "Anzac Day holiday" });
+  }
+  if (ANZAC_SUBSTITUTE_2027_STATES.includes(state)) {
+    rows.push({ holidayDate: "2027-04-26", name: "Anzac Day" });
+  }
+  return rows
+    .map((row) => ({ ...row }))
+    .sort((a, b) => a.holidayDate.localeCompare(b.holidayDate));
+}
+
+/** National plus state or territory public holidays for a supported year (2026–2027), sorted by date. */
+export function australianHolidays(state: AustralianState, year: number): AustralianHoliday[] {
+  if (year === 2026) return australianHolidays2026(state);
+  if (year === 2027) return australianHolidays2027(state);
+  throw new Error(`Australian public holidays are not bundled for ${year}.`);
 }
 
 /** A public holiday that starts part-way through the day and runs to midnight. */

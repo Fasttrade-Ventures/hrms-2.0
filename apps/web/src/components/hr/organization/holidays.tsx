@@ -136,7 +136,7 @@ export function HolidaysList({
               type="button"
               variant="outline"
             >
-              Load 2026 holidays for this state
+              Load state holidays
             </Button>
           ) : (
             <Button
@@ -215,6 +215,7 @@ export function HolidaysList({
       {isAu ? (
         <LoadAustralianHolidaysDialog
           branches={branches}
+          defaultYear={year}
           onClose={() => setImportOpen(false)}
           open={importOpen}
         />

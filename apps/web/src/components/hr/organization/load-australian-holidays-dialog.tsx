@@ -1,9 +1,10 @@
 "use client";
 
+import { SUPPORTED_AU_HOLIDAY_YEARS, isSupportedAustralianHolidayYear } from "@hrms/domain";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 
-import { loadAustralianHolidays2026 } from "@/app/(hr)/hr/organization/actions";
+import { loadAustralianHolidays } from "@/app/(hr)/hr/organization/actions";
 import { HrField, HrSelect } from "@/components/hr/organization/org-ui";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,20 +19,44 @@ import type { BranchImportOption } from "@/lib/hr/organization";
 
 export function LoadAustralianHolidaysDialog({
   branches,
+  defaultYear,
   open,
   onClose,
 }: {
   branches: BranchImportOption[];
+  defaultYear: number;
   open: boolean;
   onClose: () => void;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [branchId, setBranchId] = useState(branches[0]?.id ?? "");
+  const branchesWithState = branches.filter((branch) => Boolean(branch.state?.trim()));
+  const defaultBranchId =
+    branchesWithState.length > 1
+      ? "all"
+      : (branchesWithState[0]?.id ?? branches[0]?.id ?? "");
+  const resolvedDefaultYear = isSupportedAustralianHolidayYear(defaultYear)
+    ? defaultYear
+    : SUPPORTED_AU_HOLIDAY_YEARS[SUPPORTED_AU_HOLIDAY_YEARS.length - 1];
+
+  const [branchId, setBranchId] = useState(defaultBranchId);
+  const [year, setYear] = useState(String(resolvedDefaultYear));
   const [error, setError] = useState<string>();
   const [success, setSuccess] = useState<string>();
 
-  const selectedBranch = branches.find((branch) => branch.id === branchId);
+  useEffect(() => {
+    if (open) {
+      setYear(String(resolvedDefaultYear));
+    }
+  }, [open, resolvedDefaultYear]);
+
+  const isAllBranches = branchId === "all";
+  const selectedBranch = isAllBranches
+    ? undefined
+    : branches.find((branch) => branch.id === branchId);
+  const canLoad = isAllBranches
+    ? branchesWithState.length > 0
+    : Boolean(branchId && selectedBranch?.state);
 
   function handleClose() {
     if (pending) return;
@@ -45,7 +70,7 @@ export function LoadAustralianHolidaysDialog({
     setSuccess(undefined);
 
     startTransition(async () => {
-      const result = await loadAustralianHolidays2026({ branchId });
+      const result = await loadAustralianHolidays({ branchId, year: Number(year) });
       if (result.error) {
         setError(result.error);
         return;
@@ -59,10 +84,10 @@ export function LoadAustralianHolidaysDialog({
     <Dialog onOpenChange={(isOpen) => !isOpen && handleClose()} open={open}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Load 2026 holidays for this state</DialogTitle>
+          <DialogTitle>Load state holidays</DialogTitle>
           <DialogDescription>
-            Adds the 2026 national public holidays and the holidays for the branch state or
-            territory. Running it again will not create duplicates.
+            Adds the national public holidays and the holidays for the branch state or territory for{" "}
+            {year}. Running it again skips holidays already stored.
           </DialogDescription>
         </DialogHeader>
 
@@ -77,10 +102,30 @@ export function LoadAustralianHolidaysDialog({
               <option disabled value="">
                 Select branch
               </option>
+              {branchesWithState.length > 0 ? (
+                <option value="all">
+                  All branches with state set ({branchesWithState.length})
+                </option>
+              ) : null}
               {branches.map((branch) => (
                 <option key={branch.id} value={branch.id}>
                   {branch.name}
-                  {branch.state ? ` (${branch.state})` : " — state not set"}
+                  {branch.state ? ` (${branch.state})` : " (state not set)"}
+                </option>
+              ))}
+            </HrSelect>
+          </HrField>
+
+          <HrField id="auHolidayYear" label="Year">
+            <HrSelect
+              id="auHolidayYear"
+              name="auHolidayYear"
+              onChange={(event) => setYear(event.target.value)}
+              value={year}
+            >
+              {SUPPORTED_AU_HOLIDAY_YEARS.map((item) => (
+                <option key={item} value={item}>
+                  {item}
                 </option>
               ))}
             </HrSelect>
@@ -97,8 +142,8 @@ export function LoadAustralianHolidaysDialog({
           <Button disabled={pending} onClick={handleClose} type="button" variant="outline">
             {success ? "Close" : "Cancel"}
           </Button>
-          <Button disabled={pending || !branchId} onClick={handleLoad} type="button">
-            {pending ? "Loading…" : "Load 2026 holidays for this state"}
+          <Button disabled={pending || !canLoad} onClick={handleLoad} type="button">
+            {pending ? "Loading…" : "Load state holidays"}
           </Button>
         </DialogFooter>
       </DialogContent>

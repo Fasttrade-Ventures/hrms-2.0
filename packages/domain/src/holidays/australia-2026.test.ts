@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   AUSTRALIAN_STATES,
+  SUPPORTED_AU_HOLIDAY_YEARS,
+  australianHolidays,
   australianHolidays2026,
   australianPartDayHolidays,
   australianPartDayHolidays2026,
   holidayRowsToInsert,
+  isSupportedAustralianHolidayYear,
   normalizeAustralianState,
 } from "./australia-2026";
 
@@ -201,5 +204,74 @@ describe("australianPartDayHolidays2026", () => {
       "2027-12-31",
     ]);
     expect(australianPartDayHolidays("NSW", 2027)).toEqual([]);
+  });
+});
+
+describe("australianHolidays (2027)", () => {
+  it("lists 2026 and 2027 as supported years", () => {
+    expect(SUPPORTED_AU_HOLIDAY_YEARS).toEqual([2026, 2027]);
+    expect(isSupportedAustralianHolidayYear(2026)).toBe(true);
+    expect(isSupportedAustralianHolidayYear(2027)).toBe(true);
+    expect(isSupportedAustralianHolidayYear(2028)).toBe(false);
+    expect(() => australianHolidays("NSW", 2028)).toThrow(/not bundled for 2028/);
+  });
+
+  it("includes 2027 national, Easter, and weekend Christmas/Boxing Day substitutes for NSW", () => {
+    const dates = australianHolidays("NSW", 2027).map((h) => h.holidayDate);
+    for (const date of [
+      "2027-01-01",
+      "2027-01-26",
+      "2027-03-26",
+      "2027-03-27",
+      "2027-03-28",
+      "2027-03-29",
+      "2027-04-25",
+      "2027-04-26",
+      "2027-12-25",
+      "2027-12-26",
+      "2027-12-27",
+      "2027-12-28",
+    ]) {
+      expect(dates).toContain(date);
+    }
+  });
+
+  it("handles 2027 Anzac Day Sunday rules per state", () => {
+    for (const state of ["NSW", "WA", "ACT"] as const) {
+      const dates = australianHolidays(state, 2027).map((h) => h.holidayDate);
+      expect(dates).toContain("2027-04-25");
+      expect(dates).toContain("2027-04-26");
+    }
+    for (const state of ["QLD", "NT"] as const) {
+      const dates = australianHolidays(state, 2027).map((h) => h.holidayDate);
+      expect(dates).not.toContain("2027-04-25");
+      expect(dates).toContain("2027-04-26");
+    }
+    for (const state of ["VIC", "SA", "TAS"] as const) {
+      const dates = australianHolidays(state, 2027).map((h) => h.holidayDate);
+      expect(dates).toContain("2027-04-25");
+      expect(dates).not.toContain("2027-04-26");
+    }
+  });
+
+  it("includes Easter Sunday for all states including Tasmania in 2027 and moves TAS Boxing Day to 28 Dec", () => {
+    for (const state of AUSTRALIAN_STATES) {
+      expect(australianHolidays(state, 2027).map((h) => h.holidayDate)).toContain("2027-03-28");
+    }
+    const tasDates = australianHolidays("TAS", 2027).map((h) => h.holidayDate);
+    expect(tasDates).not.toContain("2027-12-26");
+    expect(tasDates).toContain("2027-12-28");
+    expect(tasDates).toContain("2027-12-27");
+  });
+
+  it("has one holiday per date and only 2027 dates inside every state", () => {
+    for (const state of AUSTRALIAN_STATES) {
+      const rows = australianHolidays(state, 2027);
+      const dates = rows.map((h) => h.holidayDate);
+      expect(new Set(dates).size).toBe(dates.length);
+      for (const date of dates) {
+        expect(date.startsWith("2027-")).toBe(true);
+      }
+    }
   });
 });

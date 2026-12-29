@@ -205,7 +205,7 @@ export const createHolidaySchema = z.object({
 export const updateHolidaySchema = createHolidaySchema;
 
 export const importHolidaysSchema = z.object({
-  branchId: z.string().uuid(),
+  branchId: z.union([z.literal("all"), z.string().uuid()]),
   year: z.coerce
     .number()
     .int()
@@ -213,6 +213,8 @@ export const importHolidaysSchema = z.object({
       message: `Import year must be within the current year ±${HOLIDAY_YEAR_WINDOW} years.`,
     }),
 });
+
+export const loadAustralianHolidaysSchema = importHolidaysSchema;
 
 export const listHolidaysSchema = z.object({
   year: z.coerce.number().int(),
@@ -286,6 +288,7 @@ export type UpdateLeaveTypeInput = z.infer<typeof updateLeaveTypeSchema>;
 export type CreateClaimTypeInput = z.infer<typeof createClaimTypeSchema>;
 export type UpdateClaimTypeInput = z.infer<typeof updateClaimTypeSchema>;
 export type ImportHolidaysInput = z.infer<typeof importHolidaysSchema>;
+export type LoadAustralianHolidaysInput = z.infer<typeof loadAustralianHolidaysSchema>;
 export type ListHolidaysInput = z.infer<typeof listHolidaysSchema>;
 
 
