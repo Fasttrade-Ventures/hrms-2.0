@@ -14,9 +14,9 @@ const saasBrand = {
   subhead:
     "You become the Organization Owner. Invite HR admins, managers, and employees after setup.",
   features: [
-    "1 — Register company & owner account",
-    "2 — Choose Core plan to start",
-    "3 — Invite your first HR administrator",
+    "Enter your company details and pick a plan",
+    "Confirm your work email",
+    "Create a password and invite your HR team",
   ],
 } as const;
 

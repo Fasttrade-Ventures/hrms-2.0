@@ -1,17 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 
+import { AuthError } from "@/components/auth/auth-icons";
 import {
   AuthCardHeader,
   AuthGhostButton,
   AuthPrimaryButton,
   AuthTextField,
 } from "@/components/auth/auth-primitives";
-import { AuthPasswordField } from "@/components/auth/auth-password-field";
 import {
-  registerOrganizationAction,
+  requestSignupAction,
   type RegisterState,
 } from "@/app/(auth)/auth/register/actions";
 import { BILLING_PLAN_OPTIONS, formatRinggitFromSen } from "@/lib/billing/plans";
@@ -20,7 +20,26 @@ const initialState: RegisterState = {};
 
 export function RegisterForm() {
   const router = useRouter();
-  const [state, formAction, pending] = useActionState(registerOrganizationAction, initialState);
+  const [state, formAction, pending] = useActionState(requestSignupAction, initialState);
+  const [editing, setEditing] = useState<RegisterState | null>(null);
+  const details = state.details;
+
+  if (state.sent && details && editing !== state) {
+    return (
+      <>
+        <AuthCardHeader
+          subtitle={`We sent a link to ${details.email}. Open it to create a password and finish setting up ${details.company}.`}
+          title="Check your email"
+        />
+        <p className="text-sm leading-relaxed text-[#566a5f]" role="status">
+          The link works for 24 hours. If it hasn&apos;t arrived in a few minutes, check your spam folder.
+        </p>
+        <AuthGhostButton onClick={() => setEditing(state)} type="button">
+          Change details or send again
+        </AuthGhostButton>
+      </>
+    );
+  }
 
   return (
     <>
@@ -30,17 +49,17 @@ export function RegisterForm() {
       />
 
       <form action={formAction} className="space-y-4">
-        <AuthTextField id="company" label="Company name" name="company" required />
-        <AuthTextField id="fullName" label="Your full name" name="fullName" required />
+        <AuthTextField autoComplete="organization" defaultValue={details?.company} id="company" label="Company name" name="company" required />
+        <AuthTextField autoComplete="name" defaultValue={details?.fullName} id="fullName" label="Your full name" name="fullName" required />
         <AuthTextField
           autoComplete="email"
+          defaultValue={details?.email}
           id="email"
           label="Work email"
           name="email"
           required
           type="email"
         />
-        <AuthPasswordField id="password" label="Password" name="password" required />
 
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">Plan</legend>
@@ -52,7 +71,7 @@ export function RegisterForm() {
               >
                 <input
                   className="sr-only"
-                  defaultChecked={plan.tier === "professional"}
+                  defaultChecked={plan.tier === (details?.planTier ?? "professional")}
                   name="planTier"
                   type="radio"
                   value={plan.tier}
@@ -70,24 +89,24 @@ export function RegisterForm() {
           <legend className="text-sm font-medium">Billing interval</legend>
           <div className="flex gap-3 text-sm">
             <label className="flex items-center gap-2">
-              <input defaultChecked name="billingInterval" type="radio" value="month" />
+              <input defaultChecked={details?.billingInterval !== "year"} name="billingInterval" type="radio" value="month" />
               Monthly
             </label>
             <label className="flex items-center gap-2">
-              <input name="billingInterval" type="radio" value="year" />
+              <input defaultChecked={details?.billingInterval === "year"} name="billingInterval" type="radio" value="year" />
               Annual (2 months free)
             </label>
           </div>
         </fieldset>
 
         {state.error ? (
-          <p className="text-sm text-[var(--status-danger)]" role="alert">
-            {state.error}
-          </p>
+          <div role="alert">
+            <AuthError>{state.error}</AuthError>
+          </div>
         ) : null}
 
         <AuthPrimaryButton disabled={pending} type="submit">
-          {pending ? "Creating organization…" : "Start 14-day trial"}
+          {pending ? "Sending link…" : "Start 14-day trial"}
         </AuthPrimaryButton>
 
         <AuthGhostButton onClick={() => router.push("/auth/login")} type="button">

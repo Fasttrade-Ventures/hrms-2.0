@@ -20,8 +20,8 @@ function Events({ rows, open, empty }: {
   if (!rows.length) return <p className="tl-empty">{empty}</p>;
   return rows.map(event => (
     <button className="wp-task" key={event.id} onClick={() => open(event.date)}>
-      <span className="wp-date">{workDateLabel(event.date, { month: "short" })}<b>{Number(event.date.slice(8))}</b></span>
-      <span><b>{event.title}</b><small data-tone={tone(event)}>{labels[tone(event)]}</small></span>
+      <time className="wp-date" dateTime={event.date}>{workDateLabel(event.date, { month: "short" })}<b>{Number(event.date.slice(8))}</b></time>
+      <span><b>{event.title}</b><small data-tone={tone(event)}>{labels[tone(event)]} · {workDateLabel(event.date, { weekday: "long" })}</small></span>
       <ChevronRight />
     </button>
   ));
