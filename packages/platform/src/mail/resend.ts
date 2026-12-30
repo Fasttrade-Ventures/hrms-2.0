@@ -16,6 +16,7 @@ import {
 import { buildAgreementToSignEmail, buildOfferSentEmail } from "./offer-sent";
 import { buildPulseSurveyOpenedEmail } from "./pulse-survey";
 import { buildScheduledReportEmail } from "./scheduled-report";
+import { buildSignupConfirmationEmail } from "./signup-confirmation";
 
 export type SendResult =
   | { sent: true; id?: string }
@@ -138,6 +139,14 @@ export async function sendEmployeeActivationEmail(input: {
   });
 
   return sendResendEmail({ to: input.to, subject, html, text });
+}
+
+export async function sendSignupConfirmationEmail(input: {
+  to: string;
+  confirmationLink: string;
+  validHours: number;
+}): Promise<SendResult> {
+  return sendResendEmail({ to: input.to, ...buildSignupConfirmationEmail(input) });
 }
 
 export async function sendPayslipAvailableEmail(input: {
