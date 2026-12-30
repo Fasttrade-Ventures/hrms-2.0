@@ -35,10 +35,11 @@
     border-radius: 5px; padding: 4px 5px; max-width: 100%;
   }
   & .wp-date {
-    display: grid; place-items: center; background: #f0f5ee; border-radius: 10px; padding: 6px 8px;
-    min-width: 47px; font-size: 11px; color: #53715b;
+    flex: none; width: 52px; display: grid; justify-items: center; align-content: center; gap: 3px;
+    padding: 8px 0; background: #f0f5ee; border-radius: 10px;
+    font-size: 12px; line-height: 1; font-weight: 555; color: #4b6853;
   }
-  & .wp-date b { font-size: 19px; color: var(--ink); }
+  & .wp-date b { font-size: 21px; color: var(--ink); font-variant-numeric: tabular-nums; }
 }
 @media screen and (max-width: 1150px) {
   .time-leave.wp-calendar { grid-template-columns: minmax(0,1fr); }
