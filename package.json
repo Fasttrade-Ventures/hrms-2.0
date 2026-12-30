@@ -12,7 +12,7 @@
     "typecheck": "turbo run typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:payroll-integration": "PAYROLL_INTEGRATION=1 vitest run tests/integration/payroll-lifecycle.test.ts",
+    "test:payroll-integration": "PAYROLL_INTEGRATION=1 vitest run tests/integration/payroll-lifecycle.test.ts tests/integration/cron-jobs.test.ts",
     "legacy-import": "tsx scripts/legacy-import/src/index.ts",
     "bootstrap-admin": "tsx scripts/bootstrap-admin.ts",
     "seed-role-accounts": "tsx scripts/seed-role-accounts.ts",
