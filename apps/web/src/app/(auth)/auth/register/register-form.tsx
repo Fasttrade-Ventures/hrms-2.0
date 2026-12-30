@@ -28,7 +28,7 @@ export function RegisterForm() {
     return (
       <>
         <AuthCardHeader
-          subtitle={`We sent a link to ${details.email}. Open it to choose a password and create ${details.company}.`}
+          subtitle={`We sent a link to ${details.email}. Open it to create a password and finish setting up ${details.company}.`}
           title="Check your email"
         />
         <p className="text-sm leading-relaxed text-[#566a5f]" role="status">

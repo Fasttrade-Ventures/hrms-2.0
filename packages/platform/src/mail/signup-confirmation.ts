@@ -11,7 +11,7 @@ export function buildSignupConfirmationEmail({
 }): { subject: string; html: string; text: string } {
   const subject = "Confirm your email for Hirix HR";
   const intro = "This address was used to register a company on Hirix HR.";
-  const action = "Confirm your email to choose a password and create the company.";
+  const action = "Confirm your email to create a password and set up the company.";
   const footer = `The link works for ${validHours} hours. If you didn't register, ignore this email and nothing will be created.`;
 
   const text = ["Hi,", "", intro, action, "", confirmationLink, "", footer].join("\n");

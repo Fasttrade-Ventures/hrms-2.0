@@ -22,7 +22,7 @@ export function ConfirmForm({ company, email, token }: { company: string; email:
 
   return (
     <>
-      <AuthCardHeader subtitle={`This creates ${company} and signs you in.`} title="Choose a password" />
+      <AuthCardHeader subtitle={`This creates ${company} and signs you in.`} title="Create a password" />
 
       <form action={formAction} className="space-y-4">
         <input name="token" type="hidden" value={token} />

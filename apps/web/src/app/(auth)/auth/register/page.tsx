@@ -16,7 +16,7 @@ const saasBrand = {
   features: [
     "Enter your company details and pick a plan",
     "Confirm your work email",
-    "Choose a password and invite your HR team",
+    "Create a password and invite your HR team",
   ],
 } as const;
 

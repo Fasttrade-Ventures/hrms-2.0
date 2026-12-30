@@ -43,7 +43,7 @@ export default async function ConfirmSignupPage({
     <AuthShell
       brand={{
         headline: "Email confirmed.\nOne step left.",
-        subhead: "Choose a password and we'll create your company and open the owner dashboard.",
+        subhead: "Create a password and we'll set up your company and open the owner dashboard.",
         inviteMeta: {
           organizationLabel: "YOUR COMPANY",
           organizationName: details.company,
