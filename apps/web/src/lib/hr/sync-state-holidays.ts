@@ -267,7 +267,8 @@ export async function syncBranchesWithYears(
   const admin = deps.admin ?? createAdminClient();
   const { data: branches, error } = await admin
     .from("branches")
-    .select("id, organization_id, state, weekend_mode, organizations(country)")
+    // holiday_sync_exclusions also links these two tables, so the join has to name its key.
+    .select("id, organization_id, state, weekend_mode, organizations!branches_organization_id_fkey(country)")
     .not("state", "is", null);
 
   if (error) throw new Error(error.message);

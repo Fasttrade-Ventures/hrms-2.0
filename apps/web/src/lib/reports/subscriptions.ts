@@ -120,15 +120,14 @@ export async function deleteReportSubscription(subscriptionId: string): Promise<
   if (error) throw new Error(error.message);
 }
 
+/** Runs from cron with no signed-in user, so it covers every organization. */
 export async function dispatchDueReportSubscriptions(asOf = new Date()): Promise<number> {
-  const organizationId = await requireOrganizationId();
   const admin = createAdminClient();
   const asOfIso = asOf.toISOString();
 
   const { data: subscriptions, error } = await admin
     .from("report_subscriptions")
     .select("*")
-    .eq("organization_id", organizationId)
     .eq("enabled", true)
     .lte("next_run_at", asOfIso);
 
@@ -149,7 +148,7 @@ export async function dispatchDueReportSubscriptions(asOf = new Date()): Promise
     const runDate = asOf.toISOString().slice(0, 10);
 
     await queueNotification({
-      organizationId,
+      organizationId: subscription.organization_id,
       recipientUserId: subscription.recipient_user_id,
       channel: "email",
       template: "reports.scheduled",
