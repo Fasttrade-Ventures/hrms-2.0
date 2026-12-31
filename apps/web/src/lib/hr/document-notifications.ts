@@ -91,6 +91,7 @@ export async function queueDocumentComplianceNotifications(input: {
       organizationId,
       recipientUserId: employeeMembership.user_id,
       audience: "employee",
+      channels: cell.status === "missing" ? ["in_app"] : ["email", "in_app"],
       payload: {
         ...payload,
         subject: `Action needed: ${input.documentType} is ${statusLabel}`,

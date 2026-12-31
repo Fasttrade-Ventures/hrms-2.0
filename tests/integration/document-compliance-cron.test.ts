@@ -2,8 +2,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { scanAndQueueDocumentComplianceNotifications } from "../../apps/web/src/lib/hr/scan-document-compliance";
 import { processNotificationOutbox } from "../../apps/web/src/lib/notifications/process-outbox";
-import { buildDocumentComplianceEmail } from "../../packages/platform/src/mail/document-compliance";
-import { sendDocumentComplianceEmail } from "@hrms/platform";
+import {
+  buildDocumentComplianceDigestEmail,
+  buildDocumentComplianceEmail,
+} from "../../packages/platform/src/mail/document-compliance";
+import { sendDocumentComplianceDigestEmail, sendDocumentComplianceEmail } from "@hrms/platform";
 
 // Hoist mock definition to globalThis to completely avoid TDZ issues with hoisted vi.mock calls
 vi.hoisted(() => {
@@ -16,14 +19,20 @@ vi.hoisted(() => {
       delete: vi.fn().mockReturnThis(),
       upsert: vi.fn().mockImplementation((payload: any) => {
         const outbox = (globalThis as any).mockOutbox || [];
-        outbox.push({
-          id: `outbox-${outbox.length + 1}`,
-          recipient_user_id: payload.recipient_user_id,
-          template: payload.template,
-          channel: payload.channel,
-          payload: payload.payload,
-          status: "pending",
-        });
+        const exists =
+          payload.idempotency_key &&
+          outbox.some((item: any) => item.idempotency_key === payload.idempotency_key);
+        if (!exists) {
+          outbox.push({
+            id: `outbox-${outbox.length + 1}`,
+            recipient_user_id: payload.recipient_user_id,
+            template: payload.template,
+            channel: payload.channel,
+            payload: payload.payload,
+            idempotency_key: payload.idempotency_key,
+            status: "pending",
+          });
+        }
         (globalThis as any).mockOutbox = outbox;
         return Promise.resolve({ error: null });
       }),
@@ -85,6 +94,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 vi.mock("@hrms/platform", () => ({
   sendDocumentComplianceEmail: vi.fn().mockResolvedValue({ sent: true }),
+  sendDocumentComplianceDigestEmail: vi.fn().mockResolvedValue({ sent: true }),
 }));
 
 vi.mock("@/lib/entitlements", () => ({
@@ -222,5 +232,61 @@ describe("Passport Expiry Cron Reminder", () => {
     expect(hrEmail.subject).toBe("John Doe — Passport expires in 30 days");
     expect(hrEmail.text).toContain("Their Passport expires in 30 days.");
     expect(hrEmail.html).toContain("Their <strong>Passport</strong> expires in 30 days.");
+  });
+
+  it("does not email all employees for missing documents and sends one bi-weekly all-in-one digest to HR", async () => {
+    (globalThis as any).mockEmployees = [
+      { id: "emp-1", full_name: "Aina Rahman", email: "aina@example.com" },
+      { id: "emp-2", full_name: "Daniel Lim", email: "daniel@example.com" },
+      { id: "emp-3", full_name: "Farid Zainal", email: "farid@example.com" },
+    ];
+    (globalThis as any).mockRequiredDocuments = [
+      { name: "Work permit", requires_expiry: false, warning_days: 30 },
+    ];
+    (globalThis as any).mockEmployeeDocuments = [];
+
+    await scanAndQueueDocumentComplianceNotifications("2026-12-31");
+    // Re-running the next day within the same 14-day window must not queue duplicate emails.
+    await scanAndQueueDocumentComplianceNotifications("2027-01-01");
+
+    const outbox = (globalThis as any).mockOutbox as Array<any>;
+    const employeeEmails = outbox.filter(
+      (item) => item.channel === "email" && item.template === "document_compliance_employee",
+    );
+    const employeeInApp = outbox.filter(
+      (item) => item.channel === "in_app" && item.template === "document_compliance_employee",
+    );
+    const hrDigestEmails = outbox.filter(
+      (item) => item.channel === "email" && item.template === "document_compliance_hr_digest",
+    );
+
+    expect(employeeEmails).toHaveLength(0);
+    expect(employeeInApp).toHaveLength(3);
+    expect(hrDigestEmails).toHaveLength(1);
+    expect(hrDigestEmails[0].payload.items).toHaveLength(3);
+
+    const sendResult = await processNotificationOutbox(10);
+    expect(sendResult.processed).toBe(1);
+    expect(sendResult.sent).toBe(1);
+    expect(sendDocumentComplianceEmail).not.toHaveBeenCalled();
+    expect(sendDocumentComplianceDigestEmail).toHaveBeenCalledTimes(1);
+    expect(sendDocumentComplianceDigestEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "hr-admin@example.com",
+        items: expect.arrayContaining([
+          expect.objectContaining({ employeeName: "Aina Rahman", documentType: "Work permit" }),
+          expect.objectContaining({ employeeName: "Daniel Lim", documentType: "Work permit" }),
+          expect.objectContaining({ employeeName: "Farid Zainal", documentType: "Work permit" }),
+        ]),
+      }),
+    );
+
+    const digest = buildDocumentComplianceDigestEmail({
+      recipientName: "HR Admin",
+      items: hrDigestEmails[0].payload.items,
+    });
+    expect(digest.subject).toBe("Document compliance digest: 3 missing documents (3 employees)");
+    expect(digest.html).toContain("Aina Rahman");
+    expect(digest.html).toContain("Work permit");
   });
 });

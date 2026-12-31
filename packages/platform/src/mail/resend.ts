@@ -5,7 +5,11 @@ import {
   buildApprovalDecisionEmail,
   type ApprovalDetailItem,
 } from "./approval";
-import { buildDocumentComplianceEmail } from "./document-compliance";
+import {
+  buildDocumentComplianceDigestEmail,
+  buildDocumentComplianceEmail,
+  type DocumentComplianceDigestItem,
+} from "./document-compliance";
 import { buildEmployeeActivationEmail } from "./employee-activation";
 import { buildPayslipAvailableEmail } from "./payslip-available";
 import {
@@ -114,6 +118,19 @@ export async function sendDocumentComplianceEmail(input: {
     expiresAt: input.expiresAt,
     audience: input.audience,
     remainingDays: input.remainingDays,
+  });
+
+  return sendResendEmail({ to: input.to, subject, html, text });
+}
+
+export async function sendDocumentComplianceDigestEmail(input: {
+  to: string;
+  recipientName: string;
+  items: DocumentComplianceDigestItem[];
+}): Promise<SendResult> {
+  const { subject, html, text } = buildDocumentComplianceDigestEmail({
+    recipientName: input.recipientName,
+    items: input.items,
   });
 
   return sendResendEmail({ to: input.to, subject, html, text });

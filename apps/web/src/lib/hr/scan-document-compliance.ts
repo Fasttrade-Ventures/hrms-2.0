@@ -8,6 +8,16 @@ import {
 
 const NOTIFY_STATUSES = new Set<ComplianceStatus>(["missing", "expired", "expiring"]);
 
+/**
+ * 14-day (bi-weekly) bucket key so daily compliance scans only send emails
+ * once every 2 weeks instead of burning email quota every day.
+ */
+function biweeklyBucket(isoDate: string): string {
+  const ms = Date.parse(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(ms)) return isoDate;
+  return `bw-${Math.floor(ms / (14 * 86_400_000))}`;
+}
+
 type AdminClient = ReturnType<typeof createAdminClient>;
 
 async function listOrganizationIds(admin: AdminClient): Promise<string[]> {
@@ -76,6 +86,14 @@ async function scanOrganization(
     docsByEmployee.set(row.employee_id, list);
   }
 
+  const periodKey = biweeklyBucket(today);
+  const hrMissingDigestItems: Array<{
+    employeeName: string;
+    documentType: string;
+    status: string;
+    expiresAt: string | null;
+  }> = [];
+
   for (const employee of employeesRes.data ?? []) {
     const { data: membership } = await admin
       .from("organization_memberships")
@@ -108,15 +126,45 @@ async function scanOrganization(
 
       const statusLabel =
         status === "expiring" ? "expiring soon" : status === "expired" ? "expired" : "missing";
+      const employeeName = employee.full_name ?? employee.email ?? "Employee";
 
       const payload = {
-        employeeName: employee.full_name ?? employee.email ?? "Employee",
+        employeeName,
         documentType: required.name,
         status,
         expiresAt: latest?.expiresAt ?? null,
         remainingDays,
       };
 
+      if (status === "missing") {
+        // Missing documents: notify employees in-app only (do not email-blast all employees)
+        // and collect into a single bi-weekly all-in-one digest email for HR admins.
+        if (membership?.user_id) {
+          await queueDocumentComplianceNotice({
+            organizationId,
+            recipientUserId: membership.user_id,
+            audience: "employee",
+            channels: ["in_app"],
+            payload: {
+              ...payload,
+              subject: `Action needed: ${required.name} is ${statusLabel}`,
+              href: "/employee/documents",
+            },
+            idempotencyKey: `doc-scan-employee:${employee.id}:${required.name}:${status}:${periodKey}`,
+          });
+          queued += 1;
+        }
+
+        hrMissingDigestItems.push({
+          employeeName,
+          documentType: required.name,
+          status: statusLabel,
+          expiresAt: latest?.expiresAt ?? null,
+        });
+        continue;
+      }
+
+      // Expiring / expired documents: send throttled bi-weekly email + in-app notice.
       if (membership?.user_id) {
         await queueDocumentComplianceNotice({
           organizationId,
@@ -127,7 +175,7 @@ async function scanOrganization(
             subject: `Action needed: ${required.name} is ${statusLabel}`,
             href: "/employee/documents",
           },
-          idempotencyKey: `doc-scan-employee:${employee.id}:${required.name}:${status}:${today}`,
+          idempotencyKey: `doc-scan-employee:${employee.id}:${required.name}:${status}:${periodKey}`,
         });
         queued += 1;
       }
@@ -142,10 +190,32 @@ async function scanOrganization(
             subject: `${employee.full_name ?? "Employee"} — ${required.name} is ${statusLabel}`,
             href: `/hr/documents/library?employeeId=${employee.id}&documentType=${encodeURIComponent(required.name)}`,
           },
-          idempotencyKey: `doc-scan-hr:${hrAdmin.user_id}:${employee.id}:${required.name}:${status}:${today}`,
+          idempotencyKey: `doc-scan-hr:${hrAdmin.user_id}:${employee.id}:${required.name}:${status}:${periodKey}`,
         });
         queued += 1;
       }
+    }
+  }
+
+  if (hrMissingDigestItems.length > 0) {
+    const total = hrMissingDigestItems.length;
+    const uniqueEmployees = new Set(hrMissingDigestItems.map((item) => item.employeeName)).size;
+    const subject = `Document compliance digest: ${total} missing document${total === 1 ? "" : "s"} (${uniqueEmployees} employee${uniqueEmployees === 1 ? "" : "s"})`;
+
+    for (const hrAdmin of hrAdminsRes.data ?? []) {
+      await queueDocumentComplianceNotice({
+        organizationId,
+        recipientUserId: hrAdmin.user_id,
+        audience: "hr",
+        templateOverride: "document_compliance_hr_digest",
+        payload: {
+          subject,
+          href: "/hr/documents/compliance",
+          items: hrMissingDigestItems,
+        },
+        idempotencyKey: `doc-scan-hr-missing-digest:${hrAdmin.user_id}:${periodKey}`,
+      });
+      queued += 1;
     }
   }
 
@@ -230,12 +300,13 @@ export async function syncEmployeeDocumentCompliance(
         organizationId,
         recipientUserId: userId,
         audience: "employee",
+        channels: status === "missing" ? ["in_app"] : ["email", "in_app"],
         payload: {
           ...payload,
           subject: `Action needed: ${required.name} is ${statusLabel}`,
           href: "/employee/documents",
         },
-        idempotencyKey: `doc-scan-employee:${employeeId}:${required.name}:${status}:${today}`,
+        idempotencyKey: `doc-scan-employee:${employeeId}:${required.name}:${status}:${biweeklyBucket(today)}`,
       });
     }
   }

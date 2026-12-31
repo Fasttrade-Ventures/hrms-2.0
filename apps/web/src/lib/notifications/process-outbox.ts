@@ -6,6 +6,7 @@ import {
   sendApprovalConfirmationEmail,
   sendApprovalDecisionEmail,
   sendApprovalPendingEmail,
+  sendDocumentComplianceDigestEmail,
   sendDocumentComplianceEmail,
   sendNoticeEmail,
   sendPayslipAvailableEmail,
@@ -114,7 +115,23 @@ export async function processNotificationOutbox(
     }
     let result: Awaited<ReturnType<typeof sendDocumentComplianceEmail>> | null = null;
 
-    if (
+    if (row.template === "document_compliance_hr_digest") {
+      const items = Array.isArray(payload.items)
+        ? (payload.items as Array<{
+            employeeName: string;
+            documentType: string;
+            status: string;
+            expiresAt?: string | null;
+          }>)
+        : [];
+      result = await sendDocumentComplianceDigestEmail({
+        to: email,
+        recipientName:
+          String((userData.user?.user_metadata as { full_name?: string } | undefined)?.full_name ?? "") ||
+          "HR Administrator",
+        items,
+      });
+    } else if (
       row.template === "document_compliance_employee" ||
       row.template === "document_compliance_hr"
     ) {
