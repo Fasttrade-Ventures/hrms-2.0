@@ -79,6 +79,16 @@ describe("employeeDocumentUploadDecision", () => {
     ).toBe("deny");
   });
 
+  it.each([
+    ["expired", "2026-07-01"],
+    ["expiring today", today],
+    ["expiring soon", "2026-08-01"],
+    ["missing its expiry date", null],
+  ])("replaces a document that is %s", (_label, expiresAt) => {
+    expect(employeeDocumentUploadDecision({ existing: { expiresAt }, required, today })).toBe(
+      "replace",
+    );
+  });
 });
 
 describe("rolesCanAccessFolder", () => {

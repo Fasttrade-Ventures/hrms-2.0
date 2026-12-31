@@ -21,7 +21,15 @@ export type MyDocumentComplianceSummary = {
   total: number;
   missing: number;
   expiring: number;
-  uploadableTypes: Array<{ id: string; name: string; requiresExpiry: boolean; status: "missing" | "expired" }>;
+  /** Every required type that needs action, with expiring ones last. */
+  uploadableTypes: Array<{
+    id: string;
+    name: string;
+    requiresExpiry: boolean;
+    status: Exclude<ComplianceStatus, "valid">;
+    expiresAt: string | null;
+    replacesFile: boolean;
+  }>;
 };
 
 export async function listMyDocuments(): Promise<MyDocumentRow[]> {
@@ -130,18 +138,23 @@ export async function getMyDocumentComplianceSummary(): Promise<MyDocumentCompli
       today,
     });
 
-    if (status === "missing" || status === "expired") {
-      missing += 1;
-      uploadableTypes.push({
-        status,
-        id: required.id,
-        name: required.name,
-        requiresExpiry: required.requires_expiry,
-      });
-    } else if (status === "expiring") {
-      expiring += 1;
-    }
+    if (status === "valid") continue;
+    if (status === "expiring") expiring += 1;
+    else missing += 1;
+
+    uploadableTypes.push({
+      status,
+      id: required.id,
+      name: required.name,
+      requiresExpiry: required.requires_expiry,
+      expiresAt: latest?.expires_at ?? null,
+      replacesFile: Boolean(latest),
+    });
   }
+
+  uploadableTypes.sort(
+    (a, b) => Number(a.status === "expiring") - Number(b.status === "expiring"),
+  );
 
   return { total: requiredResult.data?.length ?? 0, missing, expiring, uploadableTypes };
 }

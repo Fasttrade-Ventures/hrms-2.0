@@ -7,8 +7,10 @@ import { uploadDocumentSchema } from "@hrms/validation";
 import { logDocumentEvent } from "@/lib/audit/log-document-event";
 import { requireEmployeeContext } from "@/lib/employee/leave";
 import { getMyDocumentComplianceSummary } from "@/lib/employee/documents";
+import { workDateLabel } from "@/lib/employee/time-display";
 import { requireModule } from "@/lib/entitlements";
 import { assertDocumentUpload, uploadOrganizationFile } from "@/lib/files/storage";
+import { documentTypesMatch } from "@/lib/hr/document-compliance";
 import { queueDocumentComplianceNotifications } from "@/lib/hr/document-notifications";
 import { saveEmployeeDocument } from "@/lib/hr/documents";
 
@@ -39,18 +41,22 @@ export async function uploadMyDocumentAction(
     if (!(file instanceof File) || file.size === 0) return { error: "Choose a file to upload." };
 
     const summary = await getMyDocumentComplianceSummary();
-    const allowed = summary.uploadableTypes.some(
-      (type) => type.name.toLowerCase() === parsed.data.documentType.toLowerCase(),
+    const requiredType = summary.uploadableTypes.find((type) =>
+      documentTypesMatch(type.name, parsed.data.documentType),
     );
-    if (!allowed) {
-      return { error: "You can only upload documents that are missing or expired." };
+    if (!requiredType) {
+      return { error: "This document is still valid, so it can't be replaced yet." };
     }
-
-    const requiredType = summary.uploadableTypes.find(
-      (type) => type.name.toLowerCase() === parsed.data.documentType.toLowerCase(),
-    );
-    if (requiredType?.requiresExpiry && !parsed.data.expiresAt) {
+    if (requiredType.requiresExpiry && !parsed.data.expiresAt) {
       return { error: "Expiry date is required for this document type." };
+    }
+    if (
+      requiredType.expiresAt &&
+      parsed.data.expiresAt &&
+      parsed.data.expiresAt <= requiredType.expiresAt
+    ) {
+      const current = workDateLabel(requiredType.expiresAt, { day: "numeric", month: "short", year: "numeric" });
+      return { error: `The new expiry date must be after ${current}.` };
     }
 
     assertDocumentUpload(file);
@@ -69,7 +75,7 @@ export async function uploadMyDocumentAction(
       employeeId,
       documentType: parsed.data.documentType,
       fileId,
-      folderId: parsed.data.folderId,
+      folderId: parsed.data.folderId ?? undefined,
       expiresAt: parsed.data.expiresAt,
     });
 
@@ -92,6 +98,7 @@ export async function uploadMyDocumentAction(
     });
 
     revalidatePath("/employee/documents");
+    revalidatePath("/employee/dashboard");
     revalidatePath("/hr/documents/compliance");
 
     return { success: replaced ? "Document replaced." : "Document uploaded." };

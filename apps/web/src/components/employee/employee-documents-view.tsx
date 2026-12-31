@@ -10,6 +10,10 @@ import type { MyDocumentComplianceSummary, MyDocumentRow } from "@/lib/employee/
 
 const initialState: EmployeeDocumentActionState = {};
 
+function dayAfter(date: string) {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+}
+
 export function EmployeeDocumentsView({
   documents,
   summary,
@@ -19,7 +23,7 @@ export function EmployeeDocumentsView({
   summary: MyDocumentComplianceSummary;
   defaultType?: string;
 }) {
-  const { total, missing, expiring, uploadableTypes } = summary;
+  const { total, missing, uploadableTypes } = summary;
   const [choice, setChoice] = useState(defaultType);
   const type = uploadableTypes.find(item => item.name === choice) ?? uploadableTypes[0];
   const [review, setReview] = useState<FormData | null>(null);
@@ -42,7 +46,6 @@ export function EmployeeDocumentsView({
   const visible = documents.filter(doc =>
     (!filter || doc.complianceStatus === filter) &&
     `${doc.documentType} ${doc.fileName}`.toLowerCase().includes(query.trim().toLowerCase()));
-  const expiringDocs = documents.filter(doc => doc.complianceStatus === "expiring");
 
   return (
     <div className="time-leave workplace">
@@ -72,7 +75,8 @@ export function EmployeeDocumentsView({
                 </select>
               </label>
               <label className="tl-field"><span>Expiry date {!type.requiresExpiry && <small>(optional)</small>}</span>
-                <input key={type.id} type="date" name="expiresAt" id="expiresAt" required={type.requiresExpiry} />
+                <input key={type.id} type="date" name="expiresAt" id="expiresAt" required={type.requiresExpiry}
+                  min={type.expiresAt ? dayAfter(type.expiresAt) : undefined} />
               </label>
             </div>
             <label className="wp-drop">
@@ -107,19 +111,13 @@ export function EmployeeDocumentsView({
             select.current?.focus();
             select.current?.scrollIntoView({ block: "center" });
           }}>
-            <span className="wp-icon"><FileText /></span>
-            <span><b>{item.name}</b><small>{item.status === "expired" ? "Expired" : "Missing"} · Upload required</small></span>
+            <span className="wp-icon">{item.status === "expiring" ? <Clock /> : <FileText />}</span>
+            <span><b>{item.name}</b><small>{item.status === "expiring"
+              ? `Expires ${workplaceDate(item.expiresAt)} · Upload renewal`
+              : `${item.status === "expired" ? "Expired" : "Missing"} · Upload required`}</small></span>
             <ChevronRight />
           </button>
         ))}
-        {expiringDocs.map(doc => (
-          <a key={doc.id} href="#library" className="wp-task" onClick={() => { setQuery(doc.documentType); setFilter("expiring"); }}>
-            <span className="wp-icon"><Clock /></span>
-            <span><b>{doc.documentType}</b><small>Expires {workplaceDate(doc.expiresAt)}</small></span>
-            <ChevronRight />
-          </a>
-        ))}
-        {expiring > expiringDocs.length && <p>{expiring} expiring soon. Contact HR to renew.</p>}
       </section>}
       <section className="tl-card tl-wide tl-history wp-docs scroll-mt-24" id="library" tabIndex={-1}>
         <div className="tl-head flex-wrap">
@@ -146,6 +144,7 @@ export function EmployeeDocumentsView({
       {review && <TimeDialog title="Review document" close={() => setReview(null)}>
         <p>{String(review.get("documentType"))} · {fileName}</p>
         {review.get("expiresAt") && <p>Expires {workplaceDate(String(review.get("expiresAt")))}</p>}
+        {type?.replacesFile && <p>This permanently replaces your current file.</p>}
         <div className="tl-actions">
           <button className="tl-outline" onClick={() => setReview(null)}>Edit</button>
           <button className="tl-primary" disabled={pending} onClick={() => {
