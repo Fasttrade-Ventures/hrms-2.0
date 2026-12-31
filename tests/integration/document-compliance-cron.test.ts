@@ -289,4 +289,29 @@ describe("Passport Expiry Cron Reminder", () => {
     expect(digest.html).toContain("Aina Rahman");
     expect(digest.html).toContain("Work permit");
   });
+
+  it("suppresses stale pending per-document missing emails already in notification_outbox", async () => {
+    (globalThis as any).mockOutbox = [
+      {
+        id: "legacy-1",
+        recipient_user_id: "user-123",
+        template: "document_compliance_employee",
+        channel: "email",
+        payload: { employeeName: "John Doe", documentType: "Work permit", status: "missing" },
+        status: "pending",
+      },
+      {
+        id: "legacy-2",
+        recipient_user_id: "hr-admin-123",
+        template: "document_compliance_hr",
+        channel: "email",
+        payload: { employeeName: "John Doe", documentType: "Work permit", status: "missing" },
+        status: "pending",
+      },
+    ];
+
+    const sendResult = await processNotificationOutbox(10);
+    expect(sendResult.sent).toBe(0);
+    expect(sendDocumentComplianceEmail).not.toHaveBeenCalled();
+  });
 });

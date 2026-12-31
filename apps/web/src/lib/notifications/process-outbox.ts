@@ -135,12 +135,22 @@ export async function processNotificationOutbox(
       row.template === "document_compliance_employee" ||
       row.template === "document_compliance_hr"
     ) {
+      const complianceStatus = String(payload.status ?? "missing");
+      if (complianceStatus === "missing") {
+        // Suppress legacy/stale per-document "missing" emails — missing docs are
+        // notified in-app for employees and via bi-weekly HR digest email only.
+        await admin
+          .from("notification_outbox")
+          .update({ status: "sent", sent_at: new Date().toISOString() })
+          .eq("id", row.id);
+        continue;
+      }
       result = await sendDocumentComplianceEmail({
         to: email,
         recipientName: String(payload.employeeName ?? "Employee"),
         employeeName: String(payload.employeeName ?? "Employee"),
         documentType: String(payload.documentType ?? "Document"),
-        status: String(payload.status ?? "missing"),
+        status: complianceStatus,
         expiresAt: typeof payload.expiresAt === "string" ? payload.expiresAt : null,
         audience: row.template === "document_compliance_hr" ? "hr" : "employee",
         remainingDays: typeof payload.remainingDays === "number" ? payload.remainingDays : null,
