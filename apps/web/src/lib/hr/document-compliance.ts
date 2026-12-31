@@ -47,8 +47,7 @@ export function employeeDocumentUploadDecision(input: {
       ? "expired"
       : "valid";
 
-  if (status === "expired") return "replace";
-  return "deny";
+  return status === "valid" ? "deny" : "replace";
 }
 
 export function complianceStatusForUi(status: ComplianceStatus): "valid" | "expiring" | "missing" {

@@ -308,6 +308,7 @@ export async function saveEmployeeDocument(input: {
   employeeId: string;
   documentType: string;
   fileId: string;
+  /** Leave undefined to keep a replaced document in its current folder. */
   folderId?: string | null;
   expiresAt?: string | null;
 }): Promise<{ id: string; replaced: boolean }> {
@@ -362,7 +363,7 @@ export async function saveEmployeeDocument(input: {
       .from("employee_documents")
       .update({
         file_id: input.fileId,
-        folder_id: input.folderId ?? null,
+        ...(input.folderId !== undefined && { folder_id: input.folderId }),
         expires_at: input.expiresAt ?? null,
         document_type: documentType,
       })

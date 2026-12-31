@@ -179,11 +179,12 @@ export default async function Page() {
             <strong className="font-semibold text-[#7a2e0e]">
               {complianceSummary.missing} required {complianceSummary.missing === 1 ? "document" : "documents"} missing
             </strong>
-            {complianceSummary.uploadableTypes.length > 0 ? (
-              <span>
-                {" "}· {complianceSummary.uploadableTypes.map((type) => type.name).join(", ")}
-              </span>
-            ) : null}
+            <span>
+              {" "}· {complianceSummary.uploadableTypes
+                .filter((type) => type.status !== "expiring")
+                .map((type) => type.name)
+                .join(", ")}
+            </span>
           </p>
           <Link
             className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#b45309] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#93370d]"

@@ -28,7 +28,8 @@ export function buildTenantObjectKey(
   fileName: string,
 ): string {
   const safeName = fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
-  return `org/${organizationId}/${category}/${safeName}`;
+  // Uploads overwrite silently, so two files with the same name must not share a path.
+  return `org/${organizationId}/${category}/${crypto.randomUUID()}/${safeName}`;
 }
 
 /** Scaffold adapter — wire to @aws-sdk/client-s3 in production. */
