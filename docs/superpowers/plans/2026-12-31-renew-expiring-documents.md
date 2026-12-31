@@ -71,7 +71,7 @@ The employee form sends no folder, so a replacement currently sets `folder_id` t
 
 - Render every Required documents row from `uploadableTypes`, the same array as the dropdown. This guarantees the third acceptance criterion.
 - Remove the separate `expiringDocs` rows and the "Contact HR to renew" line, which is no longer true.
-- Use the clock icon and "Expires 31 Dec 2026 · Upload renewal" for expiring rows. Missing and expired rows keep their current text.
+- Expiring rows read "Renew by 31 Dec 2026", with an amber background and a clock icon at every width. Missing and expired rows keep their current text.
 - Clicking an expiring row selects it in the dropdown, as missing rows do. It currently jumps to the document library.
 - Set `min` on the expiry date input to the day after the current expiry.
 - When the selected type has a current file, add to the confirm dialog: "This permanently replaces your current file."

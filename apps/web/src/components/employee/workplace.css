@@ -65,6 +65,12 @@
   & .wp-progress .wp-task:hover { border-color: #95b39a; }
   & .wp-progress .wp-task .wp-icon { background: #fff4de; color: #946019; }
   & .wp-progress .wp-task small { color: #85531d; }
+  & .wp-progress .wp-task[data-status=expiring] {
+    background: #fff8e8; border-color: #e9c988;
+    & .wp-icon { display: grid; background: #fbe3b3; }
+    @media (max-width: 1150px) { & .wp-icon { width: 32px; height: 32px; border-radius: 9px; } }
+    &:hover { border-color: #c98f2f; }
+  }
   & .wp-docs { --columns: 1.4fr 1.4fr 1fr .85fr 110px; }
   & .wp-library { --columns: 2fr 1fr 1.25fr minmax(136px,1.2fr) 18px; }
   & .wp-library .tl-record { min-height: 76px; }

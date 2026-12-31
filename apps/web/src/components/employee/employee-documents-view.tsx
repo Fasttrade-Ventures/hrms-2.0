@@ -105,7 +105,7 @@ export function EmployeeDocumentsView({
           {Array.from({ length: total }, (_, i) => <span key={i} className={`h-2 flex-1 rounded ${i < total - missing ? "bg-[#51855a]" : "bg-[#cfddce]"}`} />)}
         </div>
         {uploadableTypes.map(item => (
-          <button key={item.id} className="wp-task" disabled={pending} onClick={() => {
+          <button key={item.id} className="wp-task" data-status={item.status} disabled={pending} onClick={() => {
             if (item.id !== type?.id) setFileName("");
             setChoice(item.name);
             select.current?.focus();
@@ -113,7 +113,7 @@ export function EmployeeDocumentsView({
           }}>
             <span className="wp-icon">{item.status === "expiring" ? <Clock /> : <FileText />}</span>
             <span><b>{item.name}</b><small>{item.status === "expiring"
-              ? `Expires ${workplaceDate(item.expiresAt)} · Upload renewal`
+              ? `Renew by ${workplaceDate(item.expiresAt)}`
               : `${item.status === "expired" ? "Expired" : "Missing"} · Upload required`}</small></span>
             <ChevronRight />
           </button>
